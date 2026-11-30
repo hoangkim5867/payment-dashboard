@@ -39027,6 +39027,45 @@ function extractBulkUncPdfInfo(pdfExtract){
     }
     const legacy = extractBulkUncInfo(legacyText);
     const combined = legacyText + "\n" + layoutText;
+    // Bank of Communications outward remittance receipt: accounting date
+    // is printed in the footer, sometimes out of PDF text-stream order.
+    if(/\bBank\s+of\s+Communications\b/i.test(combined) &&
+       /\bOUTWARD\s+REMITTANCE\b/i.test(combined) &&
+       /\bReciprocal\s+A\s*\/\s*C\b/i.test(combined)){
+        const receiptPattern = /\bReceipt\s+No\s*\.?\s*[:：]?\s*\d+/gi;
+        if([legacyText,layoutText].some(value=>(value.match(receiptPattern)||[]).length>1)){
+            throw new Error("PDF chứa nhiều giấy báo thanh toán. Hãy tách mỗi giấy báo thành một file trước khi tự ghép UNC.");
+        }
+        const dates = [legacyText,layoutText].flatMap(value=>
+            [...value.matchAll(/\bAcctg\s*\.?\s*Date\s*[:：]?\s*(\d{4})\s*(\d{2})\s*(\d{2})(?!\d)/gi)]
+                .map(match=>match[1]+"-"+match[2]+"-"+match[3])
+        );
+        const validDate = value=>{
+            const [y,m,d]=value.split("-").map(Number);
+            const date=new Date(Date.UTC(y,m-1,d));
+            return y>=2000 && date.getUTCFullYear()===y &&
+                date.getUTCMonth()===m-1 && date.getUTCDate()===d;
+        };
+        // Only the explicitly labelled accounting date may be posted.
+        legacy.date = dates.length && dates.every(validDate) &&
+            new Set(dates).size===1 ? dates[0] : "";
+        const visual=extractBulkUncInfo(layoutText);
+        // Do not guess an amount if the two readings conflict.
+        if(Number.isFinite(legacy.amount) && Number.isFinite(visual.amount) &&
+           legacy.amount!==visual.amount){
+            legacy.amount=NaN;
+            legacy.remittanceAmount=NaN;
+            legacy.debitAmount=NaN;
+            legacy.date="";
+        }else if(!Number.isFinite(legacy.amount) && Number.isFinite(visual.amount)){
+            legacy.amount=visual.amount;
+            legacy.remittanceAmount=visual.remittanceAmount;
+            legacy.debitAmount=visual.debitAmount;
+        }
+        legacy.accountNumbers=[...new Set([...legacy.accountNumbers,...visual.accountNumbers])];
+        legacy.normalizedText=normalize(combined);
+        return legacy;
+    }
     if(!/\bDEBIT\s+ADVICE\b/i.test(combined) ||
        !/(?:STANDARD\s+CHARTERED|\bSCBL[A-Z0-9]*\b)/i.test(combined) ||
        !layoutText){
