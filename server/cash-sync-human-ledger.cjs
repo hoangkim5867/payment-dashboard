@@ -19,15 +19,26 @@ const cell=v=>v===undefined||v===null||v===''?{}:
   {userEnteredValue:{stringValue:String(v)}};
 const cashCell=f=>({userEnteredValue:{formulaValue:f}});
 const row=v=>({values:v.map(cell)});
-const ledgerTitle=project=>project+'项目现金流明细表';
-const ledgerTab=project=>project;
+const canonicalProject=project=>String(project??'').normalize('NFKC').trim().replace(/\s+/g,' ').toUpperCase();
+const ledgerTitle=project=>canonicalProject(project)+'项目现金流明细表';
+const ledgerTab=canonicalProject;
+// Accept only a unique canonical title, not an arbitrary first visible sheet.
+function canonicalTab(meta,title){
+ const matches=(meta?.sheets||[]).map(x=>x.properties).filter(p=>canonicalProject(p?.title)===canonicalProject(title));
+ return matches.length===1?matches[0]:null;
+}
+function isHistoryTitle(title,project){
+ const key=canonicalProject(project);
+ return canonicalProject(title)===key+'_HISTORY_BACKUP'||
+   (key==='PHU HUNG'&&title==='PHU_HUNG_HISTORY_BACKUP');
+}
 const balanceColumn=foxconn=>foxconn?14:13;
 const columns=foxconn=>foxconn?15:14;
 const colLetter=foxconn=>foxconn?'O':'N';
 // Empty project sheets retain the real opening balance without fabricating a
 // payment row. Once a real source ID arrives, humanRows replaces this total.
 const emptyTotalFormula=(opening,foxconn=false)=>
-  opening===0?'='+colLetter(foxconn)+'4':'='+Number(opening);
+  '='+Number(opening);
 function chinese(values,project){
  const v=[...values];
  const company={'Lương Việt Nam':'越籍员工工资',
@@ -58,6 +69,7 @@ function rowFormula(i,foxconn,opening){
 function totalFormula(j,through){const C=String.fromCharCode(65+j);
  return '=SUM('+C+'5:'+C+through+')'}
 function requireHumanMetadata(meta,{project,historySheetId}){
+ project=canonicalProject(project);
  const original=meta?.sheets?.find(s=>s.properties?.sheetId===historySheetId)?.properties;
  const mirror=meta?.sheets?.find(s=>s.properties?.title==='DATA_CASHCONTROL')?.properties;
  const legacyTitle={'OCEAN LINK':'Ocean Link','H14-3':'H14-3',
@@ -66,10 +78,8 @@ function requireHumanMetadata(meta,{project,historySheetId}){
  const migrated=!!(legacyTitle&&original?.title===legacyTitle&&
    original.hidden===true&&legacy&&legacy.hidden!==true);
  const visible=migrated?legacy:
-   meta?.sheets?.find(s=>s.properties?.title===project)?.properties;
- const goodHistory=original?.title===project+'_HISTORY_BACKUP'||
-   (project==='PHU HUNG'&&original?.title==='PHU_HUNG_HISTORY_BACKUP')||
-   migrated;
+   canonicalTab(meta,project);
+ const goodHistory=isHistoryTitle(original?.title,project)||migrated;
  if(!original||!goodHistory||
     original.hidden!==true||
     !mirror||mirror.hidden!==true||!visible||visible.hidden===true||
@@ -85,7 +95,7 @@ function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
  if(!Array.isArray(matrix)||matrix.length!==targetLength||
     !Array.isArray(formulaRows)||formulaRows.length<targetLength)
   die('Tab tổng hợp đã bị sửa hoặc có số dòng khác nguồn. Không ghi đè.');
- if(String(matrix[0]?.[0])!==ledgerTitle(project)||
+ if(canonicalProject(matrix[0]?.[0])!==ledgerTitle(project)||
     String(matrix[2]?.[0])!=='日期'||
     String(matrix[2]?.[balanceIndex])!=='余额'||
     String(matrix[targetLength-1]?.[0])!=='合计')
@@ -122,10 +132,12 @@ function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
    die('Công thức số dư ở sổ hiển thị đã bị sửa.');
  }
  const total=matrix[targetLength-1]||[];
+ const actualTotalFormula=String(formulaRows[targetLength-1]?.[0]||'');
+ const expectedTotalFormula=body.length===0?emptyTotalFormula(opening,foxconn):
+   '='+colLetter(foxconn)+(body.length+4);
+ const legacyEmptyZero=body.length===0&&opening===0&&actualTotalFormula==='='+colLetter(foxconn)+'4';
  if(!sameCalculation(num(total[balanceIndex]),previous)||
-    String(formulaRows[targetLength-1]?.[0]||'')!==
-       (body.length===0?emptyTotalFormula(opening,foxconn):
-         '='+colLetter(foxconn)+(body.length+4)))
+    (actualTotalFormula!==expectedTotalFormula&&!legacyEmptyZero))
   die('Dòng tổng Google không khớp.');
  for(let j=6;j<balanceIndex;j++){
   const sum=round(matrix.slice(4,targetLength-1)
@@ -140,8 +152,9 @@ function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
   die('Sổ tổng hợp đã bị thay đổi sau kiểm tra.');
  const retained=new Map(old.map((r,i)=>[r.sourceId,previousRows[i+4]]));
  const upper=previousRows.slice(0,4).map(r=>row(Array.from({length:c},(_,i)=>r?.[i]??'')));
- upper[1].values[0]=cell('期间：'+body[0]?.values[0]?.slice(0,7)+
-  ' ~ '+body.at(-1)?.values[0]?.slice(0,7));
+ upper[0].values[0]=cell(ledgerTitle(project));
+ upper[1].values[0]=cell('期间：'+(body[0]?.values[0]?.slice(0,7)||plan.month)+
+  ' ~ '+(body.at(-1)?.values[0]?.slice(0,7)||plan.month));
  const out=[...upper],opening=plan.historicalOpening,balanceIndex=balanceColumn(foxconn);
  for(let i=0;i<body.length;i++){
   const b=body[i],oldRow=retained.get(b.sourceId);
@@ -159,8 +172,8 @@ function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
  }
  const last=body.length+4;const total=Array.from({length:c},()=>cell());
  total[0]=cell('合计');
- for(let j=6;j<balanceIndex;j++)total[j]=cashCell(totalFormula(j,last));
- total[balanceIndex]=cashCell('='+colLetter(foxconn)+last);
+ for(let j=6;j<balanceIndex;j++)total[j]=cashCell(body.length?totalFormula(j,last):'=0');
+ total[balanceIndex]=cashCell(body.length?'='+colLetter(foxconn)+last:emptyTotalFormula(opening,foxconn));
  out.push({values:total});
  if(out.some(r=>r.values.length!==c))die('Sai cấu trúc bảng tổng hợp.');
  return out;
@@ -220,4 +233,4 @@ function compileHumanBatch({plan,previousPlan,snapshot,historySheetId,foxconn=fa
    }),canWrite:false,approvedWrites:0};
 }
 module.exports={requireHumanMetadata,verifyHumanView,compileHumanBatch,
- humanRows,chinese,rowFormula,emptyTotalFormula};
+ humanRows,chinese,rowFormula,emptyTotalFormula,canonicalProject,canonicalTab,isHistoryTitle};
