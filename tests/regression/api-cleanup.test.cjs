@@ -31,3 +31,19 @@ test('router rejects production and rejects unknown or ambiguous operations; del
   const res=response();await router({method:'GET',query:{operation:'idempotency'}},res);assert.equal(res.code,405);
  }finally{if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old}
 });
+
+test('directory Google field mask is balanced and balance parser accepts actual grid layout',()=>{
+ const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
+ const mask=html.match(/includeGridData:"true",fields:"([^"]+)"/)?.[1];
+ assert.equal(mask,'sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue))))');
+ let depth=0;for(const c of mask){if(c==='(')depth++;if(c===')')depth--;assert.ok(depth>=0)}assert.equal(depth,0);
+ const begin=html.indexOf('function parseDirectoryBalance('),end=html.indexOf('function loadDirectoryGoogle(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const parse=require('node:vm').runInNewContext('('+html.slice(begin,end).trim()+')');
+ const cell=v=>({values:[{effectiveValue:typeof v==='number'?{numberValue:v}:{stringValue:v}}]});
+ const fixture=(col,v,hidden=false)=>({sheets:[{properties:{title:'TEST',hidden},data:[{rowData:[cell('TEST项目现金流明细表'),cell('期间：2026-11'),cell('日期'),{},cell('合计')]},{startColumn:col,rowData:[{},{},cell('余额'),{},cell(v)]}]}]});
+ assert.equal(parse(fixture(13,22805265),'TEST',13),22805265);
+ assert.equal(parse(fixture(14,-100),'TEST',14),-100);
+ assert.equal(parse(fixture(13,0),'TEST',13),0);
+ assert.equal(parse(fixture(13,10,true),'TEST',13),null);
+});
