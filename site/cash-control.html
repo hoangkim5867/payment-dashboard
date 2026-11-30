@@ -3674,7 +3674,24 @@ function getDeleted(){return new Set(cashCloudState.deletedLegacy||[])}
 function getOverrides(){return cashCloudState.legacyOverrides||{}}
 function manual(){return cashCloudState.manualRecords||[]}
 function applyLegacy(base){const del=getDeleted(),ov=getOverrides();return base.filter(x=>!del.has(x.id)).map(x=>({...x,...(ov[x.id]||{})}))}
-function legacySalary(){return cachedCashCalculation('legacySalary',()=>applyLegacy(LEGACY_SALARY))}
+function legacySalary(){
+    return cachedCashCalculation('legacySalary',()=>{
+        const overrides=getOverrides();
+        return applyLegacy(LEGACY_SALARY).map(row=>{
+            const override=overrides[row.id];
+            // The historical payroll editor has one VND input for both the
+            // obligation and, when paid, the actual cash amount. Older saves
+            // left actualAmount stale (including a previous generic edit).
+            // Its payroll-specific markers identify this exact edit path.
+            // Do not reinterpret untouched seed rows or generic cash edits
+            // that can intentionally have different actual/planned amounts.
+            if(!override||!override.payrollTypeOverride||!override.payrollMonthOverride||
+               !Object.prototype.hasOwnProperty.call(override,'amount')||
+               !Number.isFinite(Number(override.amount))||Number(override.amount)<=0)return row;
+            return {...row,actualAmount:row.status==='paid'&&row.actualDate?Number(override.amount):0};
+        });
+    });
+}
 function legacyFinance(){return cachedCashCalculation('legacyFinance',()=>applyLegacy(LEGACY_FINANCE))}
 function legacyCashSpecial(){
     return cachedCashCalculation('legacyCashSpecial',()=>{
@@ -12991,6 +13008,7 @@ async function saveLegacySalaryOverride(){
             recognizedMonth,
             expectedDate:recognizedMonth,
             amount,
+            actualAmount:actualDate?amount:0,
             actualDate,
             status:actualDate?'paid':'unpaid',
             subCode,
