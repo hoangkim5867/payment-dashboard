@@ -2045,6 +2045,7 @@ import {
     getCountFromServer,
     doc,
     getDoc,
+    getDocFromServer,
     setDoc,
     onSnapshot,
     FieldPath,
@@ -4790,13 +4791,60 @@ async function makeLoanPdfLinkViewable(token,fileId){
   }
   return true;
 }
+// Cleanup is intentionally restricted to the replaced PDF in the loan folder.
+function loanPdfReferenced(value,fileId){
+  if(typeof value==='string'){
+    if(value===fileId)return true;
+    return value.includes('/file/d/'+fileId+'/')||value.includes('/file/d/'+fileId+'?')||
+      value.endsWith('/file/d/'+fileId)||new RegExp('[?&]id='+fileId+'(?:&|#|$)').test(value);
+  }
+  if(Array.isArray(value))return value.some(v=>loanPdfReferenced(v,fileId));
+  if(value&&typeof value==='object')return Object.values(value).some(v=>loanPdfReferenced(v,fileId));
+  return false;
+}
+async function cleanupReplacedLoanPdf({token,folderId,oldPdf,newPdf,recordId}){
+  const oldId=String(oldPdf?.fileId||''),newId=String(newPdf?.fileId||'');
+  if(!oldId||oldId===newId)return 'none';
+  if(!/^[A-Za-z0-9_-]+$/.test(oldId)||!newId)return 'retained';
+  // Use fresh server state, not a potentially stale browser snapshot.
+  const snap=await getDocFromServer(cashPrivateRef);
+  if(!snap.exists()||snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return 'retained';
+  const data=snap.data();
+  if(String(data.loanPdfLinks?.[String(recordId)]?.fileId||'')!==newId)return 'retained';
+  if(loanPdfReferenced(data,oldId)||loanPdfReferenced(LEGACY_VNB,oldId)||
+     loanPdfReferenced(cashCloudState,oldId))return 'shared';
+  const url='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(oldId);
+  const res=await fetch(url+'?supportsAllDrives=true&fields=id,name,mimeType,parents,trashed,capabilities(canTrash)',{
+    headers:{Authorization:'Bearer '+token}
+  });
+  if(!res.ok)return 'retained';
+  const info=await res.json();
+  if(info.id!==oldId)return 'retained';
+  if(info.trashed===true)return 'trashed';
+  if(info.mimeType!=='application/pdf'||!Array.isArray(info.parents)||
+     !info.parents.includes(folderId)||info.capabilities?.canTrash!==true||
+     !oldPdf.name||info.name!==oldPdf.name)return 'retained';
+  // Never permanently delete. Recheck the live session for a changed link.
+  if(String(loanPdfForRecord(loanRecordById(recordId))?.fileId||'')!==newId||
+     loanPdfReferenced(cashCloudState,oldId))return 'retained';
+  const trash=await fetch(url+'?supportsAllDrives=true&fields=id,trashed',{
+    method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({trashed:true})
+  });
+  if(!trash.ok)return 'retained';
+  const result=await trash.json();
+  return result.id===oldId&&result.trashed===true?'trashed':'retained';
+}
+let loanPdfUploadBusy=false;
 async function uploadLoanPdf(recordId,file){
   if(!ensureMepWrite())return;
   if(!file||(!String(file.type||'').includes('pdf')&&!/\.pdf$/i.test(file.name||''))){alert(cashLang==='zh'?'请选择PDF文件。':'Chỉ chọn file PDF.');return}
-  const x=loanRecordById(recordId);if(!x)return;
+  const x=loanRecordById(recordId);if(!x||loanPdfUploadBusy)return;
+  const oldPdf=loanPdfForRecord(x);
   const cfgRaw=loanDriveConfig();
   const cfg={...cfgRaw,folderId:normalizeDriveFolderId(cfgRaw.folderId)};
   if(!cfg.folderId){alert(cashLang==='zh'?'请先设置Drive文件夹ID。':'Hãy cài Drive Folder ID trước.');return}
+  loanPdfUploadBusy=true;
   try{
     const token=loanDriveAccessToken;
     if(!token)throw new Error(cashLang==='zh'?'尚未取得Google Drive授权，请重新点击“上传PDF”。':'Chưa có quyền Google Drive. Hãy bấm lại nút Upload PDF.');
@@ -4829,12 +4877,23 @@ async function uploadLoanPdf(recordId,file){
     cashCloudState.loanPdfLinks={...(cashCloudState.loanPdfLinks||{}),[String(recordId)]:pdfLink};
     const arr=[...manual()],i=arr.findIndex(r=>String(r.id)===String(recordId));
     if(i>=0){arr[i]={...arr[i],loanPdf:pdfLink};cashCloudState.manualRecords=arr}
-    if(await persistCashCloud('Upload PDF hồ sơ vay nội bộ')){renderLoans();openLoanDetail(recordId);alert(cashLang==='zh'?`上传成功：${pdfLink.name}`:`Upload thành công: ${pdfLink.name}`)}
+    if(await persistCashCloud('Upload PDF hồ sơ vay nội bộ')){
+      let cleanup='none';
+      if(oldPdf?.fileId){
+        try{cleanup=await cleanupReplacedLoanPdf({token,folderId:cfg.folderId,oldPdf,newPdf:pdfLink,recordId})}
+        catch(error){console.warn('LOAN PDF CLEANUP SKIPPED',error);cleanup='retained'}
+      }
+      renderLoans();openLoanDetail(recordId);
+      const suffix=cleanup==='trashed'?(cashLang==='zh'?'\n旧PDF已移至回收站。':'\nPDF cũ đã được chuyển vào thùng rác Drive.'):
+        cleanup==='shared'?(cashLang==='zh'?'\n旧PDF仍有关联，已保留。':'\nPDF cũ vẫn còn liên kết, đã giữ lại.'):
+        cleanup==='retained'?(cashLang==='zh'?'\n旧PDF未移除，请在Drive中核实。':'\nChưa thể xác minh hoặc chuyển PDF cũ vào thùng rác. Hãy kiểm tra trên Drive.'):'';
+      alert((cashLang==='zh'?`上传成功：${pdfLink.name}`:`Upload thành công: ${pdfLink.name}`)+suffix);
+    }
   }catch(error){
     console.error('LOAN PDF UPLOAD ERROR',error);
     loanDriveAccessToken='';
     alert((cashLang==='zh'?'上传PDF失败：\n':'Upload PDF thất bại:\n')+driveErrorMessage(error?.message||error));
-  }
+  }finally{loanPdfUploadBusy=false}
 }
 function latestLoanForPair(lender,borrower){return allTransfers().filter(x=>x.transferType==='loan'&&normProject(x.lender||x.fromProject)===normProject(lender)&&normProject(x.borrower||x.toProject)===normProject(borrower)).sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')))[0]||null}
 function applyLoanLanguage(){
