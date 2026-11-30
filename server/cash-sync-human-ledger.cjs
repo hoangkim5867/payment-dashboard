@@ -39,6 +39,7 @@ function chinese(values,project){
   'Tiền thu chủ đầu tư':'收款','Chi phí gián tiếp':'间接费',
   'Thu tiền':'收款','Thanh toán':'支付'};
  v[5]=type[v[5]]||v[5];
+ if(['内部转出','内部转入','内部调拨','调剂转入','调剂转出','Điều chuyển nội bộ','Nhận điều chuyển'].includes(v[5]))v[5]='内部调剂';
  v[3]=String(v[3]||'')
   .replace(/^Lương Việt Nam · Tháng (\d\d)\/(\d{4})$/,'$2年$1月越籍员工工资')
   .replace(/^Thu tiền · (IPC\d+)/,'内部结算$1')
@@ -149,6 +150,8 @@ function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
   // A correction keeps the human description but must update the displayed
   // payment date. Amount columns and all subsequent balances are regenerated.
   if((plan.corrections||[]).some(c=>c.id===b.sourceId))fresh[0]=b.values[0];
+  // Normalize legacy allocation labels in the visible ledger only; preserve mirror and source values.
+  if(['内部转出','内部转入','内部调拨','调剂转入','调剂转出'].includes(fresh[5]))fresh[5]='内部调剂';
   const financial=b.origin==='HISTORY'?presentationValues(b.values):b.values;
   const vals=[...fresh,...financial.slice(6,balanceIndex)];
   if(vals.length!==balanceIndex)die('Sai số cột sổ dự án.');
