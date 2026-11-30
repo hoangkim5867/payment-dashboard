@@ -49,6 +49,12 @@
     .cash-directory-table a{display:inline-flex;align-items:center;gap:6px;color:#087b4b;font-weight:700;white-space:nowrap;text-decoration:none}
     .cash-directory-table a:hover{text-decoration:underline}
     .cash-directory-status{font-size:12px;color:#53677c;padding:10px 0}
+    .cash-directory-refresh{border:1px solid #d8e1e9;border-radius:8px;background:#fff;color:#173756;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+    .cash-directory-refresh:disabled{opacity:.55;cursor:default}
+    .cash-directory-table a[data-balance="negative"]{color:#b42318}
+    .cash-directory-table a[data-balance="unknown"]{color:#53677c;font-weight:500}
+    .cash-directory-table a{font-variant-numeric:tabular-nums}
+    .cash-directory-balance-note{font-size:11px;color:#53677c;margin:0 0 8px}
     @media(max-width:520px){.cash-directory-box{padding:18px 14px}.cash-directory-table th,.cash-directory-table td{padding:9px 8px}.cash-directory-tools{gap:8px}}
   </style>
 </head>
@@ -97,9 +103,9 @@
     <div class="internal-links-box cash-directory-box">
       <div class="internal-links-overline">CASH CONTROL · GOOGLE SHEETS</div>
       <div class="internal-links-title-row"><h2 id="cashDirectoryTitle" data-i18n="cashDirectory">Sổ dòng tiền · Google Sheets</h2><button type="button" class="internal-links-close" id="cashDirectoryClose" aria-label="Close">×</button></div>
-      <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span></div>
+      <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span><button class="cash-directory-refresh" id="cashDirectoryRefresh" type="button" data-i18n="cashDirectoryRefresh">Làm mới số dư</button></div><div class="cash-directory-balance-note" id="cashDirectoryBalanceNote" role="status"></div>
       <div id="cashDirectoryStatus" class="cash-directory-status" role="status" hidden></div>
-      <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th>Google Sheets</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
+      <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th data-i18n="cashDirectoryBalance">Số dư (VNĐ)</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
       <div class="internal-links-footer" data-i18n="cashDirectoryFooter">Danh sách file dự án hiện có, không phải trạng thái đồng bộ. Quyền mở file vẫn do Google Drive quản lý.</div>
     </div>
   </section>
@@ -187,6 +193,12 @@
     };
     const directoryTranslations={"vi":{"cashDirectory":"Sổ dòng tiền · Google Sheets","cashDirectoryDesc":"Mở bảng 现金流 của từng dự án","cashDirectorySearch":"Tìm tên dự án...","cashDirectoryProject":"Dự án","cashDirectoryOpen":"Mở bảng ↗","cashDirectoryLoading":"Đang tải danh mục...","cashDirectoryError":"Không tải được danh mục. Đóng và mở lại để thử lại.","cashDirectoryEmpty":"Không tìm thấy dự án.","cashDirectoryFooter":"Danh sách file dự án hiện có, không phải trạng thái đồng bộ. Quyền mở file vẫn do Google Drive quản lý."},"zh":{"cashDirectory":"项目现金流台账","cashDirectoryDesc":"打开各项目的 Google Sheets 现金流","cashDirectorySearch":"搜索项目名称...","cashDirectoryProject":"项目","cashDirectoryOpen":"打开台账 ↗","cashDirectoryLoading":"正在加载...","cashDirectoryError":"无法加载，请关闭后重新打开。","cashDirectoryEmpty":"未找到项目。","cashDirectoryFooter":"仅列出已存在的项目文件，不代表同步状态。文件权限由 Google Drive 管理。"},"en":{"cashDirectory":"Project cash flow sheets","cashDirectoryDesc":"Open each project's Google Sheets ledger","cashDirectorySearch":"Search projects...","cashDirectoryProject":"Project","cashDirectoryOpen":"Open sheet ↗","cashDirectoryLoading":"Loading directory...","cashDirectoryError":"Could not load directory. Close and reopen to retry.","cashDirectoryEmpty":"No matching projects.","cashDirectoryFooter":"Existing project files, not a synchronization status. Google Drive controls file access."}};
     Object.keys(directoryTranslations).forEach(lang=>Object.assign(I18N[lang],directoryTranslations[lang]));
+    const balanceLabels={
+      vi:{cashDirectoryBalance:"Số dư (VNĐ)",cashDirectoryRefresh:"Làm mới số dư",cashDirectoryBalanceHint:"Bấm Làm mới số dư để đọc Google Sheets. Không tự động cập nhật.",cashDirectoryBalanceLoading:"Đang đọc số dư Google Sheets…",cashDirectoryBalanceError:"Không đọc được số dư. Kiểm tra quyền Google rồi thử lại.",cashDirectoryBalanceMissing:"Chưa xác minh ↗",cashDirectoryBalanceUpdated:"Đã đọc",cashDirectoryBalanceCooldown:"Vui lòng thử lại sau 60 giây để tránh vượt giới hạn Google.",cashDirectoryGoogleLoading:"Đang tải kết nối Google… bấm lại khi sẵn sàng."},
+      zh:{cashDirectoryBalance:"余额 (VND)",cashDirectoryRefresh:"刷新余额",cashDirectoryBalanceHint:"点击刷新余额读取 Google Sheets，不自动更新。",cashDirectoryBalanceLoading:"正在读取 Google Sheets 余额…",cashDirectoryBalanceError:"无法读取余额，请检查 Google 权限后重试。",cashDirectoryBalanceMissing:"未核实 ↗",cashDirectoryBalanceUpdated:"读取时间",cashDirectoryBalanceCooldown:"请等待60秒后重试，避免超出 Google 限额。",cashDirectoryGoogleLoading:"正在加载 Google 连接，加载后请再次点击。"},
+      en:{cashDirectoryBalance:"Balance (VND)",cashDirectoryRefresh:"Refresh balances",cashDirectoryBalanceHint:"Refresh to read Google Sheets. No automatic updates.",cashDirectoryBalanceLoading:"Reading Google Sheets balances…",cashDirectoryBalanceError:"Could not read balances. Check Google permissions and retry.",cashDirectoryBalanceMissing:"Unverified ↗",cashDirectoryBalanceUpdated:"Read at",cashDirectoryBalanceCooldown:"Wait 60 seconds before retrying to avoid Google limits.",cashDirectoryGoogleLoading:"Loading Google connection; click again when ready."}
+    };
+    Object.keys(balanceLabels).forEach(lang=>Object.assign(I18N[lang],balanceLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
     let currentLang=localStorage.getItem(LANG_KEY)||"vi";
     if(!["vi","zh","en"].includes(currentLang))currentLang="vi";
@@ -228,8 +240,107 @@
     const cashDirectoryCount=document.getElementById("cashDirectoryCount");
     const cashDirectoryStatus=document.getElementById("cashDirectoryStatus");
     let cashDirectoryAllowed=false,cashDirectoryRows=null,cashDirectoryState="",cashDirectoryRequest=0;
+    const cashDirectoryRefresh=document.getElementById("cashDirectoryRefresh");
+    const cashDirectoryBalanceNote=document.getElementById("cashDirectoryBalanceNote");
+    let directoryBalances=new Map(),directoryBalanceAt=null,directoryBalanceState="",directoryBalanceBusy=false,directoryLastRead=0,googleDirectoryLoad=null,directoryBalanceGeneration=0;
+    const legacyDirectoryTabs=new Set(["OCEAN LINK","H14-3","SSIS","红鹤别墅1.1区"]);
+    function parseDirectoryBalance(data,tab,col){
+  const sheet=data?.sheets?.find(x=>x.properties?.title===tab);
+  if(!sheet||sheet.properties.hidden===true||!Array.isArray(sheet.data))return null;
+  const getColumn=index=>{
+    const out=[];
+    for(const grid of sheet.data){
+      if((grid.startColumn||0)!==index)continue;
+      (grid.rowData||[]).forEach((row,i)=>{const v=row.values?.[0]?.effectiveValue;out[(grid.startRow||0)+i]=v?.numberValue??v?.stringValue??null;});
+    }
+    return out;
+  };
+  const a=getColumn(0),b=getColumn(col),norm=x=>String(x??"").trim().normalize("NFKC").toLowerCase();
+  const header=a.findIndex((v,i)=>["日期","date","ngày","ngày tháng"].includes(norm(v))&&["余额","balance","số dư"].includes(norm(b[i])));
+  if(header<0)return null;
+  let last=a.length-1;while(last>header&&!norm(a[last]))last--;
+  if(last<=header||!["合计","总计","total","tổng cộng"].includes(norm(a[last])))return null;
+  const value=b[last];
+  if(typeof value!=="number"||!Number.isFinite(value))return null;
+  if(b.slice(last+1).some(v=>typeof v==="number"))return null;
+  return value;
+}
+    function loadDirectoryGoogle(){
+      if(window.google?.accounts?.oauth2)return Promise.resolve();
+      if(googleDirectoryLoad)return googleDirectoryLoad;
+      googleDirectoryLoad=new Promise((resolve,reject)=>{
+        const script=document.createElement("script");
+        script.src="https://accounts.google.com/gsi/client";script.async=true;
+        script.onload=()=>window.google?.accounts?.oauth2?resolve():reject(Error("Google unavailable"));
+        script.onerror=()=>{script.remove();reject(Error("Google unavailable"));};
+        document.head.append(script);
+      }).catch(error=>{googleDirectoryLoad=null;throw error;});
+      return googleDirectoryLoad;
+    }
+    async function readDirectoryBalance(item,token,active){
+      const id=new URL(item.url).pathname.split("/")[3];
+      const col=item.project==="FOXCONN"?14:13,letter=col===14?"O":"N";
+      const tabs=legacyDirectoryTabs.has(item.project)?["CASHCONTROL_VIEW",item.project]:[item.project];
+      for(const tab of tabs){
+        if(!active())return null;
+        const escaped="'"+tab.replace(/'/g,"''")+"'";
+        const q=new URLSearchParams({includeGridData:"true",fields:"sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue)))"});
+        q.append("ranges",escaped+"!A:A");q.append("ranges",escaped+"!"+letter+":"+letter);
+        const res=await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(id)+"?"+q,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
+        if(res.status===400&&tabs.length>1)continue;
+        if(!res.ok)return null;
+        const data=await res.json();
+        const value=parseDirectoryBalance(data,tab,col);
+        if(value!==null)return value;
+        // Never fall back to a possibly stale original if an existing legacy view failed validation.
+        return null;
+      }
+      return null;
+    }
+    cashDirectoryRefresh.addEventListener("click",()=>{
+      if(!cashDirectoryAllowed||!auth.currentUser||!cashDirectoryRows||directoryBalanceBusy)return;
+      if(Date.now()-directoryLastRead<60000){directoryBalanceState="cashDirectoryBalanceCooldown";renderCashDirectory();return;}
+      if(!window.google?.accounts?.oauth2){
+        directoryBalanceState="cashDirectoryGoogleLoading";renderCashDirectory();
+        loadDirectoryGoogle().then(()=>{if(cashDirectoryAllowed){directoryBalanceState="";renderCashDirectory();}}).catch(()=>{if(cashDirectoryAllowed){directoryBalanceState="cashDirectoryBalanceError";renderCashDirectory();}});return;
+      }
+      const user=auth.currentUser,generation=++directoryBalanceGeneration,rows=cashDirectoryRows.slice();
+      const active=()=>cashDirectoryAllowed&&auth.currentUser===user&&generation===directoryBalanceGeneration;
+      directoryBalanceBusy=true;directoryBalanceState="cashDirectoryBalanceLoading";renderCashDirectory();
+      const finish=key=>{if(active()){directoryBalanceBusy=false;directoryBalanceState=key;renderCashDirectory();}};
+      try{
+        const oauth=google.accounts.oauth2.initTokenClient({
+          client_id:"781332326791-s033knic9cmpf3h20altttsqmhjbot1t.apps.googleusercontent.com",
+          scope:"https://www.googleapis.com/auth/spreadsheets.readonly",
+          include_granted_scopes:false,
+          callback:async result=>{
+            if(!active())return;
+            if(!result?.access_token||result.error){finish("cashDirectoryBalanceError");return;}
+            directoryLastRead=Date.now();
+            const next=new Map();let cursor=0;
+            await Promise.all(Array.from({length:4},async()=>{
+              while(active()&&cursor<rows.length){
+                const item=rows[cursor++];
+                let value=null;try{value=await readDirectoryBalance(item,result.access_token,active);}catch{}
+                if(active())next.set(item.project,value);
+              }
+            }));
+            if(!active())return;
+            directoryBalances=next;directoryBalanceAt=new Date();
+            finish(Array.from(next.values()).some(v=>v!==null)?"":"cashDirectoryBalanceError");
+          },
+          error_callback:()=>finish("cashDirectoryBalanceError")
+        });
+        oauth.requestAccessToken({prompt:""});
+      }catch{finish("cashDirectoryBalanceError");}
+    });
     function renderCashDirectory(){
       cashDirectoryBody.replaceChildren();
+      cashDirectoryRefresh.disabled=!cashDirectoryRows||directoryBalanceBusy;
+      const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
+      const confirmed=[...directoryBalances.values()].filter(v=>typeof v==="number").length;
+      const stamp=directoryBalanceAt?t("cashDirectoryBalanceUpdated")+": "+directoryBalanceAt.toLocaleString(locale)+" · "+confirmed+"/"+(cashDirectoryRows?.length||0):t("cashDirectoryBalanceHint");
+      cashDirectoryBalanceNote.textContent=(directoryBalanceState?t(directoryBalanceState)+" · ":"")+stamp;
       const rows=cashDirectoryRows||[];
       const query=cashDirectorySearch.value.trim().normalize("NFKC").toUpperCase();
       const shown=rows.filter(x=>x.project.normalize("NFKC").toUpperCase().includes(query));
@@ -239,7 +350,7 @@
       cashDirectoryStatus.textContent=key?t(key):"";
       for(const item of shown){
         const tr=document.createElement("tr"),project=document.createElement("td"),action=document.createElement("td"),link=document.createElement("a");
-        project.textContent=item.project;link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=t("cashDirectoryOpen");
+        project.textContent=item.project;link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";const amount=directoryBalances.get(item.project);link.textContent=typeof amount==="number"?new Intl.NumberFormat(locale,{maximumFractionDigits:6}).format(amount)+" ↗":t("cashDirectoryBalanceMissing");link.dataset.balance=typeof amount==="number"?(amount<0?"negative":"positive"):"unknown";link.title=t("cashDirectoryOpen");
         action.append(link);tr.append(project,action);cashDirectoryBody.append(tr);
       }
     }
@@ -248,13 +359,13 @@
       if(restoreFocus&&!cashDirectoryTrigger.hidden)cashDirectoryTrigger.focus();
     }
     function clearCashDirectory(){
-      cashDirectoryAllowed=false;++cashDirectoryRequest;cashDirectoryRows=null;cashDirectoryState="";
+      cashDirectoryAllowed=false;++cashDirectoryRequest;++directoryBalanceGeneration;cashDirectoryRows=null;cashDirectoryState="";directoryBalances.clear();directoryBalanceAt=null;directoryBalanceState="";directoryBalanceBusy=false;directoryLastRead=0;cashDirectoryBalanceNote.textContent="";
       cashDirectorySearch.value="";cashDirectoryBody.replaceChildren();cashDirectoryCount.textContent="";
       closeCashDirectory(false);
     }
     cashDirectoryTrigger.addEventListener("click",async()=>{
       if(!cashDirectoryAllowed||cashDirectoryTrigger.hidden||!auth.currentUser)return;
-      cashDirectoryModal.hidden=false;cashDirectorySearch.value="";cashDirectorySearch.focus();
+      cashDirectoryModal.hidden=false;cashDirectorySearch.value="";cashDirectorySearch.focus();loadDirectoryGoogle().catch(()=>{});
       if(cashDirectoryRows){renderCashDirectory();return;}
       const user=auth.currentUser,request=++cashDirectoryRequest;
       const active=()=>cashDirectoryAllowed&&auth.currentUser===user&&request===cashDirectoryRequest;
@@ -277,7 +388,7 @@
     cashDirectoryModal.addEventListener("keydown",e=>{
       if(e.key==="Escape"){e.preventDefault();closeCashDirectory();return;}
       if(e.key!=="Tab")return;
-      const nodes=[cashDirectoryClose,cashDirectorySearch,...cashDirectoryBody.querySelectorAll("a[href]")];
+      const nodes=[cashDirectoryClose,cashDirectorySearch,...(cashDirectoryRefresh.disabled?[]:[cashDirectoryRefresh]),...cashDirectoryBody.querySelectorAll("a[href]")];
       if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus();}
       else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus();}
     });
