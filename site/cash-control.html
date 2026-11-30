@@ -2352,7 +2352,7 @@ function excelTransferTypeLabel(x,lang=cashLang,perspectiveProject=''){
     if(lang==='zh'){
         if(type==='loan')return p?(p===from?'借出':'借入'):'借款';
         if(type==='repayment')return p?(p===from?'还款':'收回借款'):'还款';
-        return p?(p===from?'内部转出':'内部转入'):'内部调拨';
+        return '内部调剂';
     }
     if(lang==='en'){
         if(type==='loan')return p?(p===from?'Lent out':'Borrowed in'):'Internal loan';
@@ -2371,7 +2371,7 @@ function excelTransferContent(x,lang=cashLang){
     if(lang==='zh'){
         if(type==='loan')return `${borrower||to}向${lender||from}借款`;
         if(type==='repayment')return `${borrower||from}归还${lender||to}借款`;
-        return `${from}调拨至${to}`;
+        return `${from}调剂至${to}`;
     }
     if(lang==='en'){
         if(type==='loan')return `${borrower||to} borrowed from ${lender||from}`;
@@ -10847,7 +10847,7 @@ function excelReportKnownText(value,lang){
         'Vay nội bộ':['内部借款','Internal loan'],'Điều chuyển nội bộ':['内部调剂','Internal allocation'],
         'Cho vay nội bộ':['内部借出','Internal lending'],'Nhận vay nội bộ':['内部借入','Internal borrowing'],
         'Hoàn vay':['还款','Repayment'],'Nhận hoàn vay':['收回借款','Loan recovery'],
-        'Nhận điều chuyển':['调剂转入','Allocation received'],'Chuyển nội bộ':['内部调剂','Internal transfer'],
+        'Nhận điều chuyển':['内部调剂','Allocation received'],'Chuyển nội bộ':['内部调剂','Internal transfer'],
         'Lương Việt Nam':['越籍员工工资','Vietnamese payroll'],'Lương Trung Quốc':['中方员工工资','Chinese payroll'],
         'Bảo hiểm VN':['越籍保险','Vietnam insurance'],'Bảo hiểm Việt Nam':['越籍保险','Vietnam insurance'],
         'Bảo hiểm TQ':['中方保险','China insurance'],'Bảo hiểm Trung Quốc':['中方保险','China insurance'],
