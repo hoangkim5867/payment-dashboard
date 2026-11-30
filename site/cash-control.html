@@ -2295,7 +2295,7 @@ function excelPayrollLabel(x,lang=cashLang,withMonth=false){
     const record=excelLinkedPayrollRecord(x),type=excelPayrollTypeFromCash(x,record),group=record?inferPayrollStaffGroup(record):'';
     const dict={
       vi:{salary:'Lương thực nhận',salary_vn:'Lương Việt Nam',salary_cn:'Lương Trung Quốc',bonus:'Thưởng',tax:'Thuế TNCN',insurance_vn:'Bảo hiểm VN',insurance_cn:'Bảo hiểm TQ',union:'Phí công đoàn',insurance:'Bảo hiểm',meal:'Tiền ăn',other:'Nhân sự / khoản khác'},
-      zh:{salary:'实发工资',salary_vn:'越籍员工工资',salary_cn:'中方员工工资',bonus:'奖金',tax:'个人所得税',insurance_vn:'越南社保',insurance_cn:'中国社保',union:'工会经费',insurance:'社保',meal:'伙食费',other:'人员 / 其他'},
+      zh:{salary:'实发工资',salary_vn:'越籍员工工资',salary_cn:'中方员工工资',bonus:'奖金',tax:'个人所得税',insurance_vn:'越籍保险',insurance_cn:'中方保险',union:'工会经费',insurance:'社保',meal:'伙食费',other:'人员 / 其他'},
       en:{salary:'Net salary',salary_vn:'Vietnamese payroll',salary_cn:'Chinese payroll',bonus:'Bonus',tax:'Personal income tax',insurance_vn:'Vietnam insurance',insurance_cn:'China insurance',union:'Union fee',insurance:'Insurance',meal:'Meal allowance',other:'Payroll / other'}
     };
     let key=type;
@@ -9951,6 +9951,7 @@ function exportLegacyCashFlowRange(monthList,selectedProject){
 }
 
 let exportRangeTarget='legacy';
+let exportRangeLanguage='';
 let exportRangeProject=[];
 let exportRangeCurrentMonth=CURRENT;
 let exportRangeMonths=[];
@@ -9969,7 +9970,8 @@ function updateExportRangeModeUI(){
     $('exportAllHint')?.classList.toggle('hidden',mode!=='all');
 }
 
-function openExportRangeModal(target='legacy',project='',currentMonth=''){
+function openExportRangeModal(target='legacy',project='',currentMonth='',language=cashLang){
+    exportRangeLanguage=normalizeExcelLanguage(language);
     exportRangeTarget=target;
     exportRangeProject=normalizeProjectSelection(project);
     exportRangeCurrentMonth=currentMonth||CURRENT;
@@ -10551,6 +10553,7 @@ function exportCurrentProjectBalancesExcel(){
         return;
     }
 
+    const lang=cashLang;
     const cutoff=isoToday();
     const month=cutoff.slice(0,7);
     const projects=allProjects();
@@ -10564,12 +10567,12 @@ function exportCurrentProjectBalancesExcel(){
     const total=balances.reduce((sum,row)=>sum+Number(row[2]||0),0);
     const rows=[
         [],[],[],
-        ['STT','Dự án',`Số dư đến ${fmtDate(cutoff)}`],
+        lang==='zh'?['序号','项目',`截至${cutoff}余额`]:lang==='en'?['No.','Project',`Balance as of ${cutoff}`]:['STT','Dự án',`Số dư đến ${fmtDate(cutoff)}`],
         ...balances,
-        ['','TỔNG',total]
+        ['',lang==='zh'?'合计':lang==='en'?'TOTAL':'TỔNG',total]
     ];
     const ws=XLSX.utils.aoa_to_sheet(rows);
-    excelStyleTitle(ws,'SỐ DƯ HIỆN TẠI CỦA TẤT CẢ DỰ ÁN',`Tính theo thu · chi thực tế đến hết ngày ${fmtDate(cutoff)}`,2);
+    excelStyleTitle(ws,lang==='zh'?'全部项目当前余额':lang==='en'?'CURRENT BALANCES OF ALL PROJECTS':'SỐ DƯ HIỆN TẠI CỦA TẤT CẢ DỰ ÁN',lang==='zh'?`按截至${cutoff}实际收支计算`:lang==='en'?`Based on actual cash through ${cutoff}`:`Tính theo thu · chi thực tế đến hết ngày ${fmtDate(cutoff)}`,2);
     excelApplyBaseStyle(ws,ws['!ref']);
     excelStyleHeader(ws,3,2);
     excelFormatMoneyColumns(ws,[2],4,4+balances.length);
@@ -10592,8 +10595,8 @@ function exportCurrentProjectBalancesExcel(){
     });
 
     const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,ws,'So_du_hien_tai');
-    XLSX.writeFile(wb,`So_du_tat_ca_du_an_${cutoff}.xlsx`);
+    XLSX.utils.book_append_sheet(wb,ws,lang==='zh'?'当前余额':lang==='en'?'Current balances':'So_du_hien_tai');
+    XLSX.writeFile(wb,`${lang==='zh'?'全部项目余额':lang==='en'?'All_project_balances':'So_du_tat_ca_du_an'}_${cutoff}.xlsx`);
 }
 
 function exportProjectCashLedgersExcel(){
@@ -10663,6 +10666,7 @@ $('exportRangeMode').onchange=()=>{
 $('runRangeExport').onclick=async()=>{
     const mode=$('exportRangeMode').value;
     const projects=exportRangeProject||[];
+    const language=normalizeExcelLanguage(exportRangeLanguage);
     let selected=[];
 
     if(mode==='single'){
@@ -10690,6 +10694,7 @@ $('runRangeExport').onclick=async()=>{
     $('exportRangeModal').classList.remove('show');
     const sheetMode=$('exportSheetMode').value;
 
+    withExcelLanguage(language,()=>{
     if(exportRangeTarget==='modern'){
         if(sheetMode==='monthly')exportModernCashFlowMonthly(selected,projects);
         else exportModernCashFlowExcel(selected,projects);
@@ -10697,13 +10702,14 @@ $('runRangeExport').onclick=async()=>{
         if(sheetMode==='monthly')exportLegacyCashFlowRange(selected,projects);
         else exportLegacyCashFlowMerged(selected,projects);
     }
+    });
 };
 
 const exportLegacyCashExcelBtn=$('exportLegacyCashExcelBtn');
 if(exportLegacyCashExcelBtn){
     exportLegacyCashExcelBtn.onclick=()=>{
         const month=$('rMonth')?.value||CURRENT;
-        openExportRangeModal('legacy',getReportSelectedProjects(),month);
+        openExportRangeModal('legacy',getReportSelectedProjects(),month,exportLegacyCashExcelBtn.dataset.excelLanguage||cashLang);
     };
 }
 
@@ -10808,7 +10814,7 @@ function buildLegacyCombinedReportSheet(month,selectedProject,lang=cashLang){
         legacyCashExportRows(month,project).forEach(x=>{
             const expense=num(x.subcontract)+num(x.material)+num(x.otherDirect)+num(x.indirect)+num(x.financial)+num(x.otherPayable);
             balance+=num(x.income)-expense;
-            rows.push([x.date,x.company,x.contractNo,x.content,x.ipc,x.type,x.income||'',x.subcontract||'',x.material||'',x.otherDirect||'',x.indirect||'',x.financial||'',x.otherPayable||'',balance]);
+            rows.push([x.date,x.company,x.contractNo,excelReportKnownText(x.content,lang),x.ipc,excelReportKnownText(x.type,lang),x.income||'',x.subcontract||'',x.material||'',x.otherDirect||'',x.indirect||'',x.financial||'',x.otherPayable||'',balance]);
         });
     });
     const ws=XLSX.utils.aoa_to_sheet(rows);
@@ -10832,7 +10838,46 @@ function buildLegacyCombinedReportSheet(month,selectedProject,lang=cashLang){
     ws['!cols']=[{wch:13},{wch:30},{wch:36},{wch:44},{wch:12},{wch:14},{wch:17},{wch:17},{wch:17},{wch:19},{wch:17},{wch:17},{wch:17},{wch:19}];
     return ws;
 }
-function exportCashManagementExcel(projectOverride){
+// Direct exports follow the page language; report menu choices are explicit and one-shot.
+function excelReportKnownText(value,lang){
+    const raw=String(value??'');if(!raw||lang==='vi')return raw;
+    const dict={
+        'Ghi chú':['备注','Notes'],'Nhập trực tiếp':['手工录入','Manual entry'],
+        'Lương & thuế':['工资与税费','Payroll & tax'],'Lương & nhân sự':['工资与人事','Payroll & personnel'],
+        'Vay nội bộ':['内部借款','Internal loan'],'Điều chuyển nội bộ':['内部调剂','Internal allocation'],
+        'Cho vay nội bộ':['内部借出','Internal lending'],'Nhận vay nội bộ':['内部借入','Internal borrowing'],
+        'Hoàn vay':['还款','Repayment'],'Nhận hoàn vay':['收回借款','Loan recovery'],
+        'Nhận điều chuyển':['调剂转入','Allocation received'],'Chuyển nội bộ':['内部调剂','Internal transfer'],
+        'Lương Việt Nam':['越籍员工工资','Vietnamese payroll'],'Lương Trung Quốc':['中方员工工资','Chinese payroll'],
+        'Bảo hiểm VN':['越籍保险','Vietnam insurance'],'Bảo hiểm Việt Nam':['越籍保险','Vietnam insurance'],
+        'Bảo hiểm TQ':['中方保险','China insurance'],'Bảo hiểm Trung Quốc':['中方保险','China insurance'],
+        'Thuế TNCN':['个人所得税','Personal income tax'],'Thưởng':['奖金','Bonus'],
+        'Phí công đoàn':['工会经费','Union fee'],'Tiền ăn':['伙食费','Meal allowance'],
+        'Thu tiền':['收款','Receipt'],'Chi phí nhân sự':['职工薪酬','Employee compensation'],
+        'Dữ liệu lịch sử':['历史数据','Historical data'],'Lịch sử':['历史','History'],
+        'Dự kiến thu':['预计收款','Expected receipt'],'Thu CĐT / IPC':['业主收款 / IPC','Client receipt / IPC'],
+        'Đã thực chi':['已支付','Paid'],'Chưa thực chi':['未支付','Unpaid'],
+        'Đã chỉnh sửa':['已修改','Edited'],'Tháng lương':['工资月份','Payroll month']
+    };
+    const found=dict[raw.trim()];if(found)return found[lang==='zh'?0:1];
+    const ipc=raw.match(/^Thu (?:tiền|CĐT)\s*·\s*(IPC\d+)$/i);
+    if(ipc)return lang==='zh'?'内部结算'+ipc[1]:'Client receipt · '+ipc[1];
+    const direction=raw.match(/^(Chuyển|Nhận|Hoàn vay|Nhận hoàn)\s*([→←])\s*(.+)$/);
+    if(direction){const labels=lang==='zh'?{'Chuyển':'调剂转出','Nhận':'调剂转入','Hoàn vay':'还款','Nhận hoàn':'收回借款'}:{'Chuyển':'Transfer out','Nhận':'Transfer in','Hoàn vay':'Repayment','Nhận hoàn':'Recovery'};return labels[direction[1]]+' '+direction[2]+' '+direction[3];}
+    return excelExportText(raw,lang);
+}
+function normalizeExcelLanguage(value,fallback=cashLang){
+    return ['vi','zh','en'].includes(value)?value:['vi','zh','en'].includes(fallback)?fallback:'vi';
+}
+function withExcelLanguage(language,build){
+    const previous=window.cashExportLang;
+    window.cashExportLang=normalizeExcelLanguage(language);
+    try{return build()}finally{window.cashExportLang=previous}
+}
+function exportCashManagementExcel(projectOverride,language=cashLang){
+    return withExcelLanguage(language,()=>buildCashManagementExcel(projectOverride));
+}
+function buildCashManagementExcel(projectOverride){
     if(!window.XLSX){alert(cashLang==='zh'?'Excel 库未加载，请检查网络后重试。':cashLang==='en'?'Excel library failed to load. Check your connection and try again.':'Không tải được thư viện Excel. Kiểm tra Internet rồi thử lại.');return;}
     const lang=(window.cashExportLang||cashLang);
     const month=$('rMonth')?.value||$('fundsMonth')?.value||CURRENT;
@@ -10857,11 +10902,11 @@ function exportCashManagementExcel(projectOverride){
         overviewRows.push([p,st.op,st.actualIn,st.actualOut,st.actualBalance,st.expectedIn,st.payment,st.indirect,st.payroll,st.taxPlan,st.other,need,st.projected,paymentOpen,st.taxOutstanding,payrollOpen,internal,ar]);
     });
     const ws1=XLSX.utils.aoa_to_sheet([[],[],[],...overviewRows]);
-    excelStyleTitle(ws1,T.overviewTitle,`${fmtMonth(month)} · ${scope}`,17);excelApplyBaseStyle(ws1,ws1['!ref']);excelStyleHeader(ws1,3,17);excelFormatMoneyColumns(ws1,Array.from({length:17},(_,i)=>i+1),4,3+overviewRows.length-1);ws1['!cols']=[{wch:18},...Array(17).fill({wch:17})];ws1['!autofilter']={ref:`A4:R${3+overviewRows.length}`};ws1['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws1,T.overviewSheet);
+    excelStyleTitle(ws1,T.overviewTitle,`${excelExportMonthText(month,lang)} · ${scope}`,17);excelApplyBaseStyle(ws1,ws1['!ref']);excelStyleHeader(ws1,3,17);excelFormatMoneyColumns(ws1,Array.from({length:17},(_,i)=>i+1),4,3+overviewRows.length-1);ws1['!cols']=[{wch:18},...Array(17).fill({wch:17})];ws1['!autofilter']={ref:`A4:R${3+overviewRows.length}`};ws1['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws1,T.overviewSheet);
 
     const ledger=excelBuildLedger(month,selectedProjects);
-    const modernRows=[T.actual,...ledger.map(x=>[x.date,x.project,excelSourceLabel(x.source,lang),excelExportText(x.category,lang),x.paymentSubtype||'',excelLedgerDescription(x,lang),x.cashIn||'',x.cashOut||'',x.movement,x.balance])];
-    const ws2a=XLSX.utils.aoa_to_sheet([[],[],[],...modernRows]);excelStyleTitle(ws2a,T.actualTitle,`${fmtMonth(month)} · ${scope} · ${T.actualSub}`,9);excelApplyBaseStyle(ws2a,ws2a['!ref']);excelStyleHeader(ws2a,3,9);excelFormatMoneyColumns(ws2a,[6,7,8,9],4,3+modernRows.length-1);ws2a['!cols']=[{wch:13},{wch:18},{wch:20},{wch:24},{wch:24},{wch:46},{wch:18},{wch:18},{wch:18},{wch:22}];ws2a['!autofilter']={ref:`A4:J${Math.max(4,3+modernRows.length)}`};ws2a['!freeze']={xSplit:2,ySplit:4};
+    const modernRows=[T.actual,...ledger.map(x=>[x.date,x.project,excelSourceLabel(x.source,lang),excelReportKnownText(x.category,lang),excelReportKnownText(x.paymentSubtype||'',lang),excelReportKnownText(excelLedgerDescription(x,lang),lang),x.cashIn||'',x.cashOut||'',x.movement,x.balance])];
+    const ws2a=XLSX.utils.aoa_to_sheet([[],[],[],...modernRows]);excelStyleTitle(ws2a,T.actualTitle,`${excelExportMonthText(month,lang)} · ${scope} · ${T.actualSub}`,9);excelApplyBaseStyle(ws2a,ws2a['!ref']);excelStyleHeader(ws2a,3,9);excelFormatMoneyColumns(ws2a,[6,7,8,9],4,3+modernRows.length-1);ws2a['!cols']=[{wch:13},{wch:18},{wch:20},{wch:24},{wch:24},{wch:46},{wch:18},{wch:18},{wch:18},{wch:22}];ws2a['!autofilter']={ref:`A4:J${Math.max(4,3+modernRows.length)}`};ws2a['!freeze']={xSplit:2,ySplit:4};
     /* V2.24d: cột "Số dư sau giao dịch" dùng cùng style với các cột số khác.
        Không tô nền riêng, không bold riêng, không thêm viền nhấn. */
     XLSX.utils.book_append_sheet(wb,ws2a,T.actualSheet);
@@ -10870,7 +10915,7 @@ function exportCashManagementExcel(projectOverride){
 
     const planAOA=[T.plan];
     projects.forEach(p=>{const st=ccPlanProjectStats(p,month,planRows,taxMap),need=st.payment+st.indirect+st.payroll+st.taxPlan+st.other;planAOA.push([p,st.actualBalance,st.expectedIn,st.payment,st.indirect,st.payroll,st.taxPlan,st.other,need,st.projected,st.projected<0?T.gap:T.funded]);});
-    const ws3=XLSX.utils.aoa_to_sheet([[],[],[],...planAOA]);excelStyleTitle(ws3,T.planTitle,`${fmtMonth(month)} · ${scope}`,10);excelApplyBaseStyle(ws3,ws3['!ref']);excelStyleHeader(ws3,3,10);excelFormatMoneyColumns(ws3,[1,2,3,4,5,6,7,8,9],4,3+planAOA.length-1);ws3['!cols']=[{wch:18},...Array(9).fill({wch:18}),{wch:16}];ws3['!autofilter']={ref:`A4:K${3+planAOA.length}`};ws3['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws3,T.planSheet);
+    const ws3=XLSX.utils.aoa_to_sheet([[],[],[],...planAOA]);excelStyleTitle(ws3,T.planTitle,`${excelExportMonthText(month,lang)} · ${scope}`,10);excelApplyBaseStyle(ws3,ws3['!ref']);excelStyleHeader(ws3,3,10);excelFormatMoneyColumns(ws3,[1,2,3,4,5,6,7,8,9],4,3+planAOA.length-1);ws3['!cols']=[{wch:18},...Array(9).fill({wch:18}),{wch:16}];ws3['!autofilter']={ref:`A4:K${3+planAOA.length}`};ws3['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws3,T.planSheet);
 
     /* 04 · Unpaid tax: project summary + project-by-project detail + grand total. */
     const allTaxOutstanding=outstandingTaxRows().filter(x=>!hasProjectFilter||selectedSet.has(normProject(x.project)));
@@ -10894,7 +10939,7 @@ function exportCashManagementExcel(projectOverride){
             /^\d{4}-\d{2}$/.test(String(x.period||''))?excelExportMonthText(x.period,lang):(x.period||'—'),
             /^\d{4}-\d{2}$/.test(String(x.dueMonth||''))?excelExportMonthText(x.dueMonth,lang):(x.dueMonth||'—'),
             num(x.amount),
-            excelExportText(x.source||'',lang)
+            excelReportKnownText(x.source||'',lang)
         ]));
         const subtotal=rows.reduce((s,x)=>s+num(x.amount),0);
         taxAOA.push([`${p} · ${T.taxSubtotal}`,'','','',subtotal,'']);
@@ -10905,7 +10950,7 @@ function exportCashManagementExcel(projectOverride){
     taxAOA.push([T.taxGrand,'','','',taxGrandTotal,'']);
     const taxGrandRow=taxAOA.length-1;
     const wsTax=XLSX.utils.aoa_to_sheet(taxAOA);
-    excelStyleTitle(wsTax,T.taxTitle,`${fmtMonth(month)} · ${scope}`,5);
+    excelStyleTitle(wsTax,T.taxTitle,`${excelExportMonthText(month,lang)} · ${scope}`,5);
     excelApplyBaseStyle(wsTax,wsTax['!ref']);
     excelStyleHeader(wsTax,taxSummaryHeaderRow,3);
     excelStyleHeader(wsTax,taxDetailHeaderRow,5);
@@ -10935,7 +10980,7 @@ function exportCashManagementExcel(projectOverride){
     const debts=debtPositions().filter(x=>!hasProjectFilter||selectedSet.has(normProject(x.lender))||selectedSet.has(normProject(x.borrower)));
     const transfers=allTransfers().filter(x=>monthOf(x.actualDate)===month).filter(x=>!hasProjectFilter||selectedSet.has(normProject(x.fromProject))||selectedSet.has(normProject(x.toProject))).sort((a,b)=>String(b.actualDate).localeCompare(String(a.actualDate)));
     const ws5=XLSX.utils.aoa_to_sheet([[],[],[],[T.debtNow],T.debtHeads,...debts.map(x=>[x.lender,x.borrower,x.amount]),[],[T.history],T.loanHeads,...transfers.map(x=>[x.actualDate,excelTransferTypeLabel(x,lang,''),x.fromProject,x.toProject,x.amount,excelTransferContent(x,lang)])]);
-    excelStyleTitle(ws5,T.loanTitle,`${fmtMonth(month)} · ${scope}`,5);
+    excelStyleTitle(ws5,T.loanTitle,`${excelExportMonthText(month,lang)} · ${scope}`,5);
     excelApplyBaseStyle(ws5,ws5['!ref']);
     excelStyleHeader(ws5,4,2);
 
@@ -10957,12 +11002,14 @@ function exportCashManagementExcel(projectOverride){
         : selectedProjects.length
             ? `${selectedProjects.length}_${explicitOverride?'ACTIVE_PROJECTS':'PROJECTS'}`
             : (explicitOverride?'NO_ACTIVE_PROJECT':'ALL_PROJECTS');
-    XLSX.writeFile(wb,`Cash_Management_${lang}_${month}_${fileScope}.xlsx`);
+    const localizedScope=lang==='zh'?(selectedProjects.length===1?fileScope:selectedProjects.length?selectedProjects.length+'个项目':'全部项目'):fileScope;
+    XLSX.writeFile(wb,lang==='zh'?`资金管理月报_${month}_${localizedScope}.xlsx`:`Cash_Management_${lang}_${month}_${fileScope}.xlsx`);
 }
 
 const exportCashExcelBtn=$('exportCashExcelBtn');
 if(exportCashExcelBtn){
     exportCashExcelBtn.onclick=async()=>{
+        const language=normalizeExcelLanguage(exportCashExcelBtn.dataset.excelLanguage);
         const month=$('rMonth').value||CURRENT;
         const projects=getReportSelectedProjects();
 
@@ -10973,7 +11020,7 @@ if(exportCashExcelBtn){
         if(currentAuthUser){
             await ensureSelectedProjectMonths([month],projects);
         }
-        exportCashManagementExcel();
+        exportCashManagementExcel(undefined,language);
     };
 }
 
@@ -11004,6 +11051,7 @@ function reportProjectsActiveInMonth(month,projectScope){
 const exportActiveCashExcelBtn=$('exportActiveCashExcelBtn');
 if(exportActiveCashExcelBtn){
     exportActiveCashExcelBtn.onclick=async()=>{
+        const language=normalizeExcelLanguage(exportActiveCashExcelBtn.dataset.excelLanguage);
         const month=$('rMonth')?.value||CURRENT;
         const selected=getReportSelectedProjects();
 
@@ -11029,7 +11077,7 @@ if(exportActiveCashExcelBtn){
                 return;
             }
 
-            exportCashManagementExcel(active);
+            exportCashManagementExcel(active,language);
         }finally{
             exportActiveCashExcelBtn.disabled=false;
             exportActiveCashExcelBtn.textContent=oldText;
@@ -12478,7 +12526,7 @@ function exportSalaryHistoryExcel(){
 
   rows.forEach(x=>{
     aoa.push([
-      (x.type==='bonus'&&x.bonusYear?'Năm '+x.bonusYear:x.payrollMonth)||'',
+      (x.type==='bonus'&&x.bonusYear?(cashLang==='zh'?x.bonusYear+'年度':cashLang==='en'?'Year '+x.bonusYear:'Năm '+x.bonusYear):x.payrollMonth)||'',
       salaryHistoryGroupLabel(x),
       PAYROLL_TYPE_LABELS[x.type]||x.type||'',
       salaryHistoryStandardContent(x),
@@ -12626,7 +12674,7 @@ function exportSalaryHistoryExcel(){
     Author:'MEP Cash Control'
   };
   XLSX.utils.book_append_sheet(wb,ws,cashLang==='zh'?'工资历史':cashLang==='en'?'Payroll history':'Lịch sử lương');
-  XLSX.writeFile(wb,`Lich_su_luong_${String(project).replace(/\s+/g,'_')}.xlsx`);
+  XLSX.writeFile(wb,`${cashLang==='zh'?'工资历史明细':cashLang==='en'?'Payroll_history':'Lich_su_luong'}_${String(project).replace(/\s+/g,'_')}.xlsx`);
 }
 
 function salaryViewRows(){
@@ -14533,6 +14581,7 @@ if($('fundsOnlyActiveProjects')){
 if($('fundsSearch'))$('fundsSearch').oninput=renderFunds;if($('fundsCutoffDate'))$('fundsCutoffDate').onchange=renderFunds;
 if($('fundsAddTxn'))$('fundsAddTxn').onclick=()=>addTxn();
 if($('fundsExport'))$('fundsExport').onclick=async()=>{
+    const language=cashLang;
     const month=$('fundsMonth')?.value||CURRENT;
     if(currentAuthUser&&!isFundsPaymentMonthComplete(month)){
         const ok=await ensureFundsPaymentMonthLoaded(month);
@@ -14540,7 +14589,7 @@ if($('fundsExport'))$('fundsExport').onclick=async()=>{
     }
     if($('rMonth'))$('rMonth').value=month;
     if($('rProject'))$('rProject').value='';
-    exportCashManagementExcel();
+    exportCashManagementExcel(undefined,language);
 };
 if($('planHubMonth'))$('planHubMonth').onchange=renderPlanHub;
 if($('planHubSearch'))$('planHubSearch').oninput=renderPlanHub;
@@ -14565,7 +14614,7 @@ document.addEventListener('click',e=>{
     if(!e.target.closest('#reportProjectMulti'))$('reportProjectPanel')?.classList.add('hidden');
 });
 
-if($('reportHideZero'))$('reportHideZero').onchange=renderReport;if($('exportModernCashExcelBtn'))$('exportModernCashExcelBtn').onclick=()=>{const m=$('rMonth')?.value||CURRENT;openExportRangeModal('modern',getReportSelectedProjects(),m)};
+if($('reportHideZero'))$('reportHideZero').onchange=renderReport;if($('exportModernCashExcelBtn'))$('exportModernCashExcelBtn').onclick=()=>{const m=$('rMonth')?.value||CURRENT;openExportRangeModal('modern',getReportSelectedProjects(),m,$('exportModernCashExcelBtn').dataset.excelLanguage||cashLang)};
 if(document.querySelector('.pf-detail-head'))document.querySelector('.pf-detail-head').ondblclick=()=>document.querySelector('.pf-detail')?.classList.remove('drawer-open');
 document.querySelectorAll('[data-txn-direction]').forEach(btn=>{
     btn.onclick=()=>{
@@ -19479,7 +19528,6 @@ try{syncActiveManagementExportLabel();}catch(e){}
 
 <script id="cc-v24e-compact-export-menu-script">
 (function(){
-  window.cashExportLang=window.cashExportLang||'vi';
   let pendingType='';
 
   const dd=document.getElementById('reportExcelDropdown');
@@ -19549,7 +19597,6 @@ try{syncActiveManagementExportLabel();}catch(e){}
   document.querySelectorAll('[data-report-export-lang]').forEach(btn=>{
     btn.addEventListener('click',()=>{
       const lang=btn.dataset.reportExportLang||'vi';
-      window.cashExportLang=lang;
       const type=pendingType;
       close();
 
@@ -19560,7 +19607,7 @@ try{syncActiveManagementExportLabel();}catch(e){}
         legacy:'exportLegacyCashExcelBtn'
       }[type];
 
-      if(id)document.getElementById(id)?.click();
+      if(id){const target=document.getElementById(id);if(target){target.dataset.excelLanguage=lang;target.click();delete target.dataset.excelLanguage;}}
     });
   });
 
