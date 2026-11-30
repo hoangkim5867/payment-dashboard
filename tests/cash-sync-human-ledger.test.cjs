@@ -146,3 +146,31 @@ test('PHU HUNG live Q5 zero-opening formula is valid only for first row with int
  const arbitrary=structuredClone(formulas);arbitrary[4][0]='=$Q$6+G5-SUM(H5:M5)';
  assert.throws(()=>human.verifyHumanView(data,arbitrary,plan,{project}),/Công thức/);
 });
+
+
+test('case aliases use same canonical project and exact original gid, never another project',()=>{
+ const alias={sheets:[
+ {properties:{sheetId:41,title:'Krista_HISTORY_BACKUP',hidden:true}},
+ {properties:{sheetId:10000,title:'DATA_CASHCONTROL',hidden:true}},
+ {properties:{sheetId:10001,title:'Krista',hidden:false}}]};
+ assert.deepEqual(human.requireHumanMetadata(alias,{project:'KRISTA',historySheetId:41}),{mirrorId:10000,viewId:10001});
+ const renamed=structuredClone(alias);renamed.sheets[0].properties.title='KRISTA_HISTORY_BACKUP';renamed.sheets[2].properties.title='KRISTA';
+ assert.deepEqual(human.requireHumanMetadata(renamed,{project:'Krista',historySheetId:41}),{mirrorId:10000,viewId:10001});
+ assert.throws(()=>human.requireHumanMetadata(renamed,{project:'ELYSIAN',historySheetId:41}));
+ renamed.sheets.push({properties:{sheetId:10002,title:'Krista'}});
+ assert.throws(()=>human.requireHumanMetadata(renamed,{project:'KRISTA',historySheetId:41}));
+});
+test('empty ledger generates numeric opening formula, accepts verified legacy zero only',()=>{
+ const project='KRISTA',month='2026-11';
+ for(const opening of [0,22805265,-454130010]){
+  const plan=core.planMonth({project,month,source:[],history:[],mirror:[],openingBalance:opening});
+  const previousRows=[['Krista项目现金流明细表'],['期间：2026-11 ~ 2026-11'],['日期','','','','','','','','','','','','','余额'],[],['合计','','','','','',0,0,0,0,0,0,0,opening]];
+  const formula=opening===0?'=N4':'='+opening;
+  assert.equal(human.verifyHumanView(previousRows,[[],[],[],[],[formula]],plan,{project}),true);
+  const out=human.humanRows(plan,plan,previousRows,{project});
+  assert.equal(out[0].values[0].userEnteredValue.stringValue,'KRISTA项目现金流明细表');
+  assert.equal(out[1].values[0].userEnteredValue.stringValue,'期间：2026-11 ~ 2026-11');
+  assert.equal(out[4].values[13].userEnteredValue.formulaValue,'='+opening);
+  assert.equal(out[4].values[6].userEnteredValue.formulaValue,'=0');
+ }
+});

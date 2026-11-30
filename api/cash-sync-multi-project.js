@@ -85,10 +85,9 @@ async function state(bearer,id,historySheetId,project=''){
   die('Chưa xác minh được tab lịch sử theo gid.');
  const mirrored=tabByTitle(meta,MIRROR);
  const legacy=tabByTitle(meta,VIEW);
- const main=project&&tabByTitle(meta,project);
+ const main=project&&human.canonicalTab(meta,project);
  const modern=!!(mirrored&&!legacy&&main&&
-  (historic.title===project+'_HISTORY_BACKUP'||
-   (project==='PHU HUNG'&&historic.title==='PHU_HUNG_HISTORY_BACKUP'))&&
+  human.isHistoryTitle(historic.title,project)&&
   historic.hidden===true&&main.sheetId!==historic.sheetId);
  // Some established workbooks still expose the original history tab and
  // a machine-readable CASHCONTROL_VIEW. After a verified one-time layout
