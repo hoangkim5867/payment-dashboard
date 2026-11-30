@@ -284,7 +284,7 @@
       for(const tab of tabs){
         if(!active())return null;
         const escaped="'"+tab.replace(/'/g,"''")+"'";
-        const q=new URLSearchParams({includeGridData:"true",fields:"sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue)))"});
+        const q=new URLSearchParams({includeGridData:"true",fields:"sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue))))"});
         q.append("ranges",escaped+"!A:A");q.append("ranges",escaped+"!"+letter+":"+letter);
         const res=await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(id)+"?"+q,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
         if(res.status===400&&tabs.length>1)continue;
@@ -322,7 +322,7 @@
               while(active()&&cursor<rows.length){
                 const item=rows[cursor++];
                 let value=null;try{value=await readDirectoryBalance(item,result.access_token,active);}catch{}
-                if(active())next.set(item.project,value);
+                if(active()){next.set(item.project,value);cashDirectoryBalanceNote.textContent=t("cashDirectoryBalanceLoading")+" · "+next.size+"/"+rows.length+" · "+[...next.values()].filter(v=>typeof v==="number").length+" OK";}
               }
             }));
             if(!active())return;
