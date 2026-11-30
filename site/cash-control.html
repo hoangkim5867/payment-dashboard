@@ -1122,12 +1122,12 @@ html body .topright .global-tools-actions .btn{height:30px !important;min-height
 
 <section class="view" id="loansView">
   <div class="head loan-head">
-    <div><h2 id="loanPageTitle">Vay nội bộ</h2><p id="loanPageSub">Theo dõi tiền giữa các dự án: ai cho vay, ai đang vay và còn bao nhiêu chưa hoàn.</p></div>
+    <div><h2 id="loanPageTitle">Vay nội bộ</h2><p id="loanPageSub">Theo dõi vay, điều tiền và hoàn trả giữa các dự án.</p></div>
     <div class="acts"><button class="btn" id="loanDriveConfigBtn">⚙ Drive</button><button class="btn" id="exportLoanExcelBtn">⇩ Xuất Excel</button><button class="btn primary" id="addTransferBtn">＋ Thêm giao dịch</button></div>
   </div>
 
   <div class="loan-summary">
-    <div class="loan-stat"><span id="loanGrossLabel">Đã cho vay</span><b id="loanGross">0</b></div>
+    <div class="loan-stat"><span id="loanGrossLabel">Đã cho vay / điều tiền</span><b id="loanGross">0</b></div>
     <div class="loan-stat"><span id="repayGrossLabel">Đã hoàn</span><b id="repayGross">0</b></div>
     <div class="loan-stat emphasis"><span id="loanOutstandingLabel">Còn đang vay</span><b id="loanOutstanding">0</b><small><span id="loanPairs">0</span> <span id="loanPairsLabel">cặp dự án</span></small></div>
   </div>
@@ -4061,7 +4061,36 @@ function movements(month='',project=''){
     if(normalizedProject)return index.allRows.filter(row=>row.project===normalizedProject);
     return index.allRows;
 }
-function debtPositions(){const pos={};allTransfers().filter(x=>x.transferType==='loan'||x.transferType==='repayment').forEach(x=>{const lender=x.lender||(x.transferType==='loan'?x.fromProject:x.toProject),borrower=x.borrower||(x.transferType==='loan'?x.toProject:x.fromProject);if(!lender||!borrower)return;const pair=[lender,borrower].sort();const key=pair.join('|||');const sign=lender===pair[0]?1:-1;const delta=Number(x.amount||0)*(x.transferType==='loan'?1:-1)*sign;pos[key]=(pos[key]||0)+delta});return Object.entries(pos).map(([k,v])=>{const[a,b]=k.split('|||');if(Math.abs(v)<1)return null;return v>0?{lender:a,borrower:b,amount:v}:{lender:b,borrower:a,amount:-v}}).filter(Boolean).sort((a,b)=>b.amount-a.amount)}
+// Loan and repayable internal allocations share ONE debt calculation.
+function isInternalDebtAdvance(type){return type==='loan'||type==='transfer'}
+function isInternalDebtType(type){return isInternalDebtAdvance(type)||type==='repayment'}
+function internalDebtAmount(item){return Number(item.actualAmount||item.amount||0)}
+function paidInternalDebt(item,cutoffDate=''){
+  return !!item&&isInternalDebtType(item.transferType)&&item.status==='paid'&&!!item.actualDate&&
+    (!cutoffDate||String(item.actualDate).slice(0,10)<=cutoffDate);
+}
+function debtPositionsFor(records,cutoffDate=''){
+  const pos=new Map();
+  for(const item of records){
+    if(!paidInternalDebt(item,cutoffDate))continue;
+    const advance=isInternalDebtAdvance(item.transferType);
+    const lender=normProject(item.transferType==='transfer'?item.fromProject:
+      (item.lender||(advance?item.fromProject:item.toProject)));
+    const borrower=normProject(item.transferType==='transfer'?item.toProject:
+      (item.borrower||(advance?item.toProject:item.fromProject)));
+    const amount=internalDebtAmount(item);
+    if(!lender||!borrower||lender===borrower||!Number.isFinite(amount))continue;
+    const pair=[lender,borrower].sort(),key=pair.join('|||');
+    const sign=lender===pair[0]?1:-1;
+    pos.set(key,(pos.get(key)||0)+amount*(advance?1:-1)*sign);
+  }
+  return [...pos.entries()].map(([k,v])=>{
+    const [a,b]=k.split('|||');
+    if(Math.abs(v)<1)return null;
+    return v>0?{lender:a,borrower:b,amount:v}:{lender:b,borrower:a,amount:-v};
+  }).filter(Boolean).sort((a,b)=>b.amount-a.amount);
+}
+function debtPositions(){return debtPositionsFor(allTransfers())}
 function updateOptionMarkup(el,html,fallback=''){
     if(!el||el.__cashOptionMarkup===html)return false;
     const old=el.value;
@@ -4895,12 +4924,12 @@ async function uploadLoanPdf(recordId,file){
     alert((cashLang==='zh'?'上传PDF失败：\n':'Upload PDF thất bại:\n')+driveErrorMessage(error?.message||error));
   }finally{loanPdfUploadBusy=false}
 }
-function latestLoanForPair(lender,borrower){return allTransfers().filter(x=>x.transferType==='loan'&&normProject(x.lender||x.fromProject)===normProject(lender)&&normProject(x.borrower||x.toProject)===normProject(borrower)).sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')))[0]||null}
+function latestLoanForPair(lender,borrower){return allTransfers().filter(x=>paidInternalDebt(x)&&isInternalDebtAdvance(x.transferType)&&normProject(x.transferType==='transfer'?x.fromProject:(x.lender||x.fromProject))===normProject(lender)&&normProject(x.transferType==='transfer'?x.toProject:(x.borrower||x.toProject))===normProject(borrower)).sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')))[0]||null}
 function applyLoanLanguage(){
   const zh=cashLang==='zh';
   const set=(id,vi,cn)=>{if($(id))$(id).textContent=zh?cn:vi};
-  set('loanPageTitle','Vay nội bộ','内部借款');set('loanPageSub','Theo dõi tiền giữa các dự án: ai cho vay, ai đang vay và còn bao nhiêu chưa hoàn.','跟踪项目之间的借款、还款及未归还余额。');
-  set('loanGrossLabel','Đã cho vay','累计借出');set('repayGrossLabel','Đã hoàn','累计归还');set('loanOutstandingLabel','Còn đang vay','未归还余额');set('loanPairsLabel','cặp dự án','组项目');
+  set('loanPageTitle','Vay nội bộ','内部借款');set('loanPageSub','Theo dõi vay, điều tiền và hoàn trả giữa các dự án.','跟踪项目之间的借款、资金调剂、还款及未归还余额。');
+  set('loanGrossLabel','Đã cho vay / điều tiền','累计借出及调剂');set('repayGrossLabel','Đã hoàn','累计归还');set('loanOutstandingLabel','Còn đang vay','未归还余额');set('loanPairsLabel','cặp dự án','组项目');
   set('loanDebtTitle','Dư nợ hiện tại','当前未归还');set('loanDebtSub','Danh sách dư nợ hiện tại. Lịch sử bên dưới luôn hiện đầy đủ; click một cặp để lọc nhanh đúng cặp đó.','当前未归还余额。下方交易历史默认显示全部；点击一组项目可快速筛选该项目往来。');set('loanHistoryTitle','Lịch sử giao dịch','交易历史');
   if($('loanHistorySub'))$('loanHistorySub').textContent=loanPairFilter
     ? (zh?`已筛选：${loanPairFilter.lender} ↔ ${loanPairFilter.borrower} · 点击具体交易查看PDF附件。`:`Đang lọc: ${loanPairFilter.lender} ↔ ${loanPairFilter.borrower} · Click giao dịch cụ thể để xem PDF.`)
@@ -4999,8 +5028,8 @@ function exportLoansExcel(){
 }
 function renderLoans(){
   const full=allTransfers().sort((a,b)=>String(b.actualDate).localeCompare(String(a.actualDate)));
-  const loans=full.filter(x=>x.transferType==='loan').reduce((sum,x)=>sum+Number(x.amount||0),0);
-  const rep=full.filter(x=>x.transferType==='repayment').reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const loans=full.filter(x=>paidInternalDebt(x)&&isInternalDebtAdvance(x.transferType)).reduce((sum,x)=>sum+internalDebtAmount(x),0);
+  const rep=full.filter(x=>paidInternalDebt(x)&&x.transferType==='repayment').reduce((sum,x)=>sum+internalDebtAmount(x),0);
   const debts=debtPositions();
   const outstanding=debts.reduce((sum,x)=>sum+x.amount,0);
   if($('loanGross'))$('loanGross').textContent=money(loans);
@@ -11046,24 +11075,11 @@ function buildDailyProjectBalances(month,project,openingAmount){
 function internalDebtPositionAt(project,cutoffDate){
   const normalizedProject=normProject(project);
   return cachedCashCalculation(`internalDebt:${normalizedProject}:${cutoffDate}`,()=>{
-    const pairs={};
-    allTransfers().forEach(item=>{
-      if(item.status!=='paid'||!item.actualDate||String(item.actualDate).slice(0,10)>cutoffDate)return;
-      if(item.transferType!=='loan'&&item.transferType!=='repayment')return;
-      const lender=item.lender||(item.transferType==='loan'?item.fromProject:item.toProject);
-      const borrower=item.borrower||(item.transferType==='loan'?item.toProject:item.fromProject);
-      if(!lender||!borrower||lender===borrower)return;
-      const pair=[lender,borrower].sort(), key=pair.join('|||'), sign=lender===pair[0]?1:-1;
-      const amount=Number(item.actualAmount||item.amount||0);
-      pairs[key]=(pairs[key]||0)+amount*(item.transferType==='loan'?1:-1)*sign;
-    });
     const receivables=[],payables=[];
-    Object.entries(pairs).forEach(([key,value])=>{
-      if(Math.abs(value)<1)return;
-      const [a,b]=key.split('|||'), lender=value>0?a:b, borrower=value>0?b:a, amount=Math.abs(value);
+    for(const {lender,borrower,amount} of debtPositionsFor(allTransfers(),cutoffDate)){
       if(normProject(lender)===normalizedProject)receivables.push({project:borrower,amount});
       if(normProject(borrower)===normalizedProject)payables.push({project:lender,amount});
-    });
+    }
     receivables.sort((a,b)=>b.amount-a.amount);payables.sort((a,b)=>b.amount-a.amount);
     return {
       receivables,payables,
@@ -11078,7 +11094,7 @@ function buildProjectInternalDebtTimeline(month,project){
   return cachedCashCalculation(`internalDebtTimeline:${month}:${normalizedProject}`,()=>{
     const opening=internalDebtPositionAt(normalizedProject,`${month}-00`),daily={};
     const dates=[...new Set(allTransfers()
-      .filter(item=>item.status==='paid'&&(item.transferType==='loan'||item.transferType==='repayment')&&String(item.actualDate||'').slice(0,7)===month)
+      .filter(item=>paidInternalDebt(item)&&String(item.actualDate||'').slice(0,7)===month)
       .filter(item=>[item.fromProject,item.toProject,item.lender,item.borrower].some(value=>normProject(value)===normalizedProject))
       .map(item=>String(item.actualDate).slice(0,10)))].sort();
     dates.forEach(date=>{daily[date]=internalDebtPositionAt(normalizedProject,date)});
@@ -14876,8 +14892,8 @@ $('addTransferBtn').onclick=()=>{const d=new Date();editingTransferId='';editing
         return;
     }
 
-    const lender=type==='loan'?from:type==='repayment'?to:'',
-          borrower=type==='loan'?to:type==='repayment'?from:'',
+    const lender=isInternalDebtAdvance(type)?from:type==='repayment'?to:'',
+          borrower=isInternalDebtAdvance(type)?to:type==='repayment'?from:'',
           description=$('tDesc').value.trim()||'Chuyển nội bộ';
 
     if(editingTransferId){
@@ -15576,7 +15592,7 @@ const V40_LANG={
     funds:{kicker:'TỔNG QUAN VỐN',title:'Tổng quan vốn theo dự án',sub:'Mỗi dự án một dòng: số dư thực tế, kế hoạch thu/chi và phần thiếu hoặc dư dự kiến.',cutoff:'Chốt đến ngày',export:'⇩ Xuất báo cáo tháng',add:'＋ Thu / Chi thực tế',metrics:['Số dư đầu kỳ','Dự kiến thu','Kế hoạch chi','Số dư dự kiến sau kế hoạch','Số dư tại ngày chốt','Thuế chưa nộp'],sheet:'Tình hình vốn dự án',search:'Tìm dự án...',groups:['THỰC TẾ ĐẾN NGÀY CHỐT','KẾ HOẠCH CÒN LẠI','DỰ KIẾN SAU KẾ HOẠCH'],heads:['Dự án','Đầu kỳ','Thực thu đến ngày','Thực chi đến ngày','Số dư tại ngày chốt','Dự kiến thu còn lại','KH thanh toán còn lại','CP gián tiếp còn lại','Lương / BH còn chi','Thuế chưa nộp','Khác còn chi','Tổng nhu cầu còn lại','Số dư dự kiến sau kế hoạch','Trạng thái']},
     plan:{kicker:'CÒN PHẢI THU / CHI TRONG THÁNG',title:'Còn phải thu / chi trong tháng',sub:'Chỉ hiện các khoản chưa thu, chưa chi hoặc chưa nộp trong tháng đang xem.',export:'⇩ Xuất danh sách còn lại',tabs:['Tất cả','Chưa thu','Thanh toán','Chi phí gián tiếp','Lương / BH','Thuế TNCN','Khác'],summary:['Còn phải thu','Lương / BH / TNCN','Còn phải chi khác'],summarySmall:['Quản lý IPC / khoản thu →','Mở Lương & thuế →','Mở chi tiết →'],sheet:'Chi tiết khoản còn lại theo dự án',note:'Khoản đã thực thu / thực chi / nộp xong sẽ tự rời khỏi danh sách.',search:'Tìm dự án hoặc nội dung...',heads:['Dự án','Loại','Nội dung','Kỳ / dự kiến','Số tiền','Trạng thái','Nguồn']},
     report:{title:'Báo cáo quản trị',sub:'Chỉ giữ 3 góc nhìn cần dùng: dòng tiền thực tế, kế hoạch vốn và nghĩa vụ đang treo.',all:'Tất cả dự án',hide:'Ẩn dự án không phát sinh trong tháng',buttons:['⇩ Excel quản trị','Excel dòng tiền mới','Excel dòng tiền cũ','In / PDF'],titles:['01 · Dòng tiền thực tế tháng','02 · Kế hoạch vốn tháng','03 · Nghĩa vụ / tồn đọng'],subs:['Tiền thật đã vào / ra. Không trộn kế hoạch chưa xảy ra.','Số dư + thu dự kiến − nhu cầu chi. Chỉ khoản thuộc tab Chi phí gián tiếp của Payment mới tách riêng.','Các khoản dự án còn đang treo: thanh toán, lương/BH, thuế, vay nội bộ và phải thu CĐT.'],heads:[['Dự án','Đầu kỳ','Thu CĐT / khác','Nhận nội bộ','Thanh toán thực trả','Chi khác','Cho vay / chuyển nội bộ','Cuối kỳ'],['Dự án','Số dư hiện có','Dự kiến thu còn lại','Kế hoạch thanh toán còn lại','Chi phí gián tiếp còn lại','Lương còn chi','Thuế đến hạn','Khác còn chi','Tổng nhu cầu còn lại','Nguồn sau kế hoạch','Trạng thái'],['Dự án','Thanh toán chờ trả','Thuế chưa nộp','Lương / BH còn chi','Vay nội bộ còn nợ','Phải thu CĐT','Tổng nghĩa vụ chi']],empty:['Không có phát sinh thực tế trong kỳ.','Không có kế hoạch trong kỳ.','Không có nghĩa vụ tồn đọng.'],total:'TỔNG',status:['ĐỦ','SÁT NGƯỠNG','THIẾU']},
-    loan:{title:'Vay nội bộ',sub:'Theo dõi tiền giữa các dự án: ai cho vay, ai đang vay và còn bao nhiêu chưa hoàn.',gross:'Đã cho vay',repaid:'Đã hoàn',outstanding:'Còn đang vay',pairs:'cặp dự án',debtTitle:'Dư nợ hiện tại',debtSub:'Danh sách dư nợ hiện tại. Lịch sử bên dưới luôn hiện đầy đủ; click một cặp để lọc nhanh đúng cặp đó.',history:'Lịch sử giao dịch',historySub:'Cho vay · hoàn vay · điều chuyển. Click giao dịch cụ thể để xem PDF.',heads:['Bên cho vay','Bên vay','Còn nợ','Ngày','Loại','Từ dự án','Đến dự án','Số tiền','Nội dung','Hồ sơ / sửa'],detail:'Hồ sơ giao dịch',searchDebt:'Tìm bên cho vay / bên vay...',search:'Tìm dự án, nội dung...',drive:'⚙ Drive',export:'⇩ Xuất Excel',add:'＋ Thêm giao dịch',types:{loan:'Cho vay',repayment:'Hoàn vay',transfer:'Điều chuyển'},clear:'Bỏ lọc'}
+    loan:{title:'Vay nội bộ',sub:'Theo dõi vay, điều tiền và hoàn trả giữa các dự án.',gross:'Đã cho vay / điều tiền',repaid:'Đã hoàn',outstanding:'Còn đang vay',pairs:'cặp dự án',debtTitle:'Dư nợ hiện tại',debtSub:'Danh sách dư nợ hiện tại. Lịch sử bên dưới luôn hiện đầy đủ; click một cặp để lọc nhanh đúng cặp đó.',history:'Lịch sử giao dịch',historySub:'Cho vay · hoàn vay · điều chuyển. Click giao dịch cụ thể để xem PDF.',heads:['Bên cho vay','Bên vay','Còn nợ','Ngày','Loại','Từ dự án','Đến dự án','Số tiền','Nội dung','Hồ sơ / sửa'],detail:'Hồ sơ giao dịch',searchDebt:'Tìm bên cho vay / bên vay...',search:'Tìm dự án, nội dung...',drive:'⚙ Drive',export:'⇩ Xuất Excel',add:'＋ Thêm giao dịch',types:{loan:'Cho vay',repayment:'Hoàn vay',transfer:'Điều chuyển'},clear:'Bỏ lọc'}
   },
   zh:{
     brand:'项目资金 · 应收应付 · 付款 · 授信管理',rules:['原则','计划 = 预计金额。','实际 = 实际已收 / 已支金额。','内部借款不计入费用。'],more:'其他业务',collapse:'收起其他业务',
@@ -15584,7 +15600,7 @@ const V40_LANG={
     funds:{kicker:'资金总览',title:'项目资金总览',sub:'每个项目一行：实际余额、预计收支计划及预计资金缺口或结余。',cutoff:'截止日期',export:'⇩ 导出月报',add:'＋ 实际收 / 支',metrics:['期初余额','预计收款','计划支出','计划后预计余额','截至日余额','未缴税费'],sheet:'项目资金情况表',search:'搜索项目...',groups:['截至日实际情况','剩余计划','计划后预计'],heads:['项目','期初余额','截至日实际收入','截至日实际支出','截至日余额','剩余预计收款','剩余付款计划','剩余间接费','待付工资 / 社保','未缴税费','其他待支出','剩余资金需求合计','计划后预计余额','状态']},
     plan:{kicker:'本月待收待付',title:'本月待收待付',sub:'仅显示当前月份尚未收款、支付或缴纳的项目。',export:'⇩ 导出剩余清单',tabs:['全部','待收','付款','间接费','工资 / 社保','个人所得税','其他'],summary:['待收','工资 / 社保 / 个税','其他待支付'],summarySmall:['管理 IPC / 收款 →','打开工资与税费 →','查看明细 →'],sheet:'各项目剩余项目明细',note:'已实际收款、支付或缴清的项目会自动移出此清单。',search:'搜索项目或内容...',heads:['项目','类型','内容','期间 / 预计','金额','状态','来源']},
     report:{title:'管理报表',sub:'仅保留 3 个核心视角：实际现金流、资金计划和未结义务。',all:'全部项目',hide:'隐藏本月无发生额的项目',buttons:['⇩ 管理 Excel','新现金流 Excel','旧现金流 Excel','打印 / PDF'],titles:['01 · 本月实际现金流','02 · 本月资金计划','03 · 未结义务 / 待处理事项'],subs:['仅统计实际已收 / 已支，不混入尚未发生的计划。','现有余额 + 预计收入 − 支出需求。间接费与付款计划分开显示。','项目仍未结清的项目：付款、工资/社保、税费、内部借款及业主应收。'],heads:[['项目','期初余额','业主 / 其他收入','内部转入','实际付款','其他支出','借出 / 内部转出','期末余额'],['项目','当前余额','剩余预计收入','剩余付款计划','剩余间接费','待付工资','到期税费','其他待支出','剩余资金需求合计','计划后可用资金','状态'],['项目','待付款','未缴税费','待付工资 / 社保','内部借款未还','业主应收','支出义务合计']],empty:['本期无实际收支发生。','本期无资金计划。','没有未结义务。'],total:'合计',status:['充足','接近临界','不足']},
-    loan:{title:'内部借款',sub:'跟踪项目之间的借款、还款及未归还余额。',gross:'累计借出',repaid:'累计归还',outstanding:'未归还余额',pairs:'组项目',debtTitle:'当前未归还',debtSub:'当前未归还余额。下方交易历史默认显示全部；点击一组项目可快速筛选该项目往来。',history:'交易历史',historySub:'借出 · 还款 · 调剂。点击具体交易查看 PDF 附件。',heads:['借出方','借入方','未归还','日期','类型','转出项目','转入项目','金额','说明','附件 / 编辑'],detail:'交易附件',searchDebt:'搜索借出方 / 借入方...',search:'搜索项目、说明...',drive:'⚙ Drive 设置',export:'⇩ 导出 Excel',add:'＋ 新增交易',types:{loan:'借出',repayment:'还款',transfer:'内部调剂'},clear:'清除筛选'}
+    loan:{title:'内部借款',sub:'跟踪项目之间的借款、资金调剂、还款及未归还余额。',gross:'累计借出及调剂',repaid:'累计归还',outstanding:'未归还余额',pairs:'组项目',debtTitle:'当前未归还',debtSub:'当前未归还余额。下方交易历史默认显示全部；点击一组项目可快速筛选该项目往来。',history:'交易历史',historySub:'借出 · 还款 · 调剂。点击具体交易查看 PDF 附件。',heads:['借出方','借入方','未归还','日期','类型','转出项目','转入项目','金额','说明','附件 / 编辑'],detail:'交易附件',searchDebt:'搜索借出方 / 借入方...',search:'搜索项目、说明...',drive:'⚙ Drive 设置',export:'⇩ 导出 Excel',add:'＋ 新增交易',types:{loan:'借出',repayment:'还款',transfer:'内部调剂'},clear:'清除筛选'}
   },
   en:{
     brand:'Project cash flow · AR/AP · Payments · Credit',rules:['Rules','Plan = expected amount.','Actual = actual cash received / paid.','Internal loans are not treated as expenses.'],more:'Other operations',collapse:'Collapse other operations',
@@ -15592,7 +15608,7 @@ const V40_LANG={
     funds:{kicker:'CASH POSITION',title:'Project cash position',sub:'One row per project: actual balance, planned inflows/outflows, and projected surplus or funding gap.',cutoff:'Cut-off date',export:'⇩ Export monthly report',add:'＋ Actual in / out',metrics:['Opening balance','Expected inflow','Planned outflow','Projected balance after plan','Balance at cut-off','Unpaid tax'],sheet:'Project cash position',search:'Search projects...',groups:['ACTUAL TO CUT-OFF','REMAINING PLAN','PROJECTED AFTER PLAN'],heads:['Project','Opening','Actual inflow to date','Actual outflow to date','Balance at cut-off','Remaining expected inflow','Remaining payment plan','Remaining indirect cost','Remaining payroll / insurance','Unpaid tax','Other remaining outflow','Total remaining need','Projected balance after plan','Status']},
     plan:{kicker:'MONTHLY OUTSTANDING',title:'Monthly outstanding inflow / outflow',sub:'Shows only items still uncollected, unpaid, or unsettled in the selected month.',export:'⇩ Export outstanding list',tabs:['All','Receivable','Payment','Indirect cost','Payroll / insurance','Personal income tax','Other'],summary:['Receivable','Payroll / insurance / PIT','Other payable'],summarySmall:['Manage IPC / receipts →','Open payroll & tax →','Open details →'],sheet:'Outstanding items by project',note:'Items disappear automatically after they are actually received, paid, or settled.',search:'Search project or description...',heads:['Project','Type','Description','Period / planned','Amount','Status','Source']},
     report:{title:'Management reports',sub:'Three core views only: actual cash flow, funding plan, and outstanding obligations.',all:'All projects',hide:'Hide projects with no activity this month',buttons:['⇩ Management Excel','New cash-flow Excel','Legacy cash-flow Excel','Print / PDF'],titles:['01 · Monthly actual cash flow','02 · Monthly funding plan','03 · Outstanding obligations'],subs:['Actual cash received / paid only; excludes unrealized plans.','Current balance + expected inflow − funding needs. Indirect costs are shown separately from the payment plan.','Open project items: payments, payroll/insurance, tax, internal loans, and client receivables.'],heads:[['Project','Opening','Client / other inflow','Internal inflow','Actual payment','Other outflow','Lending / internal transfer','Closing'],['Project','Current balance','Remaining expected inflow','Remaining payment plan','Remaining indirect cost','Remaining payroll','Tax due','Other remaining outflow','Total remaining need','Funds after plan','Status'],['Project','Pending payment','Unpaid tax','Payroll / insurance due','Internal loan outstanding','Client receivable','Total outflow obligation']],empty:['No actual cash activity in this period.','No funding plan in this period.','No outstanding obligations.'],total:'TOTAL',status:['FUNDED','NEAR LIMIT','GAP']},
-    loan:{title:'Internal loans',sub:'Track inter-project lending, repayments, and outstanding balances.',gross:'Total lent',repaid:'Total repaid',outstanding:'Outstanding',pairs:'project pairs',debtTitle:'Current outstanding',debtSub:'Current outstanding balances. The history below shows all transactions; click a pair to filter it.',history:'Transaction history',historySub:'Lending · repayment · transfer. Click a transaction to view its PDF.',heads:['Lender','Borrower','Outstanding','Date','Type','From project','To project','Amount','Description','Attachment / edit'],detail:'Transaction attachment',searchDebt:'Search lender / borrower...',search:'Search project, description...',drive:'⚙ Drive',export:'⇩ Export Excel',add:'＋ Add transaction',types:{loan:'Lend',repayment:'Repayment',transfer:'Internal transfer'},clear:'Clear filter'}
+    loan:{title:'Internal loans',sub:'Track inter-project lending, allocations, repayments, and outstanding balances.',gross:'Total lent / allocated',repaid:'Total repaid',outstanding:'Outstanding',pairs:'project pairs',debtTitle:'Current outstanding',debtSub:'Current outstanding balances. The history below shows all transactions; click a pair to filter it.',history:'Transaction history',historySub:'Lending · repayment · transfer. Click a transaction to view its PDF.',heads:['Lender','Borrower','Outstanding','Date','Type','From project','To project','Amount','Description','Attachment / edit'],detail:'Transaction attachment',searchDebt:'Search lender / borrower...',search:'Search project, description...',drive:'⚙ Drive',export:'⇩ Export Excel',add:'＋ Add transaction',types:{loan:'Lend',repayment:'Repayment',transfer:'Internal transfer'},clear:'Clear filter'}
   }
 };
 function v40(){return V40_LANG[cashLang]||V40_LANG.vi}
@@ -17008,8 +17024,8 @@ setTimeout(()=>{
 <script id="cc-v29-debt-detail-script">
 function internalDebtLogicalParties(x){
   const type=String(x?.transferType||'');
-  const lender=normProject(x?.lender||(type==='loan'?x?.fromProject:x?.toProject)||'');
-  const borrower=normProject(x?.borrower||(type==='loan'?x?.toProject:x?.fromProject)||'');
+  const lender=normProject(type==='transfer'?x?.fromProject:(x?.lender||(type==='loan'?x?.fromProject:x?.toProject)||''));
+  const borrower=normProject(type==='transfer'?x?.toProject:(x?.borrower||(type==='loan'?x?.toProject:x?.fromProject)||''));
   return {lender,borrower};
 }
 function internalDebtPairKey(a,b){
@@ -17023,7 +17039,7 @@ function openInternalDebtDetail(project){
 
   const pairKeys=new Set(positions.map(x=>internalDebtPairKey(x.lender,x.borrower)));
   const txs=allTransfers()
-    .filter(x=>x.transferType==='loan'||x.transferType==='repayment')
+    .filter(x=>paidInternalDebt(x))
     .filter(x=>pairKeys.has(internalDebtPairKey(x.fromProject||x.lender,x.toProject||x.borrower)))
     .sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')));
 
@@ -17053,7 +17069,7 @@ function openInternalDebtDetail(project){
 
   document.getElementById('internalDebtHistoryBody').innerHTML=txs.map(x=>{
     const type=x.transferType==='repayment';
-    const label=type?(zh?'还款':en?'Repayment':'Hoàn vay'):(zh?'借款':en?'Loan':'Cho vay');
+    const label=type?(zh?'还款':en?'Repayment':'Hoàn vay'):x.transferType==='transfer'?(zh?'内部调剂':en?'Internal allocation':'Điều tiền'):(zh?'借款':en?'Loan':'Cho vay');
     return `<tr>
       <td>${fmtDate(x.actualDate)}</td>
       <td><span class="internal-debt-type ${type?'repayment':'loan'}">${label}</span></td>
@@ -18638,8 +18654,8 @@ body.cc-wallpaper-on .view.active{
       };
     }
     return {
-      lender:projectNorm(x?.lender||x?.fromProject||''),
-      borrower:projectNorm(x?.borrower||x?.toProject||'')
+      lender:projectNorm(x?.transferType==='transfer'?x?.fromProject:(x?.lender||x?.fromProject||'')),
+      borrower:projectNorm(x?.transferType==='transfer'?x?.toProject:(x?.borrower||x?.toProject||''))
     };
   }
   function openDebtDetail(project){
@@ -18651,7 +18667,7 @@ body.cc-wallpaper-on .view.active{
       .filter(x=>showAll||projectNorm(x.borrower)===pr);
     const pairs=new Set(positions.map(x=>pairKey(x.lender,x.borrower)));
     const txs=(typeof allTransfers==='function'?allTransfers():[])
-      .filter(x=>x && (x.transferType==='loan'||x.transferType==='repayment'))
+      .filter(x=>paidInternalDebt(x))
       .filter(x=>{
         const p=logicalParties(x);
         return pairs.has(pairKey(p.lender,p.borrower));
@@ -18689,7 +18705,7 @@ body.cc-wallpaper-on .view.active{
     const hBody=document.getElementById('internalDebtHistoryBody');
     if(hBody) hBody.innerHTML=txs.length?txs.map(x=>{
       const repay=x.transferType==='repayment';
-      const label=repay?(zh?'还款':en?'Repayment':'Hoàn vay'):(zh?'借款':en?'Loan':'Cho vay');
+      const label=repay?(zh?'还款':en?'Repayment':'Hoàn vay'):x.transferType==='transfer'?(zh?'内部调剂':en?'Internal allocation':'Điều tiền'):(zh?'借款':en?'Loan':'Cho vay');
       return `<tr>
         <td>${safe(fmtDay(x.actualDate||x.date))}</td>
         <td><span class="internal-debt-type ${repay?'repayment':'loan'}">${label}</span></td>
