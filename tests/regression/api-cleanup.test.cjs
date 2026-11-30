@@ -3,9 +3,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.resolve(__dirname,'../..'),router=require('../../api/cash-shared-test.js');
 const names=['google-probe','history-audit','idempotency','real-compare'];
 function response(){return {code:200,body:null,setHeader(){},status(n){this.code=n;return this},json(v){this.body=v;return this}}}
-test('only nine deployed API entries; legacy routes preserved; Web Push removed',()=>{
+test('only ten explicitly approved deployed API entries; legacy routes preserved; Web Push removed',()=>{
  const files=fs.readdirSync(path.join(root,'api')).filter(x=>x.endsWith('.js'));
- assert.equal(files.length,9);
+ assert.deepEqual(files.sort(),['cash-shared-test.js','cash-sheet-directory.js','cash-sync-multi-project.js','cash-sync-original-audit.js','cash-sync-original-live.js','cash-sync-release-status.js','cash-sync-s13-original-readonly.js','cash-sync-s13-test.js','cash-sync-source-readonly.js','cash-sync-write.js'].sort());
  const config=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'),'utf8'));
  for(const n of names){
   assert.ok(!files.includes('cash-shared-test-'+n+'.js'));
