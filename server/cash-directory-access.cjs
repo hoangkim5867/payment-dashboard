@@ -15,6 +15,7 @@ function cleanGrants(grants,projects,now=Date.now()){
  const normalized=grants.map(g=>{
   if(!g||!allowed.has(g.project)||seen.has(g.project)||!['balance','sheet'].includes(g.mode))deny();
   seen.add(g.project);
+  if(!Object.hasOwn(g,'balance')&&!Object.hasOwn(g,'asOf')){if(g.mode!=='sheet')deny();return {project:g.project,mode:'sheet'};}
   if(g.balance===null){if(g.asOf!==null)deny();}
   else if(typeof g.balance!=='number'||!Number.isFinite(g.balance)||Math.abs(g.balance)>1e18||
     !Number.isSafeInteger(g.asOf)||g.asOf<0||g.asOf>now+60000)deny();
@@ -22,17 +23,22 @@ function cleanGrants(grants,projects,now=Date.now()){
  });
  return normalized.sort((a,b)=>a.project<b.project?-1:a.project>b.project?1:0);
 }
-// AEAD: profiles expose only whether a grant exists, not its projects or balances.
+function linkGrants(grants){
+ return grants.filter(g=>g.mode==='sheet').map(g=>({project:g.project,mode:'sheet'}));
+}
+// AEAD: profiles expose only whether a grant exists, not its projects.
 // Authentication includes the target Firebase UID and the format version.
 function aad(uid){return Buffer.from('cash-directory/v1:'+uid,'utf8')}
 function signGrant(uid,grants,projects,key,now){
  if(!uidOK(uid))deny();
- const clean=cleanGrants(grants,projects,now),iv=randomBytes(12);
+ const validated=cleanGrants(grants,projects,now);
+ if(validated.some(g=>g.mode!=='sheet'))deny();
+ const clean=linkGrants(validated),iv=randomBytes(12);
  const cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(aad(uid));
  const ciphertext=Buffer.concat([cipher.update(JSON.stringify(clean),'utf8'),cipher.final()]);
  return JSON.stringify({v:1,hasAccess:clean.length>0,iv:iv.toString('base64url'),ciphertext:ciphertext.toString('base64url'),tag:cipher.getAuthTag().toString('base64url')});
 }
-function readGrant(raw,uid,projects,key,now){
+function readStoredGrant(raw,uid,projects,key,now){
  if(typeof raw!=='string'||raw.length>20000||!uidOK(uid))return [];
  try{
   const p=JSON.parse(raw);
@@ -45,12 +51,12 @@ function readGrant(raw,uid,projects,key,now){
   return grants;
  }catch{return []}
 }
+function readGrant(raw,uid,projects,key,now){
+ return linkGrants(readStoredGrant(raw,uid,projects,key,now));
+}
 function staffRows(grants,projects){
- const allowed=new Map(grants.map(g=>[g.project,g]));
- return projects.flatMap(p=>{
-  const g=allowed.get(p.project);if(!g)return [];
-  return [{project:p.project,mode:g.mode,balance:g.balance,asOf:g.asOf,...(g.mode==='sheet'?{url:p.url}:{})}];
- });
+ const allowed=new Set(linkGrants(grants).map(g=>g.project));
+ return projects.filter(p=>allowed.has(p.project)).map(p=>({project:p.project,mode:'sheet',url:p.url}));
 }
 function extractUID(jwt){
  try{if(typeof jwt!=='string'||jwt.length>8192)deny();const parts=jwt.split('.');if(parts.length!==3)deny();
@@ -86,7 +92,8 @@ async function handleDirectory({jwt,body,config,env,projects,fetcher=fetch,verif
   const seen=new Set();
   return {accounts:body.accounts.map(a=>{
    if(!a||!uidOK(a.uid)||a.uid===config.uid||seen.has(a.uid)||typeof a.raw!=='string'||a.raw.length>20000)deny();
-   seen.add(a.uid);return {uid:a.uid,grants:readGrant(a.raw,a.uid,projects,key,now)};
+   seen.add(a.uid);const stored=readStoredGrant(a.raw,a.uid,projects,key,now),grants=linkGrants(stored);
+   return {uid:a.uid,grants,needsMigration:JSON.stringify(stored)!==JSON.stringify(grants)};
   })};
  }
  const changes=body.changes;

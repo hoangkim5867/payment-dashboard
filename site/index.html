@@ -124,11 +124,11 @@
       <div id="cashDirectoryMain">
       <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span><button class="cash-directory-refresh" id="cashDirectoryRefresh" type="button" data-i18n="cashDirectoryRefresh">Làm mới số dư</button></div><div class="cash-directory-balance-note" id="cashDirectoryBalanceNote" role="status"></div>
       <div id="cashDirectoryStatus" class="cash-directory-status" role="status" hidden></div>
-      <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th data-i18n="cashDirectoryBalance">Số dư (VNĐ)</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
+      <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th id="cashDirectoryActionHeading" data-i18n="cashDirectoryBalance">Số dư (VNĐ)</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
       <div class="internal-links-footer" data-i18n="cashDirectoryFooter">Danh sách file dự án hiện có, không phải trạng thái đồng bộ. Quyền mở file vẫn do Google Drive quản lý.</div>
       </div>
       <section id="cashPermissionPanel" class="cash-permission-preview" hidden aria-labelledby="cashPermissionHeading">
-        <div class="cash-permission-heading"><strong id="cashPermissionHeading" data-i18n="cashPermissionTitle">Phân quyền theo dự án</strong><span style="display:flex;gap:6px;flex-wrap:wrap"><button id="cashPermissionReset" class="cash-directory-refresh" type="button" data-i18n="cashPermissionReset">Hoàn tác</button><button id="cashPermissionSave" class="cash-directory-refresh" type="button" data-i18n="cashPermissionSave" disabled>Lưu quyền & số dư</button></span></div>
+        <div class="cash-permission-heading"><strong id="cashPermissionHeading" data-i18n="cashPermissionTitle">Phân quyền theo dự án</strong><span style="display:flex;gap:6px;flex-wrap:wrap"><button id="cashPermissionReset" class="cash-directory-refresh" type="button" data-i18n="cashPermissionReset">Hoàn tác</button><button id="cashPermissionSave" class="cash-directory-refresh" type="button" data-i18n="cashPermissionSave" disabled>Lưu quyền</button></span></div>
         <div class="cash-permission-notice" data-i18n="cashPermissionNotice">Bản thử · Không lưu quyền thật, không cấp quyền cho Staff, không thay đổi quyền chia sẻ Google. Lựa chọn chỉ tồn tại trong phiên.</div>
         <div class="cash-permission-fields"><label><span data-i18n="cashPermissionProject">Dự án</span><select id="cashPermissionProject"></select></label><label><span data-i18n="cashPermissionSearch">Tìm tài khoản Staff</span><input id="cashPermissionSearch" type="search" autocomplete="off" data-i18n-placeholder="cashPermissionSearch"></label></div>
         <div id="cashPermissionStatus" class="cash-permission-count" role="status"></div>
@@ -229,15 +229,15 @@
     };
     Object.keys(balanceLabels).forEach(lang=>Object.assign(I18N[lang],balanceLabels[lang]));
     const permissionLabels={
-      vi:{cashPermissionOpen:"Phân quyền · thử",cashPermissionBack:"Về sổ dòng tiền",cashPermissionTitle:"Phân quyền theo dự án",cashPermissionReset:"Đặt lại bản thử",cashPermissionNotice:"Bản thử · Không lưu quyền thật, không cấp quyền cho Staff, không đổi chia sẻ Google. Lựa chọn chỉ tồn tại trong phiên.",cashPermissionProject:"Dự án",cashPermissionSearch:"Tìm tài khoản Staff",cashPermissionRetry:"Thử tải lại tài khoản",cashPermissionLoading:"Đang tải tài khoản Staff…",cashPermissionError:"Không đọc được danh sách Staff. Quyền thật không thay đổi.",cashPermissionNone:"Không cấp quyền",cashPermissionBalance:"Chỉ xem số dư",cashPermissionSheet:"Xem sổ chi tiết",cashPermissionStaffView:"Xem thử góc nhìn Staff",cashPermissionPick:"Chọn tài khoản",cashPermissionEmpty:"Chưa có dự án được chọn.",cashPermissionCount:"Tài khoản được chọn",cashPermissionNoStaff:"Không có tài khoản phù hợp.",cashPermissionLimit:"Danh sách giới hạn 200 tài khoản.",cashPermissionUnknown:"Chưa có số dư",cashPermissionLink:"Mở sổ (mô phỏng)"},
-      zh:{cashPermissionOpen:"权限设置 · 试用",cashPermissionBack:"返回现金流台账",cashPermissionTitle:"按项目设置权限",cashPermissionReset:"重置试用",cashPermissionNotice:"试用版 · 不保存真实权限，不向员工授权，不修改 Google 共享设置。仅在当前会话有效。",cashPermissionProject:"项目",cashPermissionSearch:"搜索员工账号",cashPermissionRetry:"重新加载账号",cashPermissionLoading:"正在加载员工账号…",cashPermissionError:"无法读取员工列表，真实权限未修改。",cashPermissionNone:"无权限",cashPermissionBalance:"仅查看余额",cashPermissionSheet:"查看明细台账",cashPermissionStaffView:"员工视角预览",cashPermissionPick:"选择员工账号",cashPermissionEmpty:"尚未选择项目。",cashPermissionCount:"已选账号",cashPermissionNoStaff:"无匹配账号。",cashPermissionLimit:"列表最多显示200个账号。",cashPermissionUnknown:"暂无余额",cashPermissionLink:"打开台账（模拟）"},
-      en:{cashPermissionOpen:"Permissions · preview",cashPermissionBack:"Back to ledgers",cashPermissionTitle:"Project permissions",cashPermissionReset:"Reset preview",cashPermissionNotice:"Preview only. No permissions saved or granted; Google sharing is unchanged. Draft lasts for this session.",cashPermissionProject:"Project",cashPermissionSearch:"Search staff accounts",cashPermissionRetry:"Retry loading accounts",cashPermissionLoading:"Loading staff accounts…",cashPermissionError:"Could not load staff accounts. Actual permissions are unchanged.",cashPermissionNone:"No access",cashPermissionBalance:"Balance only",cashPermissionSheet:"Ledger details",cashPermissionStaffView:"Preview staff view",cashPermissionPick:"Choose staff account",cashPermissionEmpty:"No projects selected.",cashPermissionCount:"Selected accounts",cashPermissionNoStaff:"No matching accounts.",cashPermissionLimit:"List limited to 200 accounts.",cashPermissionUnknown:"No balance yet",cashPermissionLink:"Open ledger (simulation)"}
+      vi:{cashPermissionOpen:"Phân quyền · thử",cashPermissionBack:"Về sổ dòng tiền",cashPermissionTitle:"Phân quyền theo dự án",cashPermissionReset:"Đặt lại bản thử",cashPermissionNotice:"Bản thử · Không lưu quyền thật, không cấp quyền cho Staff, không đổi chia sẻ Google. Lựa chọn chỉ tồn tại trong phiên.",cashPermissionProject:"Dự án",cashPermissionSearch:"Tìm tài khoản Staff",cashPermissionRetry:"Thử tải lại tài khoản",cashPermissionLoading:"Đang tải tài khoản Staff…",cashPermissionError:"Không đọc được danh sách Staff. Quyền thật không thay đổi.",cashPermissionNone:"Không cấp quyền",cashPermissionBalance:"Chỉ xem số dư",cashPermissionSheet:"Được mở sổ",cashPermissionStaffView:"Xem thử góc nhìn Staff",cashPermissionPick:"Chọn tài khoản",cashPermissionEmpty:"Chưa có dự án được chọn.",cashPermissionCount:"Tài khoản được chọn",cashPermissionNoStaff:"Không có tài khoản phù hợp.",cashPermissionLimit:"Danh sách giới hạn 200 tài khoản.",cashPermissionUnknown:"Chưa có số dư",cashPermissionLink:"Mở sổ (mô phỏng)"},
+      zh:{cashPermissionOpen:"权限设置 · 试用",cashPermissionBack:"返回现金流台账",cashPermissionTitle:"按项目设置权限",cashPermissionReset:"重置试用",cashPermissionNotice:"试用版 · 不保存真实权限，不向员工授权，不修改 Google 共享设置。仅在当前会话有效。",cashPermissionProject:"项目",cashPermissionSearch:"搜索员工账号",cashPermissionRetry:"重新加载账号",cashPermissionLoading:"正在加载员工账号…",cashPermissionError:"无法读取员工列表，真实权限未修改。",cashPermissionNone:"无权限",cashPermissionBalance:"仅查看余额",cashPermissionSheet:"允许打开台账",cashPermissionStaffView:"员工视角预览",cashPermissionPick:"选择员工账号",cashPermissionEmpty:"尚未选择项目。",cashPermissionCount:"已选账号",cashPermissionNoStaff:"无匹配账号。",cashPermissionLimit:"列表最多显示200个账号。",cashPermissionUnknown:"暂无余额",cashPermissionLink:"打开台账（模拟）"},
+      en:{cashPermissionOpen:"Permissions · preview",cashPermissionBack:"Back to ledgers",cashPermissionTitle:"Project permissions",cashPermissionReset:"Reset preview",cashPermissionNotice:"Preview only. No permissions saved or granted; Google sharing is unchanged. Draft lasts for this session.",cashPermissionProject:"Project",cashPermissionSearch:"Search staff accounts",cashPermissionRetry:"Retry loading accounts",cashPermissionLoading:"Loading staff accounts…",cashPermissionError:"Could not load staff accounts. Actual permissions are unchanged.",cashPermissionNone:"No access",cashPermissionBalance:"Balance only",cashPermissionSheet:"Open ledger",cashPermissionStaffView:"Preview staff view",cashPermissionPick:"Choose staff account",cashPermissionEmpty:"No projects selected.",cashPermissionCount:"Selected accounts",cashPermissionNoStaff:"No matching accounts.",cashPermissionLimit:"List limited to 200 accounts.",cashPermissionUnknown:"No balance yet",cashPermissionLink:"Open ledger (simulation)"}
     };
     Object.keys(permissionLabels).forEach(lang=>Object.assign(I18N[lang],permissionLabels[lang]));
     const livePermissionLabels={
-      vi:{cashPermissionOpen:"Phân quyền",cashPermissionReset:"Hoàn tác",cashPermissionSave:"Lưu quyền & số dư",cashPermissionNotice:"Chọn quyền rồi bấm Lưu. Staff xem số dư đã công bố; để cập nhật số dư, làm mới từ Google rồi bấm Lưu lại. Quyền mở file Google vẫn do Drive quản lý.",cashPermissionSaved:"Đã lưu",cashPermissionNoChange:"Không có thay đổi",cashPermissionSaving:"Đang lưu…",cashPermissionSaveError:"Chưa xác nhận lưu thành công. Tải lại danh sách để kiểm tra trước khi thử lại.",cashPermissionConfirm:"Lưu quyền và số dư cho các tài khoản đã thay đổi?",cashPermissionStaffBadge:"Dự án được cấp quyền",cashPermissionPublished:"Số dư do Admin công bố · ngày cập nhật ở từng dòng",cashPermissionReload:"Đọc lại quyền & số dư",cashPermissionNoBalance:"Chưa công bố",cashPermissionReadOnly:"Chỉ xem số dư",cashPermissionLink:"Mở sổ (mô phỏng)"},
-      zh:{cashPermissionOpen:"权限设置",cashPermissionReset:"撤销未保存修改",cashPermissionSave:"保存权限及余额",cashPermissionNotice:"选择权限后保存。员工查看已发布的余额；刷新 Google 余额后再次保存即可发布新余额。Google 文件共享仍由 Drive 管理。",cashPermissionSaved:"已保存",cashPermissionNoChange:"无变化",cashPermissionSaving:"正在保存…",cashPermissionSaveError:"尚未确认保存成功，请重新加载账号列表后再试。",cashPermissionConfirm:"保存已变更账号的权限及余额？",cashPermissionStaffBadge:"已授权项目",cashPermissionPublished:"管理员发布的余额 · 每行显示更新时间",cashPermissionReload:"重新读取权限及余额",cashPermissionNoBalance:"尚未发布",cashPermissionReadOnly:"仅查看余额",cashPermissionLink:"打开台账（模拟）"},
-      en:{cashPermissionOpen:"Permissions",cashPermissionReset:"Discard changes",cashPermissionSave:"Save permissions & balances",cashPermissionNotice:"Choose access then save. Staff see published balances; refresh Google balances and save again to publish. Google Drive file sharing is managed separately.",cashPermissionSaved:"Saved",cashPermissionNoChange:"No changes",cashPermissionSaving:"Saving…",cashPermissionSaveError:"Save not confirmed. Reload accounts to verify before retrying.",cashPermissionConfirm:"Save changed accounts' permissions and balances?",cashPermissionStaffBadge:"Assigned projects",cashPermissionPublished:"Balances published by Admin · each row shows its update time",cashPermissionReload:"Reload access & balances",cashPermissionNoBalance:"Not published",cashPermissionReadOnly:"Balance only",cashPermissionLink:"Open ledger (simulation)"}
+      vi:{cashPermissionOpen:"Phân quyền",cashPermissionReset:"Hoàn tác",cashPermissionSave:"Lưu quyền",cashPermissionNotice:"Chọn nick được mở sổ rồi bấm Lưu quyền. Số dư trên Index chỉ dành cho Admin. Quyền mở file vẫn do Google Drive quản lý.",cashPermissionSaved:"Đã lưu",cashPermissionNoChange:"Không có thay đổi",cashPermissionSaving:"Đang lưu…",cashPermissionSaveError:"Chưa xác nhận lưu thành công. Tải lại danh sách để kiểm tra trước khi thử lại.",cashPermissionConfirm:"Lưu quyền mở sổ cho các tài khoản đã thay đổi?",cashPermissionStaffBadge:"Dự án được cấp quyền",cashPermissionPublished:"Chỉ hiển thị link các dự án được cấp quyền.",cashPermissionAction:"Thao tác",cashPermissionReload:"Tải lại danh sách",cashPermissionNoBalance:"Chưa công bố",cashPermissionReadOnly:"Chỉ xem số dư",cashPermissionLink:"Mở sổ (mô phỏng)"},
+      zh:{cashPermissionOpen:"权限设置",cashPermissionReset:"撤销未保存修改",cashPermissionSave:"保存权限",cashPermissionNotice:"选择可打开台账的员工并保存。首页余额仅管理员可见。文件共享仍由 Google Drive 管理。",cashPermissionSaved:"已保存",cashPermissionNoChange:"无变化",cashPermissionSaving:"正在保存…",cashPermissionSaveError:"尚未确认保存成功，请重新加载账号列表后再试。",cashPermissionConfirm:"保存已变更账号的台账访问权限？",cashPermissionStaffBadge:"已授权项目",cashPermissionPublished:"仅显示已授权项目的台账链接。",cashPermissionAction:"操作",cashPermissionReload:"刷新项目列表",cashPermissionNoBalance:"尚未发布",cashPermissionReadOnly:"仅查看余额",cashPermissionLink:"打开台账（模拟）"},
+      en:{cashPermissionOpen:"Permissions",cashPermissionReset:"Discard changes",cashPermissionSave:"Save permissions",cashPermissionNotice:"Choose who may open ledgers and save. Index balances are owner-only. Google Drive file sharing is managed separately.",cashPermissionSaved:"Saved",cashPermissionNoChange:"No changes",cashPermissionSaving:"Saving…",cashPermissionSaveError:"Save not confirmed. Reload accounts to verify before retrying.",cashPermissionConfirm:"Save changed accounts' ledger access?",cashPermissionStaffBadge:"Assigned projects",cashPermissionPublished:"Only assigned project links are shown.",cashPermissionAction:"Action",cashPermissionReload:"Reload project list",cashPermissionNoBalance:"Not published",cashPermissionReadOnly:"Balance only",cashPermissionLink:"Open ledger (simulation)"}
     };
     Object.keys(livePermissionLabels).forEach(lang=>Object.assign(I18N[lang],livePermissionLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
@@ -332,7 +332,7 @@
     function restorePermissionDraft(){
       cashPermissionDraft.clear();
       for(const a of cashPermissionAccounts||[])for(const g of a.grants||[]){
-        if(!(cashDirectoryRows||[]).some(r=>r.project===g.project))continue;
+        if(g.mode!=="sheet"||!(cashDirectoryRows||[]).some(r=>r.project===g.project))continue;
         if(!cashPermissionDraft.has(g.project))cashPermissionDraft.set(g.project,new Map());
         cashPermissionDraft.get(g.project).set(a.uid,g.mode);
       }
@@ -340,13 +340,9 @@
     function collectPermissionChanges(){
       const out=[];
       for(const a of cashPermissionAccounts||[]){
-        const existing=a.grants||[],old=new Map(existing.map(g=>[g.project,g]));
-        const grants=previewCashPermissions(cashDirectoryRows,cashPermissionDraft,a.uid).map(g=>{
-          const value=directoryBalances.get(g.project),previous=old.get(g.project);
-          const hasNew=typeof value==="number"&&Number.isFinite(value)&&directoryBalanceAt&&(!previous?.asOf||directoryBalanceAt.getTime()>=previous.asOf);
-          return {project:g.project,mode:g.mode,balance:hasNew?value:previous?.balance??null,asOf:hasNew?directoryBalanceAt.getTime():previous?.asOf??null};
-        }).sort((a,b)=>a.project<b.project?-1:a.project>b.project?1:0);
-        if(JSON.stringify(grants)!==JSON.stringify(existing))out.push({uid:a.uid,base:a.base,grants});
+        const existing=a.grants||[];
+        const grants=previewCashPermissions(cashDirectoryRows,cashPermissionDraft,a.uid).sort((a,b)=>a.project<b.project?-1:a.project>b.project?1:0);
+        if(a.needsMigration||JSON.stringify(grants)!==JSON.stringify(existing))out.push({uid:a.uid,base:a.base,grants});
       }
       return out;
     }
@@ -365,7 +361,7 @@
         if(!Array.isArray(result.saved)||result.saved.length!==changes.length)throw Error("Save not confirmed");
         const saved=new Map(result.saved.map(x=>[x.uid,x.value]));
         if(saved.size!==changes.length||changes.some(c=>typeof saved.get(c.uid)!=="string"))throw Error("Save not confirmed");
-        for(const a of cashPermissionAccounts)if(saved.has(a.uid)){a.base=saved.get(a.uid);a.grants=changes.find(c=>c.uid===a.uid).grants;}
+        for(const a of cashPermissionAccounts)if(saved.has(a.uid)){a.base=saved.get(a.uid);a.grants=changes.find(c=>c.uid===a.uid).grants;a.needsMigration=false;}
         restorePermissionDraft();cashPermissionMessage="cashPermissionSaved";
       }catch{if(active()){cashPermissionAccounts=null;cashPermissionDraft.clear();cashPermissionError=true;cashPermissionMessage="cashPermissionSaveError";}}
       finally{if(active()){cashPermissionSaving=false;renderCashPermission();}}
@@ -374,7 +370,7 @@
       if(!uid||!Array.isArray(rows))return [];
       return rows.flatMap(row=>{
         const mode=draft.get(row.project)?.get(uid);
-        return mode==="balance"||mode==="sheet"?[{project:row.project,mode}]:[];
+        return mode==="sheet"?[{project:row.project,mode:"sheet"}]:[];
       });
     }
     function fillPermissionSelect(el,items,selected,placeholder){
@@ -401,13 +397,13 @@
         const row=document.createElement("div"),name=document.createElement("div"),sub=document.createElement("small"),sel=document.createElement("select");
         row.className="cash-permission-row";name.className="cash-permission-name";name.textContent=a.label;
         if(a.login&&a.login!==a.label){sub.textContent=a.login;name.append(sub);}
-        sel.disabled=cashPermissionSaving;sel.setAttribute("aria-label",a.label);fillPermissionSelect(sel,[{value:"none",label:t("cashPermissionNone")},{value:"balance",label:t("cashPermissionBalance")},{value:"sheet",label:t("cashPermissionSheet")}],rights.get(a.uid)||"none");
+        sel.disabled=cashPermissionSaving;sel.setAttribute("aria-label",a.label);fillPermissionSelect(sel,[{value:"none",label:t("cashPermissionNone")},{value:"sheet",label:t("cashPermissionSheet")}],rights.get(a.uid)||"none");
         sel.addEventListener("change",()=>{
           if(!cashDirectoryOwner||cashPermissionSaving||cashPermissionPanel.hidden||cashPermissionProject.value!==chosen)return;
           cashPermissionMessage="";
           if(!cashPermissionDraft.has(chosen))cashPermissionDraft.set(chosen,new Map());
           const map=cashPermissionDraft.get(chosen);
-          if(sel.value==="none")map.delete(a.uid);else if(["balance","sheet"].includes(sel.value))map.set(a.uid,sel.value);
+          if(sel.value==="none")map.delete(a.uid);else if(sel.value==="sheet")map.set(a.uid,"sheet");
           const current=cashPermissionStaff.value;cashPermissionStaff.value=a.uid;renderCashPermission();
           const next=[...cashPermissionList.querySelectorAll("select")].find(x=>x.getAttribute("aria-label")===a.label);
           if(next)next.focus({preventScroll:true});
@@ -416,10 +412,9 @@
       cashPermissionStaffList.replaceChildren();
       const visible=previewCashPermissions(rows,cashPermissionDraft,cashPermissionStaff.value);
       if(!visible.length){const empty=document.createElement("div");empty.className="cash-permission-muted";empty.textContent=t("cashPermissionEmpty");cashPermissionStaffList.append(empty);}
-      const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
       for(const item of visible){
-        const line=document.createElement("div"),name=document.createElement("strong"),info=document.createElement("span"),v=directoryBalances.get(item.project);
-        line.className="cash-permission-staff-item";name.textContent=item.project;info.textContent=(typeof v==="number"?new Intl.NumberFormat(locale,{maximumFractionDigits:6}).format(v):t("cashPermissionUnknown"))+(item.mode==="sheet"?" · "+t("cashPermissionLink"):"");
+        const line=document.createElement("div"),name=document.createElement("strong"),info=document.createElement("span");
+        line.className="cash-permission-staff-item";name.textContent=item.project;info.textContent=t("cashPermissionLink");
         line.append(name,info);cashPermissionStaffList.append(line);
       }
     }
@@ -446,9 +441,9 @@
           if(!res.ok)throw Error("Cannot decrypt permissions");
           const result=await res.json();if(!active())return;
           if(!Array.isArray(result.accounts)||result.accounts.length!==encrypted.length)throw Error("Invalid grants");
-          const byUID=new Map(result.accounts.map(a=>[a.uid,a.grants]));
-          if(encrypted.some(a=>!Array.isArray(byUID.get(a.uid))))throw Error("Invalid grants");
-          for(const a of accounts)a.grants=byUID.get(a.uid)||[];
+          const byUID=new Map(result.accounts.map(a=>[a.uid,a]));
+          if(encrypted.some(a=>!Array.isArray(byUID.get(a.uid)?.grants)))throw Error("Invalid grants");
+          for(const a of accounts){a.grants=byUID.get(a.uid)?.grants||[];a.needsMigration=byUID.get(a.uid)?.needsMigration===true;}
         }else for(const a of accounts)a.grants=[];
         cashPermissionAccounts=accounts;restorePermissionDraft();
       }catch{if(active())cashPermissionError=true;}
@@ -567,6 +562,7 @@
       cashPermissionToggle.textContent=t(cashPermissionPanel.hidden?"cashPermissionOpen":"cashPermissionBack");
       cashDirectoryRefresh.disabled=directoryBalanceBusy||(!cashDirectoryRows&&cashDirectoryOwner);
       cashDirectoryRefresh.textContent=t(cashDirectoryOwner?"cashDirectoryRefresh":"cashPermissionReload");
+      const actionHeading=document.getElementById("cashDirectoryActionHeading");actionHeading.dataset.i18n=cashDirectoryOwner?"cashDirectoryBalance":"cashPermissionAction";actionHeading.textContent=t(actionHeading.dataset.i18n);
       const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
       const confirmed=[...directoryBalances.values()].filter(v=>typeof v==="number").length;
       const stamp=directoryBalanceAt?(directoryBalanceCached?t("cashDirectoryBalanceCached")+" · ":"")+t("cashDirectoryBalanceUpdated")+": "+directoryBalanceAt.toLocaleString(locale)+" · "+confirmed+"/"+(cashDirectoryRows?.length||0):t("cashDirectoryBalanceHint");
@@ -580,10 +576,13 @@
       cashDirectoryStatus.textContent=key?t(key):"";
       for(const item of shown){
         const tr=document.createElement("tr"),project=document.createElement("td"),action=document.createElement("td"),link=document.createElement("a");
-        project.textContent=item.project;const amount=directoryBalances.get(item.project),formatted=typeof amount==="number"?new Intl.NumberFormat(locale,{maximumFractionDigits:6}).format(amount):t("cashPermissionNoBalance");
-        if(item.url){link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=typeof amount==="number"?formatted+" ↗":t("cashDirectoryBalanceMissing");link.dataset.balance=typeof amount==="number"?(amount<0?"negative":"positive"):"unknown";link.title=t("cashDirectoryOpen");action.append(link);}
-        else{const value=document.createElement("span");value.textContent=formatted;value.style.fontWeight="600";action.append(value);}
-        if(!cashDirectoryOwner){const date=document.createElement("small");date.style.display="block";date.style.color="#53677c";date.style.fontSize="10px";date.textContent=Number.isFinite(item.asOf)?new Date(item.asOf).toLocaleString(locale):t("cashPermissionNoBalance");action.append(date);}
+        project.textContent=item.project;link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.title=t("cashDirectoryOpen");
+        if(cashDirectoryOwner){
+          const amount=directoryBalances.get(item.project);
+          link.textContent=typeof amount==="number"?new Intl.NumberFormat(locale,{maximumFractionDigits:6}).format(amount)+" ↗":t("cashDirectoryBalanceMissing");
+          link.dataset.balance=typeof amount==="number"?(amount<0?"negative":"positive"):"unknown";
+        }else{link.textContent=t("cashDirectoryOpen");}
+        action.append(link);
         tr.append(project,action);cashDirectoryBody.append(tr);
       }
     }
@@ -617,10 +616,10 @@
         if(!response.ok)throw Error("Directory unavailable");
         const data=await response.json();
         if(!active())return;
-        if(data.owner!==cashDirectoryOwner||!Array.isArray(data.projects)||data.projects.some(x=>typeof x.project!=="string"||(cashDirectoryOwner||x.mode==="sheet"?typeof x.url!=="string"||!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit(?:\?|$)/.test(x.url):x.mode!=="balance"||x.url!==undefined)))throw Error("Invalid directory");
+        if(data.owner!==cashDirectoryOwner||!Array.isArray(data.projects)||data.projects.some(x=>typeof x.project!=="string"||typeof x.url!=="string"||!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit(?:\?|$)/.test(x.url)||(!cashDirectoryOwner&&(x.mode!=="sheet"||Object.hasOwn(x,"balance")||Object.hasOwn(x,"asOf")))))throw Error("Invalid directory");
         cashDirectoryRows=data.projects;cashDirectoryState="";
         if(cashDirectoryOwner)readDirectoryCache(user,cashDirectoryRows);
-        else{directoryBalances=new Map(data.projects.map(x=>[x.project,typeof x.balance==="number"&&Number.isFinite(x.balance)?x.balance:null]));if(!cashDirectoryRows.length){cashDirectoryTrigger.hidden=true;}}
+        else{directoryBalances.clear();if(!cashDirectoryRows.length){cashDirectoryTrigger.hidden=true;}}
 
       }catch(error){if(active())cashDirectoryState="cashDirectoryError";}
       if(active())renderCashDirectory();

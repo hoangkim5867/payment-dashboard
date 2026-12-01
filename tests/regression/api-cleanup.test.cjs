@@ -69,7 +69,7 @@ test('cash permission preview projects only draft grants and never returns actua
  const preview=require('node:vm').runInNewContext('('+html.slice(start,end).trim()+')');
  const rows=[{project:'A',url:'private-A'},{project:'B',url:'private-B'},{project:'C',url:'private-C'}];
  const draft=new Map([['A',new Map([['u','balance']])],['B',new Map([['u','sheet'],['v','balance']])],['C',new Map([['u','unknown']])]]);
- assert.deepEqual(JSON.parse(JSON.stringify(preview(rows,draft,'u'))),[{project:'A',mode:'balance'},{project:'B',mode:'sheet'}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(preview(rows,draft,'u'))),[{project:'B',mode:'sheet'}]);
  assert.equal(preview(rows,draft,'other').length,0);
  assert.equal(preview(rows,draft,'').length,0);
  const code=html.slice(html.indexOf('const cashPermissionToggle='),html.indexOf('const legacyDirectoryTabs='));
@@ -78,13 +78,21 @@ test('cash permission preview projects only draft grants and never returns actua
  assert.match(html,/id="cashDirectoryTrigger" data-private-card hidden/);
 });
 
-test('cash directory server signs grants for one UID and strips URL for balance-only',()=>{
+test('cash directory staff never receives balances, including legacy grants; old balance-only grants never become links',()=>{
  const {signGrant,readGrant,staffRows}=require('../../server/cash-directory-access.cjs');
  const key=Buffer.alloc(32,11),now=1800000000000;
  const projects=[{project:'A',url:'private-a'},{project:'B',url:'private-b'},{project:'C',url:'private-c'}];
  const grant=[{project:'A',mode:'balance',balance:0,asOf:now},{project:'B',mode:'sheet',balance:-10,asOf:now}];
- const raw=signGrant('staff1',grant,projects,key,now);
- assert.deepEqual(staffRows(readGrant(raw,'staff1',projects,key,now),projects),[{...grant[0]},{...grant[1],url:'private-b'}]);
+ // Construct an authenticated legacy payload from the former production format.
+ const {createCipheriv}=require('node:crypto'),iv=Buffer.alloc(12,7),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(Buffer.from('cash-directory/v1:staff1'));
+ const ciphertext=Buffer.concat([cipher.update(JSON.stringify(grant),'utf8'),cipher.final()]);
+ const raw=JSON.stringify({v:1,hasAccess:true,iv:iv.toString('base64url'),ciphertext:ciphertext.toString('base64url'),tag:cipher.getAuthTag().toString('base64url')});
+ assert.deepEqual(readGrant(raw,'staff1',projects,key,now),[{project:'B',mode:'sheet'}]);
+ assert.deepEqual(staffRows(readGrant(raw,'staff1',projects,key,now),projects),[{project:'B',mode:'sheet',url:'private-b'}]);
+ assert.deepEqual(staffRows(grant,projects),[{project:'B',mode:'sheet',url:'private-b'}]);
+ assert.throws(()=>signGrant('staff1',grant,projects,key,now));
+ const newer=signGrant('staff1',[grant[1]],projects,key,now);
+ assert.deepEqual(readGrant(newer,'staff1',projects,key,now),[{project:'B',mode:'sheet'}]);
  assert.deepEqual(readGrant(raw,'staff2',projects,key,now),[]);
  const tampered=JSON.parse(raw);tampered.tag=Buffer.alloc(16,2).toString('base64url');
  assert.deepEqual(readGrant(JSON.stringify(tampered),'staff1',projects,key,now),[]);
@@ -97,13 +105,13 @@ test('cash directory staff may only read own signed rows and cannot save permiss
  const {handleDirectory,signGrant}=require('../../server/cash-directory-access.cjs');
  const env={CASH_DIRECTORY_GRANT_HMAC:'11'.repeat(32)},key=Buffer.from(env.CASH_DIRECTORY_GRANT_HMAC,'hex'),now=1800000000000;
  const projects=[{project:'A',url:'private-a'},{project:'B',url:'private-b'}],config={project:'demo-project',uid:'owner1'};
- const raw=signGrant('staff1',[{project:'A',mode:'balance',balance:5,asOf:now}],projects,key,now);
+ const raw=signGrant('staff1',[{project:'A',mode:'sheet',balance:5,asOf:now}],projects,key,now);
  const jwt='a.'+Buffer.from(JSON.stringify({sub:'staff1'})).toString('base64url')+'.b';
  const calls=[];
  const fetcher=async(url)=>{calls.push(url);return {ok:true,json:async()=>({name:'projects/demo-project/databases/(default)/documents/authUsers/staff1',updateTime:'2026-12-01T00:00:00Z',fields:{role:{stringValue:'staff'},cashDirectoryGrantV1:{stringValue:raw}}})}};
  const verifyToken=async(token,c)=>{assert.equal(c.uid,'staff1');assert.equal(c.project,'demo-project')};
  const base={jwt,config,env,projects,fetcher,verifyToken,now};
- assert.deepEqual(await handleDirectory(base),{owner:false,projects:[{project:'A',mode:'balance',balance:5,asOf:now}]});
+ assert.deepEqual(await handleDirectory(base),{owner:false,projects:[{project:'A',mode:'sheet',url:'private-a'}]});
  await assert.rejects(handleDirectory({...base,body:{action:'save_permissions',changes:[]}}),e=>e.statusCode===403);
  assert.ok(calls.every(u=>u.endsWith('/authUsers/staff1')));
 });
@@ -113,7 +121,7 @@ test('cash directory owner saves one masked profile field atomically; rejects st
  const env={CASH_DIRECTORY_GRANT_HMAC:'22'.repeat(32)},key=Buffer.from(env.CASH_DIRECTORY_GRANT_HMAC,'hex'),now=1800000000000;
  const projects=[{project:'A',url:'private-a'},{project:'B',url:'private-b'}],config={project:'demo-project',uid:'owner1'};
  const jwt='a.'+Buffer.from(JSON.stringify({sub:'owner1'})).toString('base64url')+'.b';
- const grant=[{project:'A',mode:'sheet',balance:0,asOf:now}];
+ const grant=[{project:'A',mode:'sheet'}];
  const body={action:'save_permissions',changes:[{uid:'staff1',base:'',grants:grant}]};
  let savedRaw='',disabled=false,commits=[];
  const fetcher=async(url,options)=>{
@@ -133,7 +141,7 @@ test('cash directory owner saves one masked profile field atomically; rejects st
  assert.equal(first.saved[0].value,savedRaw);
  assert.deepEqual(readGrant(savedRaw,'staff1',projects,key,now),grant);
  const decoded=await handleDirectory({...args,body:{action:'decode_permissions',accounts:[{uid:'staff1',raw:savedRaw}]}});
- assert.deepEqual(decoded,{accounts:[{uid:'staff1',grants:grant}]});
+ assert.deepEqual(decoded,{accounts:[{uid:'staff1',grants:grant,needsMigration:false}]});
  await assert.rejects(handleDirectory(args),e=>e.statusCode===409);assert.equal(commits.length,1);
  disabled=true;
  await assert.rejects(handleDirectory({...args,body:{action:'save_permissions',changes:[{uid:'staff1',base:savedRaw,grants:[]}]}}),e=>e.statusCode===403);
@@ -141,4 +149,16 @@ test('cash directory owner saves one masked profile field atomically; rejects st
  await handleDirectory({...args,body:{action:'save_permissions',changes:[{uid:'staff1',base:savedRaw,grants:[]}]}});
  assert.deepEqual(readGrant(savedRaw,'staff1',projects,key,now),[]);
  assert.equal(JSON.parse(savedRaw).hasAccess,false);assert.equal(commits.length,2);
+});
+
+test('Staff directory and Staff preview are link-only while owner balance controls remain',()=>{
+ const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
+ const collect=html.slice(html.indexOf('function collectPermissionChanges('),html.indexOf('async function saveCashPermissions('));
+ assert.doesNotMatch(collect,/directoryBalances|directoryBalanceAt|asOf/);
+ const preview=html.slice(html.indexOf('for(const item of visible)'),html.indexOf('async function loadCashPermissionAccounts('));
+ assert.doesNotMatch(preview,/directoryBalances|NumberFormat|asOf/);
+ assert.doesNotMatch(html,/\{value:"balance",label:t\("cashPermissionBalance"\)\}/);
+ assert.match(html,/else\{link.textContent=t\("cashDirectoryOpen"\);\}/);
+ assert.match(html,/cashDirectoryOwner\?"cashDirectoryBalance":"cashPermissionAction"/);
+ assert.match(html,/Object.hasOwn\(x,"balance"\)/);
 });
