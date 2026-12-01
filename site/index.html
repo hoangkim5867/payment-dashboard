@@ -54,6 +54,23 @@
     .cash-directory-table a[data-balance="negative"]{color:#b42318}
     .cash-directory-table a[data-balance="unknown"]{color:#53677c;font-weight:500}
     .cash-directory-table a{font-variant-numeric:tabular-nums}
+    .cash-permission-preview{margin-top:14px;color:#18344f;font-size:13px}
+    .cash-permission-preview[hidden],#cashDirectoryMain[hidden]{display:none!important}
+    .cash-permission-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+    .cash-permission-notice{background:#f3f6f8;border:1px solid #dce5ed;border-radius:9px;padding:10px 12px;line-height:1.5;color:#53677c;font-size:12px;margin:8px 0 12px}
+    .cash-permission-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+    .cash-permission-fields label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#53677c}
+    .cash-permission-preview select,.cash-permission-preview input{min-width:0;width:100%;box-sizing:border-box;border:1px solid #d8e1e9;border-radius:8px;background:white;color:#173756;padding:8px;font:inherit}
+    .cash-permission-list{max-height:min(30dvh,260px);overflow:auto;border:1px solid #dce5ed;border-radius:9px}
+    .cash-permission-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(125px,42%);align-items:center;gap:10px;padding:9px 10px;border-bottom:1px solid #e8edf0}
+    .cash-permission-row:last-child{border-bottom:0}.cash-permission-name{overflow-wrap:anywhere}
+    .cash-permission-name small{display:block;color:#53677c;font-size:11px;margin-top:3px}
+    .cash-permission-staff-view{margin-top:12px;border:1px solid #dce5ed;border-radius:9px;padding:10px}
+    .cash-permission-staff-view select{margin:6px 0}
+    .cash-permission-staff-list{max-height:min(18dvh,160px);overflow:auto}
+    .cash-permission-staff-item{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e8edf0;padding:7px 0;flex-wrap:wrap}
+    .cash-permission-muted{font-size:11px;color:#53677c}.cash-permission-count{font-size:12px;color:#53677c;margin:7px 0}
+    @media(max-width:520px){.cash-permission-fields{grid-template-columns:1fr}.cash-permission-preview .cash-permission-list{max-height:24dvh}}
     .cash-directory-balance-note{font-size:11px;color:#53677c;margin:0 0 8px}
     @media(max-width:520px){.cash-directory-box{padding:18px 14px}.cash-directory-table th,.cash-directory-table td{padding:9px 8px}.cash-directory-tools{gap:8px}}
   </style>
@@ -103,10 +120,22 @@
     <div class="internal-links-box cash-directory-box">
       <div class="internal-links-overline">CASH CONTROL · GOOGLE SHEETS</div>
       <div class="internal-links-title-row"><h2 id="cashDirectoryTitle" data-i18n="cashDirectory">Sổ dòng tiền · Google Sheets</h2><button type="button" class="internal-links-close" id="cashDirectoryClose" aria-label="Close">×</button></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:9px"><button id="cashPermissionToggle" class="cash-directory-refresh" type="button" data-i18n="cashPermissionOpen" aria-expanded="false" disabled>Phân quyền · thử</button></div>
+      <div id="cashDirectoryMain">
       <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span><button class="cash-directory-refresh" id="cashDirectoryRefresh" type="button" data-i18n="cashDirectoryRefresh">Làm mới số dư</button></div><div class="cash-directory-balance-note" id="cashDirectoryBalanceNote" role="status"></div>
       <div id="cashDirectoryStatus" class="cash-directory-status" role="status" hidden></div>
       <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th data-i18n="cashDirectoryBalance">Số dư (VNĐ)</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
       <div class="internal-links-footer" data-i18n="cashDirectoryFooter">Danh sách file dự án hiện có, không phải trạng thái đồng bộ. Quyền mở file vẫn do Google Drive quản lý.</div>
+      </div>
+      <section id="cashPermissionPanel" class="cash-permission-preview" hidden aria-labelledby="cashPermissionHeading">
+        <div class="cash-permission-heading"><strong id="cashPermissionHeading" data-i18n="cashPermissionTitle">Phân quyền theo dự án</strong><button id="cashPermissionReset" class="cash-directory-refresh" type="button" data-i18n="cashPermissionReset">Đặt lại bản thử</button></div>
+        <div class="cash-permission-notice" data-i18n="cashPermissionNotice">Bản thử · Không lưu quyền thật, không cấp quyền cho Staff, không thay đổi quyền chia sẻ Google. Lựa chọn chỉ tồn tại trong phiên.</div>
+        <div class="cash-permission-fields"><label><span data-i18n="cashPermissionProject">Dự án</span><select id="cashPermissionProject"></select></label><label><span data-i18n="cashPermissionSearch">Tìm tài khoản Staff</span><input id="cashPermissionSearch" type="search" autocomplete="off" data-i18n-placeholder="cashPermissionSearch"></label></div>
+        <div id="cashPermissionStatus" class="cash-permission-count" role="status"></div>
+        <button id="cashPermissionRetry" type="button" class="cash-directory-refresh" data-i18n="cashPermissionRetry" hidden>Thử tải lại tài khoản</button>
+        <div class="cash-permission-list" id="cashPermissionList"></div>
+        <div class="cash-permission-staff-view"><strong data-i18n="cashPermissionStaffView">Xem thử góc nhìn Staff</strong><select id="cashPermissionStaff" aria-label="Staff preview"></select><div id="cashPermissionStaffList" class="cash-permission-staff-list"></div></div>
+      </section>
     </div>
   </section>
   <section class="auth-gate" id="authGate">
@@ -183,7 +212,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-    import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+    import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc,getDocs,where } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 
     const I18N={
@@ -199,6 +228,12 @@
       en:{cashDirectoryBalance:"Balance (VND)",cashDirectoryRefresh:"Refresh balances",cashDirectoryBalanceHint:"Refresh to read Google Sheets. No automatic updates.",cashDirectoryBalanceLoading:"Reading Google Sheets balances…",cashDirectoryBalanceError:"Could not read balances. Check Google permissions and retry.",cashDirectoryBalanceMissing:"Unverified ↗",cashDirectoryBalanceUpdated:"Read at",cashDirectoryBalanceCached:"Saved on this device · may be outdated",cashDirectoryBalanceCooldown:"Wait 60 seconds before retrying to avoid Google limits.",cashDirectoryGoogleLoading:"Loading Google connection; click again when ready."}
     };
     Object.keys(balanceLabels).forEach(lang=>Object.assign(I18N[lang],balanceLabels[lang]));
+    const permissionLabels={
+      vi:{cashPermissionOpen:"Phân quyền · thử",cashPermissionBack:"Về sổ dòng tiền",cashPermissionTitle:"Phân quyền theo dự án",cashPermissionReset:"Đặt lại bản thử",cashPermissionNotice:"Bản thử · Không lưu quyền thật, không cấp quyền cho Staff, không đổi chia sẻ Google. Lựa chọn chỉ tồn tại trong phiên.",cashPermissionProject:"Dự án",cashPermissionSearch:"Tìm tài khoản Staff",cashPermissionRetry:"Thử tải lại tài khoản",cashPermissionLoading:"Đang tải tài khoản Staff…",cashPermissionError:"Không đọc được danh sách Staff. Quyền thật không thay đổi.",cashPermissionNone:"Không cấp quyền",cashPermissionBalance:"Chỉ xem số dư",cashPermissionSheet:"Xem sổ chi tiết",cashPermissionStaffView:"Xem thử góc nhìn Staff",cashPermissionPick:"Chọn tài khoản",cashPermissionEmpty:"Chưa có dự án được chọn.",cashPermissionCount:"Tài khoản được chọn",cashPermissionNoStaff:"Không có tài khoản phù hợp.",cashPermissionLimit:"Danh sách giới hạn 200 tài khoản.",cashPermissionUnknown:"Chưa có số dư",cashPermissionLink:"Mở sổ (mô phỏng)"},
+      zh:{cashPermissionOpen:"权限设置 · 试用",cashPermissionBack:"返回现金流台账",cashPermissionTitle:"按项目设置权限",cashPermissionReset:"重置试用",cashPermissionNotice:"试用版 · 不保存真实权限，不向员工授权，不修改 Google 共享设置。仅在当前会话有效。",cashPermissionProject:"项目",cashPermissionSearch:"搜索员工账号",cashPermissionRetry:"重新加载账号",cashPermissionLoading:"正在加载员工账号…",cashPermissionError:"无法读取员工列表，真实权限未修改。",cashPermissionNone:"无权限",cashPermissionBalance:"仅查看余额",cashPermissionSheet:"查看明细台账",cashPermissionStaffView:"员工视角预览",cashPermissionPick:"选择员工账号",cashPermissionEmpty:"尚未选择项目。",cashPermissionCount:"已选账号",cashPermissionNoStaff:"无匹配账号。",cashPermissionLimit:"列表最多显示200个账号。",cashPermissionUnknown:"暂无余额",cashPermissionLink:"打开台账（模拟）"},
+      en:{cashPermissionOpen:"Permissions · preview",cashPermissionBack:"Back to ledgers",cashPermissionTitle:"Project permissions",cashPermissionReset:"Reset preview",cashPermissionNotice:"Preview only. No permissions saved or granted; Google sharing is unchanged. Draft lasts for this session.",cashPermissionProject:"Project",cashPermissionSearch:"Search staff accounts",cashPermissionRetry:"Retry loading accounts",cashPermissionLoading:"Loading staff accounts…",cashPermissionError:"Could not load staff accounts. Actual permissions are unchanged.",cashPermissionNone:"No access",cashPermissionBalance:"Balance only",cashPermissionSheet:"Ledger details",cashPermissionStaffView:"Preview staff view",cashPermissionPick:"Choose staff account",cashPermissionEmpty:"No projects selected.",cashPermissionCount:"Selected accounts",cashPermissionNoStaff:"No matching accounts.",cashPermissionLimit:"List limited to 200 accounts.",cashPermissionUnknown:"No balance yet",cashPermissionLink:"Open ledger (simulation)"}
+    };
+    Object.keys(permissionLabels).forEach(lang=>Object.assign(I18N[lang],permissionLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
     let currentLang=localStorage.getItem(LANG_KEY)||"vi";
     if(!["vi","zh","en"].includes(currentLang))currentLang="vi";
@@ -208,7 +243,7 @@
       document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
       document.querySelectorAll("#langSwitch [data-lang]").forEach(btn=>btn.classList.toggle("active",btn.dataset.lang===currentLang));
-      if(!cashDirectoryModal.hidden)renderCashDirectory();
+      if(!cashDirectoryModal.hidden){renderCashDirectory();if(!cashPermissionPanel.hidden)renderCashPermission();}
       document.title=currentLang==="zh"?"中建二局安装 · 付款系统":currentLang==="vi"?"CSCEC MEP · Hệ thống thanh toán":"CSCEC MEP · Payment";
     };
     document.querySelectorAll("#langSwitch [data-lang]").forEach(btn=>btn.addEventListener("click",()=>{currentLang=btn.dataset.lang;localStorage.setItem(LANG_KEY,currentLang);applyLanguage();}));
@@ -279,6 +314,87 @@
     function purgeDirectoryCache(){
       try{localStorage.removeItem(DIRECTORY_BALANCE_CACHE_KEY);}catch{}
     }
+    const cashPermissionToggle=document.getElementById("cashPermissionToggle"),cashPermissionPanel=document.getElementById("cashPermissionPanel"),cashDirectoryMain=document.getElementById("cashDirectoryMain");
+    const cashPermissionProject=document.getElementById("cashPermissionProject"),cashPermissionSearch=document.getElementById("cashPermissionSearch"),cashPermissionList=document.getElementById("cashPermissionList"),cashPermissionStatus=document.getElementById("cashPermissionStatus"),cashPermissionStaff=document.getElementById("cashPermissionStaff"),cashPermissionStaffList=document.getElementById("cashPermissionStaffList"),cashPermissionRetry=document.getElementById("cashPermissionRetry"),cashPermissionReset=document.getElementById("cashPermissionReset");
+    let cashPermissionAccounts=null,cashPermissionLoading=false,cashPermissionError=false,cashPermissionGeneration=0,cashPermissionLimited=false;
+    const cashPermissionDraft=new Map();
+    function previewCashPermissions(rows,draft,uid){
+      if(!uid||!Array.isArray(rows))return [];
+      return rows.flatMap(row=>{
+        const mode=draft.get(row.project)?.get(uid);
+        return mode==="balance"||mode==="sheet"?[{project:row.project,mode}]:[];
+      });
+    }
+    function fillPermissionSelect(el,items,selected,placeholder){
+      el.replaceChildren();
+      if(placeholder){const o=document.createElement("option");o.value="";o.textContent=placeholder;el.append(o);}
+      for(const item of items){const o=document.createElement("option");o.value=item.value;o.textContent=item.label;el.append(o);}
+      if([...el.options].some(o=>o.value===selected))el.value=selected;
+    }
+    function renderCashPermission(){
+      if(!cashDirectoryAllowed||!auth.currentUser||cashPermissionPanel.hidden)return;
+      const rows=cashDirectoryRows||[],accounts=cashPermissionAccounts||[],project=cashPermissionProject.value,staff=cashPermissionStaff.value;
+      fillPermissionSelect(cashPermissionProject,rows.map(r=>({value:r.project,label:r.project})),project);
+      fillPermissionSelect(cashPermissionStaff,accounts.map(a=>({value:a.uid,label:a.label})),staff,t("cashPermissionPick"));
+      const chosen=cashPermissionProject.value,rights=cashPermissionDraft.get(chosen)||new Map(),q=cashPermissionSearch.value.trim().normalize("NFKC").toLowerCase();
+      const filtered=accounts.filter(a=>(a.label+" "+a.login).normalize("NFKC").toLowerCase().includes(q));
+      cashPermissionStatus.textContent=cashPermissionLoading?t("cashPermissionLoading"):cashPermissionError?t("cashPermissionError"):t("cashPermissionCount")+" "+rights.size+"/"+accounts.length+(cashPermissionLimited?" · "+t("cashPermissionLimit"):"");
+      cashPermissionRetry.hidden=!cashPermissionError;
+      cashPermissionList.replaceChildren();
+      if(!cashPermissionLoading&&!cashPermissionError&&!filtered.length){const empty=document.createElement("div");empty.className="cash-permission-notice";empty.textContent=t("cashPermissionNoStaff");cashPermissionList.append(empty);}
+      for(const a of filtered){
+        const row=document.createElement("div"),name=document.createElement("div"),sub=document.createElement("small"),sel=document.createElement("select");
+        row.className="cash-permission-row";name.className="cash-permission-name";name.textContent=a.label;
+        if(a.login&&a.login!==a.label){sub.textContent=a.login;name.append(sub);}
+        sel.setAttribute("aria-label",a.label);fillPermissionSelect(sel,[{value:"none",label:t("cashPermissionNone")},{value:"balance",label:t("cashPermissionBalance")},{value:"sheet",label:t("cashPermissionSheet")}],rights.get(a.uid)||"none");
+        sel.addEventListener("change",()=>{
+          if(!cashDirectoryAllowed||cashPermissionPanel.hidden||cashPermissionProject.value!==chosen)return;
+          if(!cashPermissionDraft.has(chosen))cashPermissionDraft.set(chosen,new Map());
+          const map=cashPermissionDraft.get(chosen);
+          if(sel.value==="none")map.delete(a.uid);else if(["balance","sheet"].includes(sel.value))map.set(a.uid,sel.value);
+          const current=cashPermissionStaff.value;cashPermissionStaff.value=a.uid;renderCashPermission();
+          const next=[...cashPermissionList.querySelectorAll("select")].find(x=>x.getAttribute("aria-label")===a.label);
+          if(next)next.focus({preventScroll:true});
+        });row.append(name,sel);cashPermissionList.append(row);
+      }
+      cashPermissionStaffList.replaceChildren();
+      const visible=previewCashPermissions(rows,cashPermissionDraft,cashPermissionStaff.value);
+      if(!visible.length){const empty=document.createElement("div");empty.className="cash-permission-muted";empty.textContent=t("cashPermissionEmpty");cashPermissionStaffList.append(empty);}
+      const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
+      for(const item of visible){
+        const line=document.createElement("div"),name=document.createElement("strong"),info=document.createElement("span"),v=directoryBalances.get(item.project);
+        line.className="cash-permission-staff-item";name.textContent=item.project;info.textContent=(typeof v==="number"?new Intl.NumberFormat(locale,{maximumFractionDigits:6}).format(v):t("cashPermissionUnknown"))+(item.mode==="sheet"?" · "+t("cashPermissionLink"):"");
+        line.append(name,info);cashPermissionStaffList.append(line);
+      }
+    }
+    async function loadCashPermissionAccounts(){
+      if(!cashDirectoryAllowed||!auth.currentUser||!cashDirectoryRows||cashPermissionAccounts||cashPermissionLoading)return;
+      const user=auth.currentUser,generation=++cashPermissionGeneration,active=()=>cashDirectoryAllowed&&auth.currentUser===user&&generation===cashPermissionGeneration;
+      cashPermissionLoading=true;cashPermissionError=false;renderCashPermission();
+      try{
+        // Explicit owner-only preview. No listener, no automatic reload, no permission writes.
+        const snapshot=await getDocs(query(collection(db,"authUsers"),where("role","in",["staff","Staff","STAFF"]),limit(201)));
+        if(!active())return;
+        cashPermissionLimited=snapshot.docs.length>200;
+        cashPermissionAccounts=snapshot.docs.slice(0,200).flatMap(d=>{
+          const p=d.data();if(p.disabled===true||p.active===false||String(p.role||"").toLowerCase()!=="staff")return [];
+          const login=String(p.username||p.email||"").split("@")[0],label=String(p.displayName||p.name||login||d.id);
+          return [{uid:d.id,label,login}];
+        }).sort((a,b)=>a.label.localeCompare(b.label));
+      }catch{if(active())cashPermissionError=true;}
+      finally{if(active()){cashPermissionLoading=false;renderCashPermission();}}
+    }
+    function setCashPermissionOpen(open){
+      open=Boolean(open&&cashDirectoryAllowed&&auth.currentUser&&cashDirectoryRows);
+      cashPermissionPanel.hidden=!open;cashDirectoryMain.hidden=open;cashPermissionToggle.setAttribute("aria-expanded",String(open));cashPermissionToggle.textContent=t(open?"cashPermissionBack":"cashPermissionOpen");
+      if(open){renderCashPermission();void loadCashPermissionAccounts();}
+    }
+    cashPermissionToggle.addEventListener("click",()=>setCashPermissionOpen(cashPermissionPanel.hidden));
+    cashPermissionProject.addEventListener("change",renderCashPermission);
+    cashPermissionSearch.addEventListener("input",renderCashPermission);
+    cashPermissionStaff.addEventListener("change",renderCashPermission);
+    cashPermissionRetry.addEventListener("click",()=>{void loadCashPermissionAccounts();});
+    cashPermissionReset.addEventListener("click",()=>{if(cashDirectoryAllowed){cashPermissionDraft.clear();renderCashPermission();}});
     const legacyDirectoryTabs=new Set(["OCEAN LINK","H14-3","SSIS","红鹤别墅1.1区"]);
     function parseDirectoryBalance(data,tab,col){
   const sheet=data?.sheets?.find(x=>x.properties?.title===tab);
@@ -374,6 +490,8 @@
     });
     function renderCashDirectory(){
       cashDirectoryBody.replaceChildren();
+      cashPermissionToggle.disabled=!cashDirectoryAllowed||!cashDirectoryRows;
+      cashPermissionToggle.textContent=t(cashPermissionPanel.hidden?"cashPermissionOpen":"cashPermissionBack");
       cashDirectoryRefresh.disabled=!cashDirectoryRows||directoryBalanceBusy;
       const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
       const confirmed=[...directoryBalances.values()].filter(v=>typeof v==="number").length;
@@ -393,10 +511,12 @@
       }
     }
     function closeCashDirectory(restoreFocus=true){
+      setCashPermissionOpen(false);
       cashDirectoryModal.hidden=true;
       if(restoreFocus&&!cashDirectoryTrigger.hidden)cashDirectoryTrigger.focus();
     }
     function clearCashDirectory(){
+      ++cashPermissionGeneration;cashPermissionAccounts=null;cashPermissionLoading=false;cashPermissionError=false;cashPermissionLimited=false;cashPermissionDraft.clear();cashPermissionSearch.value="";cashPermissionList.replaceChildren();cashPermissionStaffList.replaceChildren();cashPermissionProject.replaceChildren();cashPermissionStaff.replaceChildren();
       cashDirectoryAllowed=false;++cashDirectoryRequest;++directoryBalanceGeneration;cashDirectoryRows=null;cashDirectoryState="";directoryBalances.clear();directoryBalanceAt=null;directoryBalanceCached=false;directoryBalanceState="";directoryBalanceBusy=false;directoryLastRead=0;cashDirectoryBalanceNote.textContent="";
       cashDirectorySearch.value="";cashDirectoryBody.replaceChildren();cashDirectoryCount.textContent="";
       closeCashDirectory(false);
@@ -426,7 +546,7 @@
     cashDirectoryModal.addEventListener("keydown",e=>{
       if(e.key==="Escape"){e.preventDefault();closeCashDirectory();return;}
       if(e.key!=="Tab")return;
-      const nodes=[cashDirectoryClose,cashDirectorySearch,...(cashDirectoryRefresh.disabled?[]:[cashDirectoryRefresh]),...cashDirectoryBody.querySelectorAll("a[href]")];
+      const nodes=[...cashDirectoryModal.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]")].filter(el=>!el.closest("[hidden]")&&el.getClientRects().length);
       if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus();}
       else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus();}
     });

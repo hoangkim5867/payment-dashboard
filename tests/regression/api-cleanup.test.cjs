@@ -62,3 +62,18 @@ test('private directory cache is account-bound, URL-bound, finite, and expires a
  assert.equal(parse(JSON.stringify({...cache,items:[{...cache.items[0],value:'0'},cache.items[1]]}),'owner',rows,now),null);
  assert.equal(parse(JSON.stringify({...cache,items:cache.items.map(x=>({...x,value:null}))}),'owner',rows,now),null);
 });
+
+test('cash permission preview projects only draft grants and never returns actual Google URL',()=>{
+ const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
+ const start=html.indexOf('function previewCashPermissions('),end=html.indexOf('function fillPermissionSelect(',start);
+ const preview=require('node:vm').runInNewContext('('+html.slice(start,end).trim()+')');
+ const rows=[{project:'A',url:'private-A'},{project:'B',url:'private-B'},{project:'C',url:'private-C'}];
+ const draft=new Map([['A',new Map([['u','balance']])],['B',new Map([['u','sheet'],['v','balance']])],['C',new Map([['u','unknown']])]]);
+ assert.deepEqual(JSON.parse(JSON.stringify(preview(rows,draft,'u'))),[{project:'A',mode:'balance'},{project:'B',mode:'sheet'}]);
+ assert.equal(preview(rows,draft,'other').length,0);
+ assert.equal(preview(rows,draft,'').length,0);
+ const code=html.slice(html.indexOf('const cashPermissionToggle='),html.indexOf('const legacyDirectoryTabs='));
+ assert.doesNotMatch(code,/setDoc\(|updateDoc\(|addDoc\(|writeBatch\(|runTransaction\(|onSnapshot\(/);
+ assert.match(code,/if\(!cashDirectoryAllowed\|\|!auth.currentUser/);
+ assert.match(html,/id="cashDirectoryTrigger" data-private-card hidden/);
+});
