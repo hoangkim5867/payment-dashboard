@@ -18,12 +18,12 @@ test('viewer only accepts one visible verified main sheet and exports cached eff
  const bad=sample();bad.sheets.push({properties:{title:'DATA_CASHCONTROL',hidden:true}});assert.throws(()=>parseLedgerGrid(bad,'TEST','TEST'));
  const hidden=sample();hidden.sheets[0].data[0].columnMetadata=[{hiddenByUser:true}];assert.throws(()=>parseLedgerGrid(hidden,'TEST','TEST'));
 });
-test('viewer remains pinned-owner-only and leaves staff directory route unchanged',()=>{
+test('viewer uses assigned sheet grants and hides original Google link for staff',()=>{
  const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
  assert.match(html,/function ledgerOwner\(\)\{return cashDirectoryOwner&&auth.currentUser\?\.uid===/);
- assert.match(html,/ledgerEntry.hidden=true/);assert.match(html,/openLedgerProject\(item.project,btn\)/);assert.match(html,/else if\(item.url\)\{link.href=item.url/);assert.doesNotMatch(html,/id="cashLedger(?:Prev|Next)"|ledgerPageSize/);
- assert.match(html,/if\(!ledgerOwner\(\)\|\|ledgerViewer.hidden\|\|!ledgerModel\)return/);
- assert.match(html,/link.href=item.url/);
+ assert.match(html,/ledgerEntry.hidden=true/);assert.match(html,/openLedgerProject\(item.project,btn\)/);assert.match(html,/function ledgerCanOpen\(project\)/);assert.match(html,/x.mode==="sheet"/);assert.doesNotMatch(html,/id="cashLedger(?:Prev|Next)"|ledgerPageSize/);
+ assert.match(html,/if\(!ledgerCanOpen\(ledgerProject.value\)\|\|ledgerViewer.hidden\|\|!ledgerModel\)return/);
+ assert.doesNotMatch(html,/link.href=item.url/);assert.match(html,/const original=ledgerOwner\(\)\?/);
  const start=html.indexOf('const ledgerViewer='),end=html.indexOf('function renderCashDirectory()',start);
  assert.doesNotMatch(html.slice(start,end),/setDoc\(|updateDoc\(|getDocs\(|localStorage\.|spreadsheets\.batchUpdate/);
  const fields=html.slice(start,end).match(/fields:"([^"]+)"/)?.[1];let depth=0;for(const c of fields||""){if(c==="(")depth++;if(c===")")depth--;assert.ok(depth>=0);}assert.equal(depth,0);
