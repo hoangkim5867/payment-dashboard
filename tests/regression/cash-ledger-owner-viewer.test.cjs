@@ -8,12 +8,12 @@ function sample(){
  const total=Array(14).fill('');total[0]='合计';total[6]=100;total[13]=100;
  return {sheets:[{properties:{title:'TEST',hidden:false},merges:[{startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:14}],data:[{rowData:[row(['TEST项目现金流明细表']),row(['期间：2026-11']),row(a),row([]),row(data),row(total)]}]}]};
 }
-test('viewer only accepts one visible verified main sheet and exports cached effective values',async()=>{
+test('viewer only accepts one visible verified main sheet and exports safe local arithmetic',async()=>{
  const {parseLedgerGrid,matchingLedgerRows,buildLedgerXlsx}=await import(modulePath);
  const fixture=sample();const model=parseLedgerGrid(fixture,'TEST','TEST');
  assert.equal(model.n,14);assert.equal(model.rows.at(-1)[13].value,100);assert.equal(matchingLedgerRows(model,'HYPERLINK').length,2);
  const bytes=Buffer.from(buildLedgerXlsx(model));assert.equal(bytes.readUInt32LE(),0x04034b50);
- const zip=bytes.toString('utf8');assert.match(zip,/sheet name="TEST"/);assert.match(zip,/t="inlineStr"/);assert.match(zip,/HYPERLINK/);assert.doesNotMatch(zip,/<f>|DATA_CASHCONTROL|HISTORY_BACKUP|sheet2.xml|externalLink/);
+ const zip=bytes.toString('utf8');assert.match(zip,/sheet name="TEST"/);assert.match(zip,/t="inlineStr"/);assert.match(zip,/HYPERLINK/);assert.match(zip,/<f>SUM\(G5:G5\)<\/f>|<f>SUM\(G5:G6\)<\/f>/);assert.doesNotMatch(zip,/<f>[^<]*HYPERLINK|DATA_CASHCONTROL|HISTORY_BACKUP|sheet2.xml|externalLink/);
  fixture.sheets[0].properties.hidden=true;assert.throws(()=>parseLedgerGrid(fixture,'TEST','TEST'));
  const bad=sample();bad.sheets.push({properties:{title:'DATA_CASHCONTROL',hidden:true}});assert.throws(()=>parseLedgerGrid(bad,'TEST','TEST'));
  const hidden=sample();hidden.sheets[0].data[0].columnMetadata=[{hiddenByUser:true}];assert.throws(()=>parseLedgerGrid(hidden,'TEST','TEST'));
@@ -60,4 +60,32 @@ test('freeze entire header through row four and put one filter per column in row
  const row=html.slice(html.indexOf('function appendLedgerRow'),html.indexOf('function renderLedgerWindow'));
  assert.match(row,/if\(i===3\)/);assert.match(row,/openLedgerFilter\(c,btn\)/);
  assert.match(html,/btn.textContent=typeof amount==="number"\?formatted:t\("cashPermissionNoBalance"\);/);
+});
+
+test('verified export generates balance and sum formulas only when values match, including FOXCONN',async()=>{
+ const {ledgerExportFormulas,buildLedgerXlsx,ledgerExportNumberStyle,ledgerAutoWidth}=await import(modulePath);
+ const cell=v=>({value:v,display:String(v)}),make=n=>{
+  const rows=Array.from({length:7},()=>Array.from({length:n},()=>cell("")));
+  rows[4][6]=cell(1000);rows[4][7]=cell(0);rows[4][n-1]=cell(1000);
+  rows[5][6]=cell(0);rows[5][n-2]=cell(12.34);rows[5][n-1]=cell(987.66);
+  rows[6][6]=cell(1000);rows[6][7]=cell(0);rows[6][n-2]=cell(12.34);rows[6][n-1]=cell(987.66);
+  return {project:n===15?'FOXCONN':'TEST',n,rows,merges:[],widths:Array(n).fill(100)};
+ };
+ for(const n of [14,15]){
+  const m=make(n),before=JSON.stringify(m),end=n===15?'N':'M',bal=n===15?'O':'N',f=ledgerExportFormulas(m);
+  assert.equal(f.get('4:'+(n-1)),'G5-SUM(H5:'+end+'5)');
+  assert.equal(f.get('5:'+(n-1)),bal+'5+G6-SUM(H6:'+end+'6)');
+  assert.equal(f.get('6:'+(n-1)),bal+'6');assert.equal(f.get('6:6'),'SUM(G5:G6)');
+  const zip=Buffer.from(buildLedgerXlsx(m)).toString('utf8');
+  assert.ok(zip.includes('<c r="H5" s="8"><v>0</v></c>'));
+  assert.ok(zip.includes('<numFmt numFmtId="165" formatCode="#,##0;-#,##0;"/>'));
+  assert.ok(zip.includes('<f>'+bal+'5+G6-SUM(H6:'+end+'6)</f><v>987.66</v>'));
+  assert.ok(!zip.includes('sheetProtection'));assert.equal(JSON.stringify(m),before);
+  m.rows[5][n-1]=cell(988);assert.equal(ledgerExportFormulas(m).has('5:'+(n-1)),false);
+  m.rows[6][6]=cell(999);assert.equal(ledgerExportFormulas(m).has('6:6'),false);
+ }
+ assert.equal(ledgerExportNumberStyle(0,true,false),8);assert.equal(ledgerExportNumberStyle(12.34,true,false),9);assert.equal(ledgerExportNumberStyle(0,false,true),7);
+ const m=make(14);m.rows[5][2]=cell('a very long contract reference');
+ assert.ok(ledgerAutoWidth(m,2,s=>s.length*8)>200);
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');assert.ok(html.includes('resize.addEventListener("dblclick"'));
 });

@@ -307,7 +307,7 @@
     })();
   </script>
   <script type="module">
-    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay} from "./assets/js/cash-ledger-owner-viewer.mjs";
+    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth} from "./assets/js/cash-ledger-owner-viewer.mjs";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
     import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc,getDocs,where } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
@@ -840,7 +840,7 @@
       const head=document.createElement("thead"),letters=document.createElement("tr");letters.className="ledger-letter";
       for(let i=-1;i<m.n;i++){
         const th=document.createElement("th");if(i>=0){th.textContent=String.fromCharCode(65+i);
-          const resize=document.createElement("span");resize.className="ledger-resize";resize.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();const x=e.clientX,w=ledgerWidths[i];resize.setPointerCapture(e.pointerId);resize.onpointermove=ev=>{ledgerWidths[i]=Math.max(36,Math.min(900,w+(ev.clientX-x)/zoomValue()));cg.children[i+1].style.width=ledgerWidths[i]+"px";syncWidth();};resize.onpointerup=resize.onpointercancel=()=>{resize.onpointermove=null;};});th.append(resize);
+          const resize=document.createElement("span");resize.className="ledger-resize";resize.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();const x=e.clientX,w=ledgerWidths[i];resize.setPointerCapture(e.pointerId);resize.onpointermove=ev=>{ledgerWidths[i]=Math.max(36,Math.min(900,w+(ev.clientX-x)/zoomValue()));cg.children[i+1].style.width=ledgerWidths[i]+"px";syncWidth();};resize.onpointerup=resize.onpointercancel=()=>{resize.onpointermove=null;};});resize.addEventListener("dblclick",e=>{e.preventDefault();e.stopPropagation();const ctx=document.createElement("canvas").getContext("2d");const measure=(text,bold)=>{if(!ctx)return Array.from(text).length*8;ctx.font=(bold?"bold ":"")+"12px Arial";return ctx.measureText(text).width;};ledgerWidths[i]=ledgerAutoWidth(m,i,measure);cg.children[i+1].style.width=ledgerWidths[i]+"px";syncWidth();});th.append(resize);
         }letters.append(th);
       }head.append(letters);
       m.rows.slice(0,4).forEach((row,i)=>appendLedgerRow(head,row,i));table.append(head);
@@ -887,7 +887,7 @@
     ledgerCopy.addEventListener("click",async()=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;try{await navigator.clipboard.writeText(ledgerSelection(ledgerRows,ledgerRange).tsv);ledgerStats.textContent=t("ledgerCopied");}catch{ledgerGrid.focus();}});
     ledgerDownload.addEventListener("click",()=>{
       if(!ledgerCanOpen(ledgerProject.value)||ledgerViewer.hidden||!ledgerModel)return;
-      try{const bytes=buildLedgerXlsx(ledgerModel),url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})),a=document.createElement("a");a.href=url;a.download=ledgerModel.project.replace(/[\\/:*?"<>|]/g,"_")+"_现金流.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      try{const bytes=buildLedgerXlsx({...ledgerModel,widths:ledgerWidths.length?[...ledgerWidths]:ledgerModel.widths}),url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})),a=document.createElement("a");a.href=url;a.download=ledgerModel.project.replace(/[\\/:*?"<>|]/g,"_")+"_现金流.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
       catch{ledgerMessage="ledgerDownloadError";renderLedgerViewer();}
     });
     async function loadLedgerServer(){
