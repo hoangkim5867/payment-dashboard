@@ -152,3 +152,25 @@ test('cash directory removes redundant copy without changing owner or staff bala
  assert.match(html,/value:"balance",label:t\("cashPermissionBalance"\)/);
  assert.match(html,/data.projects.map\(x=>\[x.project,typeof x.balance/);
 });
+
+test('cash grant management summarizes saved grants, edits and revocations without network calls',()=>{
+ const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
+ const start=html.indexOf('function summarizeCashPermissions('),end=html.indexOf('function renderCashPermissionManagement(',start);
+ assert.ok(start>0&&end>start);
+ const {summarizeCashPermissions:summary,changeCashPermissionDraft:change,revokeCashPermissionDraft:revoke}=require('node:vm').runInNewContext(html.slice(start,end)+';({summarizeCashPermissions,changeCashPermissionDraft,revokeCashPermissionDraft})');
+ const rows=[{project:'A'},{project:'B'}],accounts=[{uid:'u',label:'One',login:'one',grants:[{project:'A',mode:'sheet'},{project:'B',mode:'balance'}]},{uid:'v',label:'Two',login:'two',grants:[{project:'A',mode:'balance'}]}];
+ const draft=new Map([['A',new Map([['u','sheet'],['v','balance']])],['B',new Map([['u','balance']])]]);
+ let r=summary(rows,accounts,draft);
+ assert.equal(r.savedAccounts,2);assert.equal(r.savedProjects,2);assert.equal(r.pending,0);assert.equal(r.groups.length,2);
+ change(draft,'u','B','none');r=summary(rows,accounts,draft,'project','B');
+ assert.equal(r.pending,1);assert.equal(r.groups[0].rows[0].after,'none');assert.equal(r.groups[0].rows[0].before,'balance');
+ // Revoke entire account even with filters hiding other grants.
+ revoke(draft,'u');r=summary(rows,accounts,draft,'account','one');
+ assert.equal(r.pending,2);assert.equal(r.groups[0].rows.length,2);assert.equal(draft.get('A').get('v'),'balance');
+ assert.equal(accounts[0].grants.length,2);
+ change(draft,'u','A','sheet');assert.equal(summary(rows,accounts,draft).pending,1);
+ const code=html.slice(start,html.indexOf('function renderCashPermission(){',end));
+ assert.doesNotMatch(code,/fetch\(|getDoc\(|getDocs\(|setDoc\(|updateDoc\(|onSnapshot\(/);
+ assert.match(html,/id="cashPermissionManageTab"/);
+ assert.match(html,/cashPermissionSave.addEventListener\("click",\(\)=>\{void saveCashPermissions\(\);\}\)/);
+});
