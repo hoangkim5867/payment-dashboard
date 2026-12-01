@@ -73,6 +73,13 @@
     @media(max-width:520px){.cash-permission-fields{grid-template-columns:1fr}.cash-permission-preview .cash-permission-list{max-height:24dvh}}
     .cash-directory-balance-note{font-size:11px;color:#53677c;margin:0 0 8px}
     .cash-directory-balance-note[hidden]{display:none!important}
+    /* While viewing a ledger, the existing dialog becomes a single viewport.
+       Only the spreadsheet grid scrolls; the underlying Index and list do not. */
+    html.cash-ledger-fullscreen,html.cash-ledger-fullscreen body{overflow:hidden!important;overscroll-behavior:none}
+    #cashDirectoryDialog.ledger-fullscreen{padding:0;display:flex;align-items:stretch;justify-content:stretch;overflow:hidden;backdrop-filter:none;background:#f7f9fa}
+    #cashDirectoryDialog.ledger-fullscreen>.cash-directory-box{position:relative;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;overflow:hidden}
+    #cashDirectoryDialog.ledger-fullscreen>.cash-directory-box>:not(#cashLedgerViewer){display:none!important}
+    #cashDirectoryDialog.ledger-fullscreen #cashLedgerViewer{position:absolute;inset:0;width:100%;height:100%;max-height:100%;min-height:0;overflow:hidden}
     #cashLedgerViewer[hidden],#cashLedgerGoogleFallback[hidden]{display:none!important}
     #cashLedgerViewer{position:fixed;inset:0;z-index:1;background:#f7f9fa;color:#203447;display:flex;flex-direction:column;box-sizing:border-box;height:100dvh;min-height:0;overflow:hidden;padding:12px;gap:8px;font:13px system-ui,sans-serif}
     .ledger-top,.ledger-tools,.ledger-bottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0}
@@ -773,7 +780,11 @@
     function ledgerCanOpen(project){return !!(cashDirectoryAllowed&&auth.currentUser&&!cashDirectoryModal.hidden&&cashDirectoryRows?.some(x=>x.project===project&&(ledgerOwner()||x.mode==="sheet")));}
     function closeLedgerFilter(){ledgerFilterPanel.hidden=true;ledgerFilterPanel.replaceChildren();}
     function resetLedger(){++ledgerGeneration;ledgerModel=null;ledgerBusy=false;ledgerFallbackAllowed=false;ledgerMessage="ledgerHint";ledgerSearch.value="";ledgerFilters.clear();ledgerSort=null;ledgerMonthValue="";ledgerWidths=[];ledgerRows=[];ledgerRange=null;ledgerDrag=false;ledgerBody=ledgerTable=ledgerHeader=null;ledgerWindow="";cancelAnimationFrame(ledgerRAF);ledgerRAF=0;closeLedgerFilter();ledgerGrid.replaceChildren();ledgerStatus.textContent="";ledgerTab.textContent="—";ledgerStats.textContent="";ledgerCopy.disabled=true;ledgerGrid.scrollTop=0;ledgerGrid.scrollLeft=0;}
-    function closeLedger(){resetLedger();ledgerViewer.hidden=true;ledgerFocus=null;ledgerOriginal.hidden=true;ledgerOriginal.removeAttribute("href");}
+    function setLedgerFullscreen(open){
+      cashDirectoryModal.classList.toggle("ledger-fullscreen",open);
+      document.documentElement.classList.toggle("cash-ledger-fullscreen",open);
+    }
+    function closeLedger(){resetLedger();ledgerViewer.hidden=true;setLedgerFullscreen(false);ledgerFocus=null;ledgerOriginal.hidden=true;ledgerOriginal.removeAttribute("href");}
     function backFromLedger(){const focus=ledgerFocus;closeLedger();if(focus?.isConnected)focus.focus();else cashDirectorySearch.focus();}
     function zoomValue(){return Number(ledgerZoom.value)/100;}
     function renderLedgerStats(){
@@ -866,7 +877,7 @@
     ledgerViewer.addEventListener("pointerdown",e=>{if(!ledgerFilterPanel.hidden&&!ledgerFilterPanel.contains(e.target)&&!e.target.closest(".ledger-col-filter"))closeLedgerFilter();});
     function openLedgerProject(project,focus){
       if(!ledgerCanOpen(project))return;
-      resetLedger();ledgerFocus=focus;fillPermissionSelect(ledgerProject,cashDirectoryRows.filter(x=>ledgerCanOpen(x.project)).map(x=>({value:x.project,label:x.project})),project);ledgerViewer.hidden=false;renderLedgerViewer();ledgerLoad.focus();void loadLedgerServer();
+      resetLedger();ledgerFocus=focus;fillPermissionSelect(ledgerProject,cashDirectoryRows.filter(x=>ledgerCanOpen(x.project)).map(x=>({value:x.project,label:x.project})),project);ledgerViewer.hidden=false;setLedgerFullscreen(true);renderLedgerViewer();ledgerLoad.focus({preventScroll:true});void loadLedgerServer();
     }
     ledgerOpen.addEventListener("click",()=>{if(cashDirectoryRows?.length)openLedgerProject(cashDirectoryRows[0].project,ledgerOpen);});
     ledgerBack.addEventListener("click",backFromLedger);
