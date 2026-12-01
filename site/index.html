@@ -72,6 +72,7 @@
     .cash-permission-muted{font-size:11px;color:#53677c}.cash-permission-count{font-size:12px;color:#53677c;margin:7px 0}
     @media(max-width:520px){.cash-permission-fields{grid-template-columns:1fr}.cash-permission-preview .cash-permission-list{max-height:24dvh}}
     .cash-directory-balance-note{font-size:11px;color:#53677c;margin:0 0 8px}
+    .cash-directory-balance-note[hidden]{display:none!important}
     @media(max-width:520px){.cash-directory-box{padding:18px 14px}.cash-directory-table th,.cash-directory-table td{padding:9px 8px}.cash-directory-tools{gap:8px}}
   </style>
 </head>
@@ -118,14 +119,12 @@
   </section>
   <section class="internal-links-modal" id="cashDirectoryDialog" role="dialog" aria-modal="true" aria-labelledby="cashDirectoryTitle" hidden>
     <div class="internal-links-box cash-directory-box">
-      <div class="internal-links-overline">CASH CONTROL · GOOGLE SHEETS</div>
       <div class="internal-links-title-row"><h2 id="cashDirectoryTitle" data-i18n="cashDirectory">Sổ dòng tiền · Google Sheets</h2><button type="button" class="internal-links-close" id="cashDirectoryClose" aria-label="Close">×</button></div>
       <div style="display:flex;justify-content:flex-end;margin-top:9px"><button id="cashPermissionToggle" class="cash-directory-refresh" type="button" data-i18n="cashPermissionOpen" aria-expanded="false" disabled>Phân quyền · thử</button></div>
       <div id="cashDirectoryMain">
       <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span><button class="cash-directory-refresh" id="cashDirectoryRefresh" type="button" data-i18n="cashDirectoryRefresh">Làm mới số dư</button></div><div class="cash-directory-balance-note" id="cashDirectoryBalanceNote" role="status"></div>
       <div id="cashDirectoryStatus" class="cash-directory-status" role="status" hidden></div>
       <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th data-i18n="cashDirectoryBalance">Số dư (VNĐ)</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
-      <div class="internal-links-footer" data-i18n="cashDirectoryFooter">Danh sách file dự án hiện có, không phải trạng thái đồng bộ. Quyền mở file vẫn do Google Drive quản lý.</div>
       </div>
       <section id="cashPermissionPanel" class="cash-permission-preview" hidden aria-labelledby="cashPermissionHeading">
         <div class="cash-permission-heading"><strong id="cashPermissionHeading" data-i18n="cashPermissionTitle">Phân quyền theo dự án</strong><span style="display:flex;gap:6px;flex-wrap:wrap"><button id="cashPermissionReset" class="cash-directory-refresh" type="button" data-i18n="cashPermissionReset">Hoàn tác</button><button id="cashPermissionSave" class="cash-directory-refresh" type="button" data-i18n="cashPermissionSave" disabled>Lưu quyền & số dư</button></span></div>
@@ -570,7 +569,8 @@
       const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
       const confirmed=[...directoryBalances.values()].filter(v=>typeof v==="number").length;
       const stamp=directoryBalanceAt?(directoryBalanceCached?t("cashDirectoryBalanceCached")+" · ":"")+t("cashDirectoryBalanceUpdated")+": "+directoryBalanceAt.toLocaleString(locale)+" · "+confirmed+"/"+(cashDirectoryRows?.length||0):t("cashDirectoryBalanceHint");
-      cashDirectoryBalanceNote.textContent=(directoryBalanceState?t(directoryBalanceState)+" · ":"")+(cashDirectoryOwner?stamp:t("cashPermissionPublished"));
+      cashDirectoryBalanceNote.hidden=!cashDirectoryOwner;
+      cashDirectoryBalanceNote.textContent=cashDirectoryOwner?(directoryBalanceState?t(directoryBalanceState)+" · ":"")+stamp:"";
       const rows=cashDirectoryRows||[];
       const query=cashDirectorySearch.value.trim().normalize("NFKC").toUpperCase();
       const shown=rows.filter(x=>x.project.normalize("NFKC").toUpperCase().includes(query));
