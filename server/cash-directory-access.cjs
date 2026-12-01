@@ -3,6 +3,7 @@
 // account registry. Only pinned owner may issue grants. No new collections or API routes.
 const {createCipheriv,createDecipheriv,randomBytes}=require('node:crypto');
 const {verifyFirebaseAdminToken}=require('./cash-sync-guard.cjs');
+const {readLedger,credentials:ledgerCredentials}=require('./cash-ledger-google-readonly.cjs');
 const FIELD='cashDirectoryGrantV1';
 const deny=()=>{throw Object.assign(Error('Access denied.'),{statusCode:403})};
 const unavailable=()=>{throw Object.assign(Error('Directory unavailable.'),{statusCode:503})};
@@ -69,11 +70,19 @@ async function readProfile(project,uid,jwt,fetcher){
   {headers:{Authorization:'Bearer '+jwt},signal:AbortSignal.timeout(8000),cache:'no-store'});
  if(!r.ok)deny();const p=await r.json();if(!p?.name||!p.updateTime)deny();return p;
 }
-async function handleDirectory({jwt,body,config,env,projects,fetcher=fetch,verifyToken=verifyFirebaseAdminToken,now=Date.now()}){
+async function handleDirectory({jwt,body,config,env,projects,fetcher=fetch,verifyToken=verifyFirebaseAdminToken,now=Date.now(),ledgerReader=readLedger,ledgerConfig=ledgerCredentials}){
  const action=body?.action||'directory',uid=extractUID(jwt);
- if(!['directory','decode_permissions','save_permissions'].includes(action))deny();
+ if(!['directory','decode_permissions','save_permissions','ledger_preview'].includes(action))deny();
  await verifyToken(jwt,{project:config.project,uid});
  if(uid===config.uid&&action==='directory')return {projects,owner:true};
+ if(action==='ledger_preview'){
+  // Owner preview only. Do not allow Staff, even if a sheet grant already exists.
+  if(uid!==config.uid||Object.keys(body).sort().join(',')!=='action,project'||typeof body.project!=='string')deny();
+  const item=projects.find(p=>p.project===body.project);if(!item)deny();
+  ledgerConfig(env); // Fail closed before a Firestore read when not configured.
+  const owner=await readProfile(config.project,uid,jwt,fetcher);if(!activeRole(owner,'admin'))deny();
+  return {ledger:await ledgerReader({item,env,fetcher,now})};
+ }
  const key=secret(env);
  const profile=await readProfile(config.project,uid,jwt,fetcher);
  if(action==='directory'){
