@@ -326,12 +326,12 @@
     let cashPermissionAccounts=null,cashPermissionLoading=false,cashPermissionError=false,cashPermissionGeneration=0,cashPermissionLimited=false,cashPermissionSaving=false,cashPermissionMessage="";
     const cashPermissionSave=document.getElementById("cashPermissionSave");
     const cashPermissionDraft=new Map();
-    function decodePermissionGrant(raw){
-      try{const p=JSON.parse(raw||"null");return p?.v===1&&Array.isArray(p.grants)?p.grants.filter(g=>g&&typeof g.project==="string"&&["balance","sheet"].includes(g.mode)):[];}catch{return [];}
+    function hasPermissionGrant(raw){
+      try{const p=JSON.parse(raw||"null");return p?.v===1&&p.hasAccess===true&&typeof p.ciphertext==="string";}catch{return false;}
     }
     function restorePermissionDraft(){
       cashPermissionDraft.clear();
-      for(const a of cashPermissionAccounts||[])for(const g of decodePermissionGrant(a.base)){
+      for(const a of cashPermissionAccounts||[])for(const g of a.grants||[]){
         if(!(cashDirectoryRows||[]).some(r=>r.project===g.project))continue;
         if(!cashPermissionDraft.has(g.project))cashPermissionDraft.set(g.project,new Map());
         cashPermissionDraft.get(g.project).set(a.uid,g.mode);
@@ -340,7 +340,7 @@
     function collectPermissionChanges(){
       const out=[];
       for(const a of cashPermissionAccounts||[]){
-        const existing=decodePermissionGrant(a.base),old=new Map(existing.map(g=>[g.project,g]));
+        const existing=a.grants||[],old=new Map(existing.map(g=>[g.project,g]));
         const grants=previewCashPermissions(cashDirectoryRows,cashPermissionDraft,a.uid).map(g=>{
           const value=directoryBalances.get(g.project),previous=old.get(g.project);
           const hasNew=typeof value==="number"&&Number.isFinite(value)&&directoryBalanceAt&&(!previous?.asOf||directoryBalanceAt.getTime()>=previous.asOf);
@@ -365,7 +365,7 @@
         if(!Array.isArray(result.saved)||result.saved.length!==changes.length)throw Error("Save not confirmed");
         const saved=new Map(result.saved.map(x=>[x.uid,x.value]));
         if(saved.size!==changes.length||changes.some(c=>typeof saved.get(c.uid)!=="string"))throw Error("Save not confirmed");
-        for(const a of cashPermissionAccounts)if(saved.has(a.uid))a.base=saved.get(a.uid);
+        for(const a of cashPermissionAccounts)if(saved.has(a.uid)){a.base=saved.get(a.uid);a.grants=changes.find(c=>c.uid===a.uid).grants;}
         restorePermissionDraft();cashPermissionMessage="cashPermissionSaved";
       }catch{if(active()){cashPermissionAccounts=null;cashPermissionDraft.clear();cashPermissionError=true;cashPermissionMessage="cashPermissionSaveError";}}
       finally{if(active()){cashPermissionSaving=false;renderCashPermission();}}
@@ -432,12 +432,25 @@
         const snapshot=await getDocs(query(collection(db,"authUsers"),where("role","in",["staff","Staff","STAFF"]),limit(201)));
         if(!active())return;
         cashPermissionLimited=snapshot.docs.length>200;
-        cashPermissionAccounts=snapshot.docs.slice(0,200).flatMap(d=>{
+        const accounts=snapshot.docs.slice(0,200).flatMap(d=>{
           const p=d.data();if(p.disabled===true||p.active===false||String(p.role||"").toLowerCase()!=="staff")return [];
           const login=String(p.username||p.email||"").split("@")[0],label=String(p.displayName||p.name||login||d.id);
           return [{uid:d.id,label,login,base:typeof p.cashDirectoryGrantV1==="string"?p.cashDirectoryGrantV1:""}];
         }).sort((a,b)=>a.label.localeCompare(b.label));
-        restorePermissionDraft();
+        // Decryption is owner-only, server-side. Other account administrators
+        // cannot read grant projects/balances by reading authUsers.
+        const encrypted=accounts.filter(a=>a.base);
+        if(encrypted.length){
+          const token=await user.getIdToken();if(!active())return;
+          const res=await fetch("/api/cash-sheet-directory",{method:"POST",headers:{"Content-Type":"application/json","x-firebase-id-token":token},body:JSON.stringify({action:"decode_permissions",accounts:encrypted.map(a=>({uid:a.uid,raw:a.base}))}),cache:"no-store"});
+          if(!res.ok)throw Error("Cannot decrypt permissions");
+          const result=await res.json();if(!active())return;
+          if(!Array.isArray(result.accounts)||result.accounts.length!==encrypted.length)throw Error("Invalid grants");
+          const byUID=new Map(result.accounts.map(a=>[a.uid,a.grants]));
+          if(encrypted.some(a=>!Array.isArray(byUID.get(a.uid))))throw Error("Invalid grants");
+          for(const a of accounts)a.grants=byUID.get(a.uid)||[];
+        }else for(const a of accounts)a.grants=[];
+        cashPermissionAccounts=accounts;restorePermissionDraft();
       }catch{if(active())cashPermissionError=true;}
       finally{if(active()){cashPermissionLoading=false;renderCashPermission();}}
     }
@@ -654,7 +667,7 @@
         accountName.textContent=String(profile.displayName?profile.displayName:user.email||'User');
         accountBar.hidden=false;authGate.hidden=true;loginError.style.display='none';
         const privateAccess=isPrivateOwner(user,profile);
-        cashDirectoryOwner=privateAccess;cashDirectoryAllowed=privateAccess||(role==='staff'&&profile.disabled!==true&&profile.active!==false&&decodePermissionGrant(profile.cashDirectoryGrantV1).length>0);if(!privateAccess)purgeDirectoryCache();
+        cashDirectoryOwner=privateAccess;cashDirectoryAllowed=privateAccess||(role==='staff'&&profile.disabled!==true&&profile.active!==false&&hasPermissionGrant(profile.cashDirectoryGrantV1));if(!privateAccess)purgeDirectoryCache();
         document.querySelectorAll('[data-private-card]').forEach(card=>card.hidden=!privateAccess);
         cashDirectoryTrigger.hidden=!cashDirectoryAllowed;cashDirectoryBadge.dataset.i18n=privateAccess?'adminOnly':'cashPermissionStaffBadge';cashDirectoryBadge.textContent=t(cashDirectoryBadge.dataset.i18n);
         document.querySelectorAll('[data-admin-card]').forEach(card=>card.hidden=role!=='admin');
