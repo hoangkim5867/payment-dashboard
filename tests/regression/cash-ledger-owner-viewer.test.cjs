@@ -102,3 +102,9 @@ test('ledger owns one viewport, locks page scroll and restores directory on clos
  const close=html.slice(html.indexOf('function closeCashDirectory('),html.indexOf('function clearCashDirectory('));
  assert.ok(close.includes('closeLedger()'));
 });
+
+test('ledger period row stays single-line when column is narrowed',()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ assert.ok(html.includes('.ledger-grid .ledger-period td,.ledger-grid .ledger-period th{height:26px;max-height:26px;padding:3px 8px;background:#f5f9f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:19px}'));
+ assert.ok(html.includes('td.title=display'));
+});
