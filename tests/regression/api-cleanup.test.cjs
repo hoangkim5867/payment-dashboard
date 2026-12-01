@@ -47,3 +47,18 @@ test('directory Google field mask is balanced and balance parser accepts actual 
  assert.equal(parse(fixture(13,0),'TEST',13),0);
  assert.equal(parse(fixture(13,10,true),'TEST',13),null);
 });
+
+test('private directory cache is account-bound, URL-bound, finite, and expires after seven days',()=>{
+ const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
+ const begin=html.indexOf('function decodeDirectoryBalanceCache('),end=html.indexOf('function readDirectoryCache(',begin);
+ const parse=require('node:vm').runInNewContext('('+html.slice(begin,end).trim()+')',{URL,DIRECTORY_BALANCE_CACHE_MAX_AGE:7*24*60*60*1000});
+ const now=1800000000000,rows=[{project:'A',url:'https://docs.google.com/spreadsheets/d/abc/edit'},{project:'B',url:'https://docs.google.com/spreadsheets/d/def/edit'}];
+ const cache={uid:'owner',at:now-86400000,items:[{project:'A',id:'abc',value:0},{project:'B',id:'def',value:-10}]};
+ assert.equal(parse(JSON.stringify(cache),'owner',rows,now).balances.get('A'),0);
+ assert.equal(parse(JSON.stringify(cache),'owner',rows,now).balances.get('B'),-10);
+ assert.equal(parse(JSON.stringify(cache),'staff',rows,now),null);
+ assert.equal(parse(JSON.stringify(cache),'owner',rows,now+7*86400000),null);
+ assert.equal(parse(JSON.stringify(cache),'owner',[rows[0],{...rows[1],url:'https://docs.google.com/spreadsheets/d/new/edit'}],now),null);
+ assert.equal(parse(JSON.stringify({...cache,items:[{...cache.items[0],value:'0'},cache.items[1]]}),'owner',rows,now),null);
+ assert.equal(parse(JSON.stringify({...cache,items:cache.items.map(x=>({...x,value:null}))}),'owner',rows,now),null);
+});
