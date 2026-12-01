@@ -164,6 +164,8 @@ module.exports=async function handler(req,res){
     const result=await handleDirectory({jwt:String(req.headers['x-firebase-id-token']||''),body,config,env:process.env,projects});
     return res.status(200).json(result);
   }catch(error){
+    const ledgerCodes=new Set(['LEDGER_NOT_CONFIGURED','LEDGER_GOOGLE_AUTH_FAILED','LEDGER_GOOGLE_ACCESS_DENIED','LEDGER_GOOGLE_READ_FAILED','LEDGER_MAIN_UNVERIFIED','LEDGER_TOO_LARGE','LEDGER_BUSY']);
+    if(ledgerCodes.has(error?.ledgerCode))return res.status([422,502,503].includes(error.statusCode)?error.statusCode:503).json({error:error.ledgerCode});
     return res.status([409,503].includes(error?.statusCode)?error.statusCode:403).json({error:'Directory unavailable or access denied.'});
   }
 };
