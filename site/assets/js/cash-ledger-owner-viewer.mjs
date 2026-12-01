@@ -100,7 +100,7 @@ export function buildLedgerXlsx(model){
  const sheetName=model.project.replace(/[\\/?:*\[\]]/g,"_").slice(0,31)||"Cash flow",ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships",pkg="http://schemas.openxmlformats.org/package/2006/relationships";
  const doc=x=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+x;
  const formulas=ledgerExportFormulas(model);
- const rxml=model.rows.map((row,r)=>'<row r="'+(r+1)+'"'+(r===0?' ht="28" customHeight="1"':"")+'>'+row.map((cell,c)=>{
+ const rxml=model.rows.map((row,r)=>'<row r="'+(r+1)+'"'+(Number.isFinite(model.rowHeights?.get?.(r))?' ht="'+Math.max(16.5,Math.min(180,model.rowHeights.get(r)*0.75))+'" customHeight="1"':r===0?' ht="28" customHeight="1"':"")+'>'+row.map((cell,c)=>{
   const value=cell.value,total=r===model.rows.length-1,style=r===0?1:r===1?2:r<=3?3:typeof value==="number"?ledgerExportNumberStyle(value,c>=6&&c<model.n-1,total):total?6:4;
   const a=' r="'+col(c)+(r+1)+'" s="'+style+'"';
   if(typeof value==="number"&&Number.isFinite(value)){const f=formulas.get(r+":"+c);return '<c'+a+'>'+(f?'<f>'+xml(f)+'</f>':"")+'<v>'+value+'</v></c>';}
@@ -162,4 +162,22 @@ export function ledgerActiveCell(model,rows,range){
  const p=range?.a,entry=p&&rows?.[p.r],cell=entry?.row?.[p?.c];
  if(!model||!cell||!Number.isInteger(entry.i)||!Number.isInteger(p.c)||p.c<0||p.c>=model.n)return {address:"",text:""};
  return {address:col(p.c)+(entry.i+1),text:ledgerCellDisplay(model,cell,entry.i,p.c)};
+}
+
+/** Selection spans the visible order, not hidden/filtered rows. */
+export function ledgerAxisRange(order,a,b){
+ const x=order.indexOf(a),y=order.indexOf(b);
+ return x<0||y<0?[]:order.slice(Math.min(x,y),Math.max(x,y)+1);
+}
+export function ledgerResizeTargets(selected,index,order){
+ const valid=new Set(order);
+ return selected.has(index)?[...selected].filter(i=>valid.has(i)):[index];
+}
+export function ledgerRowOffsets(rows,heights,defaultHeight=30){
+ const offsets=[0];for(const {i} of rows)offsets.push(offsets.at(-1)+(heights.get(i)??defaultHeight));return offsets;
+}
+export function ledgerRowAt(offsets,y){
+ if(offsets.length<=1)return 0;
+ let lo=0,hi=offsets.length-1;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(offsets[mid]<=y)lo=mid;else hi=mid-1;}
+ return Math.min(lo,offsets.length-2);
 }
