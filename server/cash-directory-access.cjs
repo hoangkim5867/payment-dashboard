@@ -102,10 +102,10 @@ async function refreshBalances({body,profile,uid,jwt,config,env,projects,key,fet
  const target=body.project==='all'?projects:projects.filter(p=>p.project===body.project);if(!target.length)deny();
  const raw=profile.fields?.[BALANCE_FIELD]?.stringValue||'',old=readBalanceSnapshot(raw,uid,projects,key,now),entries=new Map(old.map(e=>[e.project,e]));
  // A targeted refresh is an explicit force-read; it also works if Drive metadata is disabled.
+ const deadline=Date.now()+35000;
  const versions=body.project==='all'?await versionReader({env,projects:target,fetcher,now}):new Map();
  let unchanged=0,checked=0,failed=0,cursor=0;
  const pending=target.filter(item=>{const previous=entries.get(item.project),version=versions.get(sourceId(item));if(version&&previous?.version===version){unchanged++;return false;}return true;});
- const deadline=Date.now()+30000;
  await Promise.all(Array.from({length:Math.min(6,pending.length)},async()=>{
   while(cursor<pending.length){
    const item=pending[cursor++];if(Date.now()>deadline){failed++;continue;}

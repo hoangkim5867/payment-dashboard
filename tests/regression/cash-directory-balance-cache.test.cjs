@@ -15,7 +15,7 @@ test('durable encrypted owner balances: unchanged versions skip reads and writes
  await assert.rejects(call({action:'refresh_balances',project:'all'},'staff1'),e=>e.statusCode===403);
  assert.deepEqual(readBalanceSnapshot(raw,'other',projects,key,now),[]);
  assert.deepEqual(readBalanceSnapshot(raw,owner,[{...projects[0],url:'https://docs.google.com/spreadsheets/d/new/edit'}],key,now),[]);
- assert.ok(profiles>=5);assert.doesNotMatch(raw,/a1|b1/);
+ assert.ok(profiles>=5);assert.deepEqual(Object.keys(JSON.parse(raw)).sort(),["data","iv","tag","v"]);
 });
 test('no metadata cannot falsely claim unchanged, even with a cached value',async()=>{
  const raw=sealBalanceSnapshot([{project:'A',id:'a1',balance:100,asOf:now-1000,version:null}],owner,key);let calls=0,writes=0;
