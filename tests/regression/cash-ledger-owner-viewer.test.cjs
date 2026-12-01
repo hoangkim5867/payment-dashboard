@@ -21,10 +21,22 @@ test('viewer only accepts one visible verified main sheet and exports cached eff
 test('viewer remains pinned-owner-only and leaves staff directory route unchanged',()=>{
  const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
  assert.match(html,/function ledgerOwner\(\)\{return cashDirectoryOwner&&auth.currentUser\?\.uid===/);
- assert.match(html,/ledgerEntry.hidden=!ledgerOwner\(\)/);
+ assert.match(html,/ledgerEntry.hidden=true/);assert.match(html,/openLedgerProject\(item.project,btn\)/);assert.match(html,/else if\(item.url\)\{link.href=item.url/);assert.doesNotMatch(html,/id="cashLedger(?:Prev|Next)"|ledgerPageSize/);
  assert.match(html,/if\(!ledgerOwner\(\)\|\|ledgerViewer.hidden\|\|!ledgerModel\)return/);
  assert.match(html,/link.href=item.url/);
  const start=html.indexOf('const ledgerViewer='),end=html.indexOf('function renderCashDirectory()',start);
  assert.doesNotMatch(html.slice(start,end),/setDoc\(|updateDoc\(|getDocs\(|localStorage\.|spreadsheets\.batchUpdate/);
  const fields=html.slice(start,end).match(/fields:"([^"]+)"/)?.[1];let depth=0;for(const c of fields||""){if(c==="(")depth++;if(c===")")depth--;assert.ok(depth>=0);}assert.equal(depth,0);
+});
+
+test('local filters, month sorting and range selection preserve the original ledger and total',async()=>{
+ const {parseLedgerGrid,ledgerMonth,ledgerViewRows,ledgerSelection,buildLedgerXlsx}=await import(modulePath);
+ const model=parseLedgerGrid(sample(),'TEST','TEST'),copy=structuredClone(model.rows[4]);copy[0]={value:'02/10/2026',display:'02/10/2026'};copy[6]={value:30,display:'30'};
+ model.rows.splice(4,0,copy);const before=JSON.stringify(model),bytes=buildLedgerXlsx(model);
+ assert.equal(ledgerMonth(copy[0]),'2026-10');
+ assert.equal(ledgerViewRows(model,{month:'2026-10'}).length,2);
+ assert.equal(ledgerViewRows(model,{filters:new Map([[6,new Set(['100'])]])}).length,2);
+ const sorted=ledgerViewRows(model,{sort:{col:6,dir:-1}});assert.equal(sorted[0].row[6].value,100);assert.equal(sorted.at(-1).i,model.rows.length-1);
+ const stats=ledgerSelection(sorted,{a:{r:0,c:6},b:{r:1,c:6}});assert.equal(stats.sum,130);assert.equal(stats.count,2);assert.equal(stats.average,65);assert.equal(stats.tsv,'100\n30');
+ assert.equal(JSON.stringify(model),before);assert.deepEqual(buildLedgerXlsx(model),bytes);
 });

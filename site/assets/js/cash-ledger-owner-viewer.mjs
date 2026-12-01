@@ -77,3 +77,34 @@ export function buildLedgerXlsx(model){
  ["xl/worksheets/sheet1.xml",doc('<worksheet xmlns="'+ns+'"><dimension ref="A1:'+col(model.n-1)+model.rows.length+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+cols+'<sheetData>'+rxml+'</sheetData>'+merges+'</worksheet>')]
  ]);
 }
+
+/** Local-only view operations. The source model and original total are never mutated. */
+export function ledgerMonth(cell){
+ const s=String(cell?.display??"").trim().normalize("NFKC");
+ let m=s.match(/^(\d{4})[-/.年](\d{1,2})(?:[-/.月]\d{1,2}日?)?(?:\s.*)?$/);
+ if(m&&+m[2]>=1&&+m[2]<=12)return m[1]+"-"+m[2].padStart(2,"0");
+ m=s.match(/^\d{1,2}[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/);
+ if(m&&+m[1]>=1&&+m[1]<=12)return m[2]+"-"+m[1].padStart(2,"0");
+ return "";
+}
+export function ledgerViewRows(model,{search="",filters=new Map(),month="",sort=null}={}){
+ const total=model.rows.length-1;
+ const out=matchingLedgerRows(model,search).filter(({row,i})=>i!==total&&(!month||ledgerMonth(row[0])===month)&&[...filters].every(([c,allowed])=>allowed.has(row[c].display)));
+ if(sort&&Number.isInteger(sort.col)&&sort.col>=0&&sort.col<model.n){
+  const c=sort.col,dir=sort.dir===-1?-1:1,collator=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
+  const dateKey=cell=>{const month=ledgerMonth(cell),s=cell.display.trim();if(!month)return null;const a=s.match(/^\d{4}[-/.年]\d{1,2}[-/.月](\d{1,2})/),b=s.match(/^(\d{1,2})[-/.]\d{1,2}[-/.]\d{4}/);return month+"-"+String(a?.[1]||b?.[1]||"01").padStart(2,"0");};
+  out.sort((a,b)=>{const x=a.row[c],y=b.row[c];if(x.value===""||y.value==="")return x.value===""?(y.value===""?a.i-b.i:1):-1;
+   const dx=c===0?dateKey(x):null,dy=c===0?dateKey(y):null;
+   const cmp=dx&&dy?dx.localeCompare(dy):typeof x.value==="number"&&typeof y.value==="number"?x.value-y.value:collator.compare(x.display,y.display);
+   return cmp*dir||a.i-b.i;
+  });
+ }
+ return [...out,{row:model.rows[total],i:total}];
+}
+export function ledgerSelection(rows,range){
+ if(!range)return {count:0,numeric:0,sum:0,average:0,tsv:""};
+ const r0=Math.max(0,Math.min(range.a.r,range.b.r)),r1=Math.min(rows.length-1,Math.max(range.a.r,range.b.r)),c0=Math.max(0,Math.min(range.a.c,range.b.c)),c1=Math.min((rows[0]?.row.length||0)-1,Math.max(range.a.c,range.b.c));
+ let count=0,numeric=0,sum=0;const lines=[];
+ for(let r=r0;r<=r1;r++){const line=[];for(let c=c0;c<=c1;c++){const cell=rows[r].row[c];if(cell.value!=="")count++;if(typeof cell.value==="number"&&Number.isFinite(cell.value)){numeric++;sum+=cell.value;}line.push(cell.display.replace(/[\t\r\n]/g," "));}lines.push(line.join("\t"));}
+ return {count,numeric,sum,average:numeric?sum/numeric:0,tsv:lines.join("\n")};
+}
