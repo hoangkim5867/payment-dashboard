@@ -40,3 +40,24 @@ test('local filters, month sorting and range selection preserve the original led
  const stats=ledgerSelection(sorted,{a:{r:0,c:6},b:{r:1,c:6}});assert.equal(stats.sum,130);assert.equal(stats.count,2);assert.equal(stats.average,65);assert.equal(stats.tsv,'100\n30');
  assert.equal(JSON.stringify(model),before);assert.deepEqual(buildLedgerXlsx(model),bytes);
 });
+
+test('zero transaction movements display blank and filter as blank; source balance, totals and export remain unchanged',async()=>{
+ const {parseLedgerGrid,ledgerCellDisplay,ledgerViewRows,buildLedgerXlsx}=await import(modulePath);
+ const model=parseLedgerGrid(sample(),'TEST','TEST');model.rows[4][7]={value:0,display:'0'};model.rows[4][13]={value:0,display:'0'};model.rows.at(-1)[7]={value:0,display:'0'};
+ const before=JSON.stringify(model),bytes=buildLedgerXlsx(model);
+ assert.equal(ledgerCellDisplay(model,model.rows[4][7],4,7),'');
+ assert.equal(ledgerCellDisplay(model,model.rows[4][13],4,13),'0');
+ assert.equal(ledgerCellDisplay(model,model.rows.at(-1)[7],model.rows.length-1,7),'0');
+ assert.equal(ledgerViewRows(model,{filters:new Map([[7,new Set([''])]])}).length,2);
+ assert.equal(ledgerViewRows(model,{filters:new Map([[7,new Set(['0'])]])}).length,1);
+ assert.equal(JSON.stringify(model),before);assert.deepEqual(buildLedgerXlsx(model),bytes);
+});
+test('freeze entire header through row four and put one filter per column in row four only',()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ assert.match(html,/\.ledger-grid thead\{position:sticky;top:0/);
+ const letters=html.slice(html.indexOf('const head=document.createElement("thead"),letters'),html.indexOf('head.append(letters)'));
+ assert.doesNotMatch(letters,/ledger-col-filter/);
+ const row=html.slice(html.indexOf('function appendLedgerRow'),html.indexOf('function renderLedgerWindow'));
+ assert.match(row,/if\(i===3\)/);assert.match(row,/openLedgerFilter\(c,btn\)/);
+ assert.match(html,/btn.textContent=typeof amount==="number"\?formatted:t\("cashPermissionNoBalance"\);/);
+});
