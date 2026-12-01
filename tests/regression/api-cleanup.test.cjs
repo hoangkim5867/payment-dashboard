@@ -142,3 +142,13 @@ test('cash directory owner saves one masked profile field atomically; rejects st
  assert.deepEqual(readGrant(savedRaw,'staff1',projects,key,now),[]);
  assert.equal(JSON.parse(savedRaw).hasAccess,false);assert.equal(commits.length,2);
 });
+
+test('cash directory removes redundant copy without changing owner or staff balance permissions',()=>{
+ const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
+ const modal=html.slice(html.indexOf('id="cashDirectoryDialog"'),html.indexOf('id="authGate"'));
+ assert.doesNotMatch(modal,/CASH CONTROL · GOOGLE SHEETS|data-i18n="cashDirectoryFooter"/);
+ assert.match(html,/cashDirectoryBalanceNote.hidden=!cashDirectoryOwner/);
+ assert.match(html,/cashDirectoryBalanceNote.textContent=cashDirectoryOwner\?/);
+ assert.match(html,/value:"balance",label:t\("cashPermissionBalance"\)/);
+ assert.match(html,/data.projects.map\(x=>\[x.project,typeof x.balance/);
+});
