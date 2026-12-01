@@ -135,3 +135,22 @@ test('footer cell preview uses source coordinate and complete visible text after
  assert.ok(html.includes('ledgerActiveCell(ledgerModel,ledgerRows,ledgerRange)'));
  assert.ok(html.includes('ledgerCellValue.value="";ledgerCellValue.removeAttribute("title")'));
 });
+
+test('multi-axis ranges, equal-size targets and variable row offsets stay correct with filtered rows',async()=>{
+ const {ledgerAxisRange,ledgerResizeTargets,ledgerRowOffsets,ledgerRowAt,parseLedgerGrid,buildLedgerXlsx}=await import(modulePath);
+ const order=[0,1,2,3,4,18,21,99];
+ assert.deepEqual(ledgerAxisRange(order,21,4),[4,18,21]);
+ assert.deepEqual(ledgerAxisRange(order,4,8),[]);
+ assert.deepEqual(ledgerResizeTargets(new Set([4,21,8]),21,order),[4,21]);
+ assert.deepEqual(ledgerResizeTargets(new Set([4,21]),18,order),[18]);
+ const offsets=ledgerRowOffsets([{i:4},{i:18},{i:21}],new Map([[18,60],[21,22]]));
+ assert.deepEqual(offsets,[0,30,90,112]);
+ for(const [y,index] of [[0,0],[29,0],[30,1],[89,1],[90,2],[112,2]])assert.equal(ledgerRowAt(offsets,y),index);
+ const model=parseLedgerGrid(sample(),'TEST','TEST'),before=JSON.stringify(model);
+ const zip=Buffer.from(buildLedgerXlsx({...model,rowHeights:new Map([[4,48]])})).toString('utf8');
+ assert.ok(zip.includes('<row r="5" ht="36" customHeight="1">'));assert.equal(JSON.stringify(model),before);
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ assert.ok(html.includes('bindLedgerResize(resize,"row"'));assert.ok(html.includes('bindLedgerResize(resize,"col"'));
+ assert.ok(html.includes('ledgerOffsets[end]-ledgerOffsets[start]'));assert.ok(html.includes('e.ctrlKey||e.metaKey'));
+ assert.ok(!html.includes('class="ledger-cell-fx"'));assert.ok(html.includes('font-weight:700;color:#174c37;font-size:13px'));
+});
