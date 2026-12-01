@@ -54,24 +54,67 @@ function zipStored(entries){
  const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,cs,true);e.setUint32(16,offset,true);
  const out=new Uint8Array(offset+cs+22);let i=0;for(const p of [...parts,...central,end]){out.set(p,i);i+=p.length;}return out;
 }
+// Only generate known, local arithmetic formulas; never copy Google formula strings,
+// external links, hidden tabs, or executable text from the source workbook.
+// Check each computed value before adding a formula. Historical adjustments remain literal.
+export function ledgerExportFormulas(model){
+ const map=new Map(),last=model.rows.length-1,b=model.n-1,bal=col(b),end=col(b-1);
+ const value=(r,c)=>model.rows[r]?.[c]?.value;
+ const amount=(r,c)=>{const v=value(r,c);return v===""?0:typeof v==="number"&&Number.isFinite(v)?v:NaN;};
+ const put=(r,c,formula,computed)=>{const original=value(r,c);
+  if(typeof original==="number"&&Number.isFinite(computed)&&Math.abs(original-computed)<=Math.max(1e-8,Number.EPSILON*Math.max(Math.abs(original),Math.abs(computed))*4))
+   map.set(r+":"+c,formula);
+ };
+ for(let r=4;r<last;r++){
+  const x=r+1,prev=r===4?0:value(r-1,b);
+  if(typeof prev!=="number")continue;
+  let expenses=0;for(let c=7;c<b;c++)expenses+=amount(r,c);
+  put(r,b,(r===4?"":bal+r+"+")+"G"+x+"-SUM(H"+x+":"+end+x+")",prev+amount(r,6)-expenses);
+ }
+ if(last>4){
+  for(let c=6;c<b;c++){let sum=0;for(let r=4;r<last;r++)sum+=amount(r,c);put(last,c,"SUM("+col(c)+"5:"+col(c)+last+")",sum);}
+  put(last,b,bal+last,value(last-1,b));
+ }
+ return map;
+}
+export function ledgerExportNumberStyle(value,movement,total){
+ // Separate integer and fractional formats: optional decimal placeholders after a
+ // decimal point can leave a trailing separator in Excel for integer cells.
+ // The third format section hides zero movements without removing numeric values.
+ if(total)return Number.isInteger(value)?7:10;
+ if(movement)return Number.isInteger(value)?8:9;
+ return Number.isInteger(value)?5:11;
+}
+export function ledgerAutoWidth(model,c,measure){
+ if(!Number.isInteger(c)||c<0||c>=model.n)return 100;
+ let width=36;
+ for(let r=2;r<model.rows.length;r++){
+  if(model.merges.some(m=>r>=m.r&&r<m.re&&c>=m.c&&c<m.ce&&(m.ce-m.c>1)))continue;
+  const text=ledgerCellDisplay(model,model.rows[r][c],r,c);
+  for(const line of String(text).split(/\r?\n/))width=Math.max(width,measure(line,r<4)+(r===3?38:22));
+ }
+ return Math.ceil(Math.min(900,Math.max(48,width)));
+}
 export function buildLedgerXlsx(model){
  if(!model?.rows?.length||model.rows.length>MAX_ROWS||![14,15].includes(model.n)||model.rows.some(r=>r.length!==model.n))fail();
  const sheetName=model.project.replace(/[\\/?:*\[\]]/g,"_").slice(0,31)||"Cash flow",ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships",pkg="http://schemas.openxmlformats.org/package/2006/relationships";
  const doc=x=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+x;
+ const formulas=ledgerExportFormulas(model);
  const rxml=model.rows.map((row,r)=>'<row r="'+(r+1)+'"'+(r===0?' ht="28" customHeight="1"':"")+'>'+row.map((cell,c)=>{
-  const value=cell.value,style=r===0?1:r===1?2:r<=3?3:r===model.rows.length-1?(typeof value==="number"?7:6):typeof value==="number"?5:4;
+  const value=cell.value,total=r===model.rows.length-1,style=r===0?1:r===1?2:r<=3?3:typeof value==="number"?ledgerExportNumberStyle(value,c>=6&&c<model.n-1,total):total?6:4;
   const a=' r="'+col(c)+(r+1)+'" s="'+style+'"';
-  if(typeof value==="number"&&Number.isFinite(value))return '<c'+a+'><v>'+value+'</v></c>';
+  if(typeof value==="number"&&Number.isFinite(value)){const f=formulas.get(r+":"+c);return '<c'+a+'>'+(f?'<f>'+xml(f)+'</f>':"")+'<v>'+value+'</v></c>';}
+  if(value==="")return '<c'+a+'/>';
   if(typeof value==="boolean")return '<c'+a+' t="b"><v>'+(value?1:0)+'</v></c>';
   return '<c'+a+' t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
  }).join("")+'</row>').join("");
  const merges=model.merges.length?'<mergeCells count="'+model.merges.length+'">'+model.merges.map(m=>'<mergeCell ref="'+col(m.c)+(m.r+1)+':'+col(m.ce-1)+m.re+'"/>').join("")+'</mergeCells>':"";
  const cols='<cols>'+model.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.round(w/7*10)/10+'" customWidth="1"/>').join("")+'</cols>';
- const styles='<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.######;-#,##0.######;0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="16"/><name val="Arial"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE0EFE5"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E3D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F8"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCCD4D9"/></left><right style="thin"><color rgb="FFCCD4D9"/></right><top style="thin"><color rgb="FFCCD4D9"/></top><bottom style="thin"><color rgb="FFCCD4D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0"/><xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ const styles='<styleSheet xmlns="'+ns+'"><numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0;-#,##0;0"/><numFmt numFmtId="165" formatCode="#,##0;-#,##0;"/><numFmt numFmtId="166" formatCode="#,##0.0###########;-#,##0.0###########;"/><numFmt numFmtId="167" formatCode="#,##0.0###########;-#,##0.0###########;0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="16"/><name val="Arial"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE0EFE5"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E3D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F8"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCCD4D9"/></left><right style="thin"><color rgb="FFCCD4D9"/></right><top style="thin"><color rgb="FFCCD4D9"/></top><bottom style="thin"><color rgb="FFCCD4D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0"/><xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="167" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
  return zipStored([
  ["[Content_Types].xml",doc('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')],
  ["_rels/.rels",doc('<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>')],
- ["xl/workbook.xml",doc('<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="'+xml(sheetName)+'" sheetId="1" r:id="rId1"/></sheets></workbook>')],
+ ["xl/workbook.xml",doc('<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="'+xml(sheetName)+'" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>')],
  ["xl/_rels/workbook.xml.rels",doc('<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>')],
  ["xl/styles.xml",doc(styles)],
  ["xl/worksheets/sheet1.xml",doc('<worksheet xmlns="'+ns+'"><dimension ref="A1:'+col(model.n-1)+model.rows.length+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+cols+'<sheetData>'+rxml+'</sheetData>'+merges+'</worksheet>')]
