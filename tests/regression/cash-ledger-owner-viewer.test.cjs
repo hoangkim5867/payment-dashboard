@@ -108,3 +108,16 @@ test('ledger period row stays single-line when column is narrowed',()=>{
  assert.ok(html.includes('.ledger-grid .ledger-period td,.ledger-grid .ledger-period th{height:26px;max-height:26px;padding:3px 8px;background:#f5f9f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:19px}'));
  assert.ok(html.includes('td.title=display'));
 });
+
+test('ledger chrome is compact and normal status is time only; selection shows sum only',()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ const stats=html.slice(html.indexOf('function renderLedgerStats()'),html.indexOf('function paintLedgerRange()'));
+ assert.ok(stats.includes('ledgerRange&&s.numeric?t("ledgerSum")'));
+ assert.ok(!stats.includes('ledgerAverage')&&!stats.includes('ledgerCount'));
+ assert.ok(html.includes('ledgerStatus.textContent=stamp.toLocaleTimeString'));
+ assert.ok(!html.includes('ledgerStatus.textContent=t("ledgerRows")'));
+ const toolbar=html.slice(html.indexOf('<section id="cashLedgerViewer"'),html.indexOf('id="cashLedgerFilter"'));
+ assert.ok(toolbar.includes('<div class="ledger-end"><span id="cashLedgerStatus"'));
+ assert.ok(toolbar.includes('id="cashLedgerDownload"'));
+ assert.ok(html.includes('ledgerStatus.dataset.error'));
+});
