@@ -40,6 +40,8 @@
     .cash-directory-tools{display:flex;gap:12px;align-items:center;margin:15px 0 10px}
     .cash-directory-tools input{flex:1;min-width:0;border:1px solid #d8e1e9;border-radius:10px;padding:10px 12px;color:#173756;background:#fff;font:inherit;font-size:13px}
     .cash-directory-count{font-size:12px;color:#53677c;white-space:nowrap}
+    #cashDirectoryRefreshTarget{max-width:140px;min-width:0}
+    @media(max-width:520px){.cash-directory-tools{flex-wrap:wrap}.cash-directory-tools input{flex-basis:130px}#cashDirectoryRefreshTarget{max-width:112px}}
     .cash-directory-table-wrap{max-height:min(56dvh,510px);overflow:auto;border:1px solid #dce5ed;border-radius:12px}
     .cash-directory-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;color:#18344f}
     .cash-directory-table th{position:sticky;top:0;background:#edf4f2;font-size:11px;color:#45635b;padding:10px 12px;z-index:1}
@@ -237,7 +239,7 @@
       <div style="display:flex;justify-content:flex-end;margin-top:9px"><button id="cashPermissionToggle" class="cash-directory-refresh" type="button" data-i18n="cashPermissionOpen" aria-expanded="false" disabled>Phân quyền · thử</button></div>
       <div id="cashDirectoryMain">
       <div id="cashLedgerPreviewEntry" hidden style="margin:10px 0"><button id="cashLedgerPreviewOpen" class="cash-directory-refresh" type="button" data-i18n="ledgerPreviewOpen">Xem thử bảng Excel</button></div>
-      <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span><button class="cash-directory-refresh" id="cashDirectoryRefresh" type="button" data-i18n="cashDirectoryRefresh">Làm mới số dư</button></div><div class="cash-directory-balance-note" id="cashDirectoryBalanceNote" role="status"></div>
+      <div class="cash-directory-tools"><input type="search" id="cashDirectorySearch" data-i18n-placeholder="cashDirectorySearch" aria-label="Search projects" placeholder="Tìm tên dự án..." autocomplete="off"><span id="cashDirectoryCount" class="cash-directory-count"></span><select id="cashDirectoryRefreshTarget" class="cash-directory-refresh" aria-label="Refresh project" hidden></select><button class="cash-directory-refresh" id="cashDirectoryRefresh" type="button" data-i18n="cashDirectoryRefresh">Làm mới số dư</button></div><div class="cash-directory-balance-note" id="cashDirectoryBalanceNote" role="status"></div>
       <div id="cashDirectoryStatus" class="cash-directory-status" role="status" hidden></div>
       <div class="cash-directory-table-wrap"><table class="cash-directory-table"><thead><tr><th data-i18n="cashDirectoryProject">Dự án</th><th data-i18n="cashDirectoryBalance">Số dư (VNĐ)</th></tr></thead><tbody id="cashDirectoryBody"></tbody></table></div>
       </div>
@@ -352,9 +354,9 @@
     const directoryTranslations={"vi":{"cashDirectory":"Sổ dòng tiền · Google Sheets","cashDirectoryDesc":"Mở bảng 现金流 của từng dự án","cashDirectorySearch":"Tìm tên dự án...","cashDirectoryProject":"Dự án","cashDirectoryOpen":"Mở bảng ↗","cashDirectoryLoading":"Đang tải danh mục...","cashDirectoryError":"Không tải được danh mục. Đóng và mở lại để thử lại.","cashDirectoryEmpty":"Không tìm thấy dự án.","cashDirectoryFooter":"Danh sách file dự án hiện có, không phải trạng thái đồng bộ. Quyền mở file vẫn do Google Drive quản lý."},"zh":{"cashDirectory":"项目现金流台账","cashDirectoryDesc":"打开各项目的 Google Sheets 现金流","cashDirectorySearch":"搜索项目名称...","cashDirectoryProject":"项目","cashDirectoryOpen":"打开台账 ↗","cashDirectoryLoading":"正在加载...","cashDirectoryError":"无法加载，请关闭后重新打开。","cashDirectoryEmpty":"未找到项目。","cashDirectoryFooter":"仅列出已存在的项目文件，不代表同步状态。文件权限由 Google Drive 管理。"},"en":{"cashDirectory":"Project cash flow sheets","cashDirectoryDesc":"Open each project's Google Sheets ledger","cashDirectorySearch":"Search projects...","cashDirectoryProject":"Project","cashDirectoryOpen":"Open sheet ↗","cashDirectoryLoading":"Loading directory...","cashDirectoryError":"Could not load directory. Close and reopen to retry.","cashDirectoryEmpty":"No matching projects.","cashDirectoryFooter":"Existing project files, not a synchronization status. Google Drive controls file access."}};
     Object.keys(directoryTranslations).forEach(lang=>Object.assign(I18N[lang],directoryTranslations[lang]));
     const balanceLabels={
-      vi:{cashDirectoryBalance:"Số dư (VNĐ)",cashDirectoryRefresh:"Làm mới số dư",cashDirectoryBalanceHint:"Bấm Làm mới số dư để đọc Google Sheets. Không tự động cập nhật.",cashDirectoryBalanceLoading:"Đang đọc số dư Google Sheets…",cashDirectoryBalanceError:"Không đọc được số dư. Kiểm tra quyền Google rồi thử lại.",cashDirectoryBalanceMissing:"Chưa xác minh ↗",cashDirectoryBalanceUpdated:"Đã đọc",cashDirectoryBalanceCached:"Số dư đã lưu trên máy · có thể chưa mới nhất",cashDirectoryBalanceCooldown:"Vui lòng thử lại sau 60 giây để tránh vượt giới hạn Google.",cashDirectoryGoogleLoading:"Đang tải kết nối Google… bấm lại khi sẵn sàng."},
-      zh:{cashDirectoryBalance:"余额 (VND)",cashDirectoryRefresh:"刷新余额",cashDirectoryBalanceHint:"点击刷新余额读取 Google Sheets，不自动更新。",cashDirectoryBalanceLoading:"正在读取 Google Sheets 余额…",cashDirectoryBalanceError:"无法读取余额，请检查 Google 权限后重试。",cashDirectoryBalanceMissing:"未核实 ↗",cashDirectoryBalanceUpdated:"读取时间",cashDirectoryBalanceCached:"本机缓存余额 · 可能不是最新数据",cashDirectoryBalanceCooldown:"请等待60秒后重试，避免超出 Google 限额。",cashDirectoryGoogleLoading:"正在加载 Google 连接，加载后请再次点击。"},
-      en:{cashDirectoryBalance:"Balance (VND)",cashDirectoryRefresh:"Refresh balances",cashDirectoryBalanceHint:"Refresh to read Google Sheets. No automatic updates.",cashDirectoryBalanceLoading:"Reading Google Sheets balances…",cashDirectoryBalanceError:"Could not read balances. Check Google permissions and retry.",cashDirectoryBalanceMissing:"Unverified ↗",cashDirectoryBalanceUpdated:"Read at",cashDirectoryBalanceCached:"Saved on this device · may be outdated",cashDirectoryBalanceCooldown:"Wait 60 seconds before retrying to avoid Google limits.",cashDirectoryGoogleLoading:"Loading Google connection; click again when ready."}
+      vi:{cashDirectoryMetadataUnavailable:"Không có phiên bản Google, kiểm tra trực tiếp",cashDirectoryAllProjects:"Tất cả",cashDirectoryChecked:"Đã đọc",cashDirectoryUnchanged:"Không đổi",cashDirectoryFailed:"Chưa đọc",cashDirectoryBalancePartial:"Một số sổ chưa đọc được, giữ số dư đã lưu",cashDirectoryBalance:"Số dư (VNĐ)",cashDirectoryRefresh:"Làm mới số dư",cashDirectoryBalanceHint:"Bấm Làm mới để kiểm tra số dư. Không tự động quét.",cashDirectoryBalanceLoading:"Đang đọc số dư Google Sheets…",cashDirectoryBalanceError:"Không cập nhật được số dư. Giữ nguyên số dư đã lưu.",cashDirectoryBalanceMissing:"Chưa xác minh ↗",cashDirectoryBalanceUpdated:"Đã đọc",cashDirectoryBalanceCached:"Số dư đã lưu · có thể chưa mới nhất",cashDirectoryBalanceCooldown:"Vui lòng thử lại sau 60 giây để tránh vượt giới hạn Google.",cashDirectoryGoogleLoading:"Đang tải kết nối Google… bấm lại khi sẵn sàng."},
+      zh:{cashDirectoryMetadataUnavailable:"无 Google 版本信息，直接读取",cashDirectoryAllProjects:"全部",cashDirectoryChecked:"已读取",cashDirectoryUnchanged:"未变化",cashDirectoryFailed:"未读取",cashDirectoryBalancePartial:"部分台账读取失败，保留已保存余额",cashDirectoryBalance:"余额 (VND)",cashDirectoryRefresh:"刷新余额",cashDirectoryBalanceHint:"点击刷新余额读取 Google Sheets，不自动更新。",cashDirectoryBalanceLoading:"正在读取 Google Sheets 余额…",cashDirectoryBalanceError:"无法读取余额，请检查 Google 权限后重试。",cashDirectoryBalanceMissing:"未核实 ↗",cashDirectoryBalanceUpdated:"读取时间",cashDirectoryBalanceCached:"已保存余额 · 可能不是最新数据",cashDirectoryBalanceCooldown:"请等待60秒后重试，避免超出 Google 限额。",cashDirectoryGoogleLoading:"正在加载 Google 连接，加载后请再次点击。"},
+      en:{cashDirectoryMetadataUnavailable:"Google version unavailable; checked directly",cashDirectoryAllProjects:"All",cashDirectoryChecked:"Read",cashDirectoryUnchanged:"Unchanged",cashDirectoryFailed:"Not read",cashDirectoryBalancePartial:"Some ledgers could not be read; saved balances retained",cashDirectoryBalance:"Balance (VND)",cashDirectoryRefresh:"Refresh balances",cashDirectoryBalanceHint:"Refresh to read Google Sheets. No automatic updates.",cashDirectoryBalanceLoading:"Reading Google Sheets balances…",cashDirectoryBalanceError:"Could not read balances. Check Google permissions and retry.",cashDirectoryBalanceMissing:"Unverified ↗",cashDirectoryBalanceUpdated:"Read at",cashDirectoryBalanceCached:"Saved balances · may be outdated",cashDirectoryBalanceCooldown:"Wait 60 seconds before retrying to avoid Google limits.",cashDirectoryGoogleLoading:"Loading Google connection; click again when ready."}
     };
     Object.keys(balanceLabels).forEach(lang=>Object.assign(I18N[lang],balanceLabels[lang]));
     const permissionLabels={
@@ -432,13 +434,13 @@
     const cashDirectoryCount=document.getElementById("cashDirectoryCount");
     const cashDirectoryStatus=document.getElementById("cashDirectoryStatus");
     let cashDirectoryOwner=false,cashDirectoryAllowed=false,cashDirectoryRows=null,cashDirectoryState="",cashDirectoryRequest=0;
-    const cashDirectoryRefresh=document.getElementById("cashDirectoryRefresh");
+    const cashDirectoryRefresh=document.getElementById("cashDirectoryRefresh"),cashDirectoryRefreshTarget=document.getElementById("cashDirectoryRefreshTarget");
     const cashDirectoryBalanceNote=document.getElementById("cashDirectoryBalanceNote");
     let directoryBalances=new Map(),directoryBalanceAt=null,directoryBalanceState="",directoryBalanceBusy=false,directoryLastRead=0,googleDirectoryLoad=null,directoryBalanceGeneration=0;
     const cashDirectoryBadge=document.getElementById("cashDirectoryBadge");
     const DIRECTORY_BALANCE_CACHE_KEY="cscec_private_cash_directory_balance_v1";
     const DIRECTORY_BALANCE_CACHE_MAX_AGE=7*24*60*60*1000;
-    let directoryBalanceCached=false;
+    let directoryBalanceCached=false,directoryBalanceTimes=new Map(),directoryRefreshResult=null;
     function decodeDirectoryBalanceCache(raw,uid,rows,now){
       try{
         const entry=JSON.parse(raw||"null");
@@ -460,13 +462,7 @@
       try{
         const cached=decodeDirectoryBalanceCache(localStorage.getItem(DIRECTORY_BALANCE_CACHE_KEY),user.uid,rows,Date.now());
         if(!cached){localStorage.removeItem(DIRECTORY_BALANCE_CACHE_KEY);return;}
-        directoryBalances=cached.balances;directoryBalanceAt=new Date(cached.at);directoryLastRead=cached.at;directoryBalanceCached=true;
-      }catch{}
-    }
-    function saveDirectoryCache(user,rows,balances,at){
-      if(!cashDirectoryOwner||!user||user!==auth.currentUser)return;
-      try{
-        localStorage.setItem(DIRECTORY_BALANCE_CACHE_KEY,JSON.stringify({uid:user.uid,at,items:rows.map(row=>({project:row.project,id:new URL(row.url).pathname.split("/")[3],value:balances.get(row.project)??null}))}));
+        directoryBalances=cached.balances;directoryBalanceTimes=new Map([...cached.balances].filter(([,v])=>typeof v==="number").map(([p])=>[p,cached.at]));directoryBalanceAt=new Date(cached.at);directoryLastRead=cached.at;directoryBalanceCached=true;
       }catch{}
     }
     function purgeDirectoryCache(){
@@ -496,8 +492,8 @@
         const existing=a.grants||[],old=new Map(existing.map(g=>[g.project,g]));
         const grants=previewCashPermissions(cashDirectoryRows,cashPermissionDraft,a.uid).map(g=>{
           const value=directoryBalances.get(g.project),previous=old.get(g.project);
-          const hasNew=typeof value==="number"&&Number.isFinite(value)&&directoryBalanceAt&&(!previous?.asOf||directoryBalanceAt.getTime()>=previous.asOf);
-          return {project:g.project,mode:g.mode,balance:hasNew?value:previous?.balance??null,asOf:hasNew?directoryBalanceAt.getTime():previous?.asOf??null};
+          const at=directoryBalanceTimes.get(g.project),hasNew=typeof value==="number"&&Number.isFinite(value)&&Number.isFinite(at)&&(!previous?.asOf||at>=previous.asOf);
+          return {project:g.project,mode:g.mode,balance:hasNew?value:previous?.balance??null,asOf:hasNew?at:previous?.asOf??null};
         }).sort((a,b)=>a.project<b.project?-1:a.project>b.project?1:0);
         if(JSON.stringify(grants)!==JSON.stringify(existing))out.push({uid:a.uid,base:a.base,grants});
       }
@@ -700,28 +696,6 @@
     cashPermissionManageTab.addEventListener("click",()=>setCashPermissionManagement(true));
     cashPermissionGroupBy.addEventListener("change",renderCashPermissionManagement);
     cashPermissionManageSearch.addEventListener("input",renderCashPermissionManagement);
-    const legacyDirectoryTabs=new Set(["OCEAN LINK","H14-3","SSIS","红鹤别墅1.1区"]);
-    function parseDirectoryBalance(data,tab,col){
-  const sheet=data?.sheets?.find(x=>x.properties?.title===tab);
-  if(!sheet||sheet.properties.hidden===true||!Array.isArray(sheet.data))return null;
-  const getColumn=index=>{
-    const out=[];
-    for(const grid of sheet.data){
-      if((grid.startColumn||0)!==index)continue;
-      (grid.rowData||[]).forEach((row,i)=>{const v=row.values?.[0]?.effectiveValue;out[(grid.startRow||0)+i]=v?.numberValue??v?.stringValue??null;});
-    }
-    return out;
-  };
-  const a=getColumn(0),b=getColumn(col),norm=x=>String(x??"").trim().normalize("NFKC").toLowerCase();
-  const header=a.findIndex((v,i)=>["日期","date","ngày","ngày tháng"].includes(norm(v))&&["余额","balance","số dư"].includes(norm(b[i])));
-  if(header<0)return null;
-  let last=a.length-1;while(last>header&&!norm(a[last]))last--;
-  if(last<=header||!["合计","总计","total","tổng cộng"].includes(norm(a[last])))return null;
-  const value=b[last];
-  if(typeof value!=="number"||!Number.isFinite(value))return null;
-  if(b.slice(last+1).some(v=>typeof v==="number"))return null;
-  return value;
-}
     function loadDirectoryGoogle(){
       if(window.google?.accounts?.oauth2)return Promise.resolve();
       if(googleDirectoryLoad)return googleDirectoryLoad;
@@ -734,66 +708,30 @@
       }).catch(error=>{googleDirectoryLoad=null;throw error;});
       return googleDirectoryLoad;
     }
-    async function readDirectoryBalance(item,token,active){
-      const id=new URL(item.url).pathname.split("/")[3];
-      const col=item.project==="FOXCONN"?14:13,letter=col===14?"O":"N";
-      const tabs=legacyDirectoryTabs.has(item.project)?["CASHCONTROL_VIEW",item.project]:[item.project];
-      for(const tab of tabs){
-        if(!active())return null;
-        const escaped="'"+tab.replace(/'/g,"''")+"'";
-        const q=new URLSearchParams({includeGridData:"true",fields:"sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue))))"});
-        q.append("ranges",escaped+"!A:A");q.append("ranges",escaped+"!"+letter+":"+letter);
-        const res=await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(id)+"?"+q,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
-        if(res.status===400&&tabs.length>1)continue;
-        if(!res.ok)return null;
-        const data=await res.json();
-        const value=parseDirectoryBalance(data,tab,col);
-        if(value!==null)return value;
-        // Never fall back to a possibly stale original if an existing legacy view failed validation.
-        return null;
-      }
-      return null;
+    function applyServerBalances(entries){
+      if(!Array.isArray(entries))throw Error("Invalid balances");
+      const allowed=new Set((cashDirectoryRows||[]).map(x=>x.project)),seen=new Set();
+      for(const e of entries){if(!allowed.has(e?.project)||seen.has(e.project)||typeof e.balance!=="number"||!Number.isFinite(e.balance)||!Number.isSafeInteger(e.asOf))throw Error("Invalid balances");seen.add(e.project);}
+      for(const e of entries){directoryBalances.set(e.project,e.balance);directoryBalanceTimes.set(e.project,e.asOf);}
+      const times=[...directoryBalanceTimes.values()];directoryBalanceAt=times.length?new Date(Math.max(...times)):null;
+      if(entries.length)directoryBalanceCached=true;
     }
-    cashDirectoryRefresh.addEventListener("click",()=>{
+    cashDirectoryRefresh.addEventListener("click",async()=>{
       if(!cashDirectoryAllowed||!auth.currentUser||directoryBalanceBusy)return;
       if(!cashDirectoryOwner){void loadCashDirectory();return;}
       if(!cashDirectoryRows)return;
       if(Date.now()-directoryLastRead<60000){directoryBalanceState="cashDirectoryBalanceCooldown";renderCashDirectory();return;}
-      if(!window.google?.accounts?.oauth2){
-        directoryBalanceState="cashDirectoryGoogleLoading";renderCashDirectory();
-        loadDirectoryGoogle().then(()=>{if(cashDirectoryAllowed){directoryBalanceState="";renderCashDirectory();}}).catch(()=>{if(cashDirectoryAllowed){directoryBalanceState="cashDirectoryBalanceError";renderCashDirectory();}});return;
-      }
-      const user=auth.currentUser,generation=++directoryBalanceGeneration,rows=cashDirectoryRows.slice();
-      const active=()=>cashDirectoryAllowed&&auth.currentUser===user&&generation===directoryBalanceGeneration;
-      directoryBalanceBusy=true;directoryBalanceState="cashDirectoryBalanceLoading";renderCashDirectory();
-      const finish=key=>{if(active()){directoryBalanceBusy=false;directoryBalanceState=key;renderCashDirectory();}};
+      const user=auth.currentUser,generation=++directoryBalanceGeneration,project=cashDirectoryRefreshTarget.value||"all";
+      const active=()=>cashDirectoryOwner&&cashDirectoryAllowed&&auth.currentUser===user&&generation===directoryBalanceGeneration;
+      directoryBalanceBusy=true;directoryBalanceState="cashDirectoryBalanceLoading";directoryRefreshResult=null;directoryLastRead=Date.now();renderCashDirectory();
       try{
-        const oauth=google.accounts.oauth2.initTokenClient({
-          client_id:"781332326791-s033knic9cmpf3h20altttsqmhjbot1t.apps.googleusercontent.com",
-          scope:"https://www.googleapis.com/auth/spreadsheets.readonly",
-          include_granted_scopes:false,
-          callback:async result=>{
-            if(!active())return;
-            if(!result?.access_token||result.error){finish("cashDirectoryBalanceError");return;}
-            directoryLastRead=Date.now();
-            const next=new Map();let cursor=0;
-            await Promise.all(Array.from({length:4},async()=>{
-              while(active()&&cursor<rows.length){
-                const item=rows[cursor++];
-                let value=null;try{value=await readDirectoryBalance(item,result.access_token,active);}catch{}
-                if(active()){next.set(item.project,value);cashDirectoryBalanceNote.textContent=t("cashDirectoryBalanceLoading")+" · "+next.size+"/"+rows.length+" · "+[...next.values()].filter(v=>typeof v==="number").length+" OK";}
-              }
-            }));
-            if(!active())return;
-            if(![...next.values()].some(v=>typeof v==="number")){finish("cashDirectoryBalanceError");return;}
-            directoryBalances=next;directoryBalanceAt=new Date();directoryBalanceCached=false;
-            saveDirectoryCache(user,rows,next,directoryBalanceAt.getTime());
-            finish("");
-          },
-          error_callback:()=>finish("cashDirectoryBalanceError")
-        });
-        oauth.requestAccessToken({prompt:""});
-      }catch{finish("cashDirectoryBalanceError");}
+        const jwt=await user.getIdToken();if(!active())return;
+        const response=await fetch("/api/cash-sheet-directory",{method:"POST",headers:{"Content-Type":"application/json","x-firebase-id-token":jwt},body:JSON.stringify({action:"refresh_balances",project}),cache:"no-store"});
+        if(!response.ok)throw Error("Balance refresh failed");
+        const result=await response.json();if(!active())return;
+        applyServerBalances(result.balances);directoryRefreshResult={...result,project};directoryBalanceState=result.failed?"cashDirectoryBalancePartial":"";
+      }catch{if(active())directoryBalanceState="cashDirectoryBalanceError";}
+      finally{if(active()){directoryBalanceBusy=false;renderCashDirectory();}}
     });
     const ledgerViewer=document.getElementById("cashLedgerViewer"),ledgerEntry=document.getElementById("cashLedgerPreviewEntry"),ledgerOpen=document.getElementById("cashLedgerPreviewOpen"),ledgerBack=document.getElementById("cashLedgerBack"),ledgerProject=document.getElementById("cashLedgerProject"),ledgerLoad=document.getElementById("cashLedgerLoad"),ledgerFallback=document.getElementById("cashLedgerGoogleFallback"),ledgerDownload=document.getElementById("cashLedgerDownload"),ledgerSearch=document.getElementById("cashLedgerSearch"),ledgerGrid=document.getElementById("cashLedgerGrid"),ledgerStatus=document.getElementById("cashLedgerStatus"),ledgerTab=document.getElementById("cashLedgerTab");
     const ledgerCellAddress=document.getElementById("cashLedgerCellAddress"),ledgerCellValue=document.getElementById("cashLedgerCellValue");
@@ -1020,12 +958,12 @@
       cashPermissionToggle.hidden=!cashDirectoryOwner;cashPermissionToggle.disabled=!cashDirectoryOwner||!cashDirectoryRows;
       cashPermissionToggle.textContent=t(cashPermissionPanel.hidden?"cashPermissionOpen":"cashPermissionBack");
       cashDirectoryRefresh.disabled=directoryBalanceBusy||(!cashDirectoryRows&&cashDirectoryOwner);
-      cashDirectoryRefresh.textContent=t(cashDirectoryOwner?"cashDirectoryRefresh":"cashPermissionReload");
+      cashDirectoryRefresh.textContent=t(cashDirectoryOwner?"cashDirectoryRefresh":"cashPermissionReload");cashDirectoryRefreshTarget.hidden=!cashDirectoryOwner;cashDirectoryRefreshTarget.disabled=directoryBalanceBusy||!cashDirectoryRows;
       const locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";
       const confirmed=[...directoryBalances.values()].filter(v=>typeof v==="number").length;
       const stamp=directoryBalanceAt?(directoryBalanceCached?t("cashDirectoryBalanceCached")+" · ":"")+t("cashDirectoryBalanceUpdated")+": "+directoryBalanceAt.toLocaleString(locale)+" · "+confirmed+"/"+(cashDirectoryRows?.length||0):t("cashDirectoryBalanceHint");
       cashDirectoryBalanceNote.hidden=!cashDirectoryOwner;
-      cashDirectoryBalanceNote.textContent=cashDirectoryOwner?(directoryBalanceState?t(directoryBalanceState)+" · ":"")+stamp:"";
+      cashDirectoryBalanceNote.textContent=cashDirectoryOwner?(directoryBalanceState?t(directoryBalanceState)+" · ":"")+stamp+(directoryRefreshResult?" · "+t("cashDirectoryChecked")+": "+directoryRefreshResult.checked+" · "+t("cashDirectoryUnchanged")+": "+directoryRefreshResult.unchanged+(directoryRefreshResult.failed?" · "+t("cashDirectoryFailed")+": "+directoryRefreshResult.failed:"")+(directoryRefreshResult.project==="all"&&!directoryRefreshResult.metadataAvailable?" · "+t("cashDirectoryMetadataUnavailable"):""):""):"";
       const rows=cashDirectoryRows||[];
       const query=cashDirectorySearch.value.trim().normalize("NFKC").toUpperCase();
       const shown=rows.filter(x=>x.project.normalize("NFKC").toUpperCase().includes(query));
@@ -1050,14 +988,14 @@
     function clearCashDirectory(){
       cashPermissionManagement=false;cashPermissionManageSearch.value="";cashPermissionGroupBy.replaceChildren();cashPermissionGroups.replaceChildren();cashPermissionPending.textContent="";cashPermissionGrantedAccounts.textContent="0";cashPermissionGrantedProjects.textContent="0";cashPermissionGrantPane.hidden=false;cashPermissionManagePane.hidden=true;cashPermissionGrantTab.setAttribute("aria-pressed","true");cashPermissionManageTab.setAttribute("aria-pressed","false");
       ++cashPermissionGeneration;cashPermissionAccounts=null;cashPermissionLoading=false;cashPermissionError=false;cashPermissionLimited=false;cashPermissionSaving=false;cashPermissionMessage="";cashPermissionDraft.clear();cashPermissionSearch.value="";cashPermissionList.replaceChildren();cashPermissionStaffList.replaceChildren();cashPermissionProject.replaceChildren();cashPermissionStaff.replaceChildren();
-      cashDirectoryOwner=false;cashDirectoryAllowed=false;++cashDirectoryRequest;++directoryBalanceGeneration;cashDirectoryRows=null;cashDirectoryState="";directoryBalances.clear();directoryBalanceAt=null;directoryBalanceCached=false;directoryBalanceState="";directoryBalanceBusy=false;directoryLastRead=0;cashDirectoryBalanceNote.textContent="";
+      cashDirectoryOwner=false;cashDirectoryAllowed=false;++cashDirectoryRequest;++directoryBalanceGeneration;cashDirectoryRows=null;cashDirectoryState="";directoryBalances.clear();directoryBalanceTimes.clear();directoryRefreshResult=null;cashDirectoryRefreshTarget.replaceChildren();directoryBalanceAt=null;directoryBalanceCached=false;directoryBalanceState="";directoryBalanceBusy=false;directoryLastRead=0;cashDirectoryBalanceNote.textContent="";
       cashDirectorySearch.value="";cashDirectoryBody.replaceChildren();cashDirectoryCount.textContent="";
       closeCashDirectory(false);
     }
     cashDirectoryTrigger.addEventListener("click",async()=>{
       if(!cashDirectoryAllowed||cashDirectoryTrigger.hidden||!auth.currentUser)return;
       cashDirectoryModal.hidden=false;cashDirectorySearch.value="";cashDirectorySearch.focus();
-      if(cashDirectoryOwner){loadDirectoryGoogle().catch(()=>{});if(cashDirectoryRows){renderCashDirectory();return;}}
+      if(cashDirectoryOwner&&cashDirectoryRows){renderCashDirectory();return;}
       await loadCashDirectory();
     });
     async function loadCashDirectory(){
@@ -1075,7 +1013,7 @@
         if(!active())return;
         if(data.owner!==cashDirectoryOwner||!Array.isArray(data.projects)||data.projects.some(x=>typeof x.project!=="string"||(cashDirectoryOwner?typeof x.url!=="string"||!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit(?:\?|$)/.test(x.url):!["balance","sheet"].includes(x.mode)||x.url!==undefined)))throw Error("Invalid directory");
         cashDirectoryRows=data.projects;cashDirectoryState="";
-        if(cashDirectoryOwner)readDirectoryCache(user,cashDirectoryRows);
+        if(cashDirectoryOwner){readDirectoryCache(user,cashDirectoryRows);applyServerBalances(data.balances||[]);fillPermissionSelect(cashDirectoryRefreshTarget,[{value:"all",label:t("cashDirectoryAllProjects")},...cashDirectoryRows.map(x=>({value:x.project,label:x.project}))],"all");}
         else{directoryBalances=new Map(data.projects.map(x=>[x.project,typeof x.balance==="number"&&Number.isFinite(x.balance)?x.balance:null]));if(!cashDirectoryRows.length){cashDirectoryTrigger.hidden=true;}}
 
       }catch(error){if(active())cashDirectoryState="cashDirectoryError";}
