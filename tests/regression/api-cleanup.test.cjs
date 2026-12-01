@@ -78,13 +78,13 @@ test('cash permission preview projects only draft grants and never returns actua
  assert.match(html,/id="cashDirectoryTrigger" data-private-card hidden/);
 });
 
-test('cash directory server signs grants for one UID and strips URL for balance-only',()=>{
+test('cash directory server signs grants for one UID and strips all source URLs for staff',()=>{
  const {signGrant,readGrant,staffRows}=require('../../server/cash-directory-access.cjs');
  const key=Buffer.alloc(32,11),now=1800000000000;
  const projects=[{project:'A',url:'private-a'},{project:'B',url:'private-b'},{project:'C',url:'private-c'}];
  const grant=[{project:'A',mode:'balance',balance:0,asOf:now},{project:'B',mode:'sheet',balance:-10,asOf:now}];
  const raw=signGrant('staff1',grant,projects,key,now);
- assert.deepEqual(staffRows(readGrant(raw,'staff1',projects,key,now),projects),[{...grant[0]},{...grant[1],url:'private-b'}]);
+ assert.deepEqual(staffRows(readGrant(raw,'staff1',projects,key,now),projects),grant);
  assert.deepEqual(readGrant(raw,'staff2',projects,key,now),[]);
  const tampered=JSON.parse(raw);tampered.tag=Buffer.alloc(16,2).toString('base64url');
  assert.deepEqual(readGrant(JSON.stringify(tampered),'staff1',projects,key,now),[]);

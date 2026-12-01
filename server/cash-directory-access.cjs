@@ -50,7 +50,7 @@ function staffRows(grants,projects){
  const allowed=new Map(grants.map(g=>[g.project,g]));
  return projects.flatMap(p=>{
   const g=allowed.get(p.project);if(!g)return [];
-  return [{project:p.project,mode:g.mode,balance:g.balance,asOf:g.asOf,...(g.mode==='sheet'?{url:p.url}:{})}];
+  return [{project:p.project,mode:g.mode,balance:g.balance,asOf:g.asOf}];
  });
 }
 function extractUID(jwt){
@@ -76,11 +76,17 @@ async function handleDirectory({jwt,body,config,env,projects,fetcher=fetch,verif
  await verifyToken(jwt,{project:config.project,uid});
  if(uid===config.uid&&action==='directory')return {projects,owner:true};
  if(action==='ledger_preview'){
-  // Owner preview only. Do not allow Staff, even if a sheet grant already exists.
-  if(uid!==config.uid||Object.keys(body).sort().join(',')!=='action,project'||typeof body.project!=='string')deny();
+  if(Object.keys(body).sort().join(',')!=='action,project'||typeof body.project!=='string')deny();
   const item=projects.find(p=>p.project===body.project);if(!item)deny();
-  ledgerConfig(env); // Fail closed before a Firestore read when not configured.
-  const owner=await readProfile(config.project,uid,jwt,fetcher);if(!activeRole(owner,'admin'))deny();
+  const profile=await readProfile(config.project,uid,jwt,fetcher);
+  if(uid===config.uid){if(!activeRole(profile,'admin'))deny();}
+  else{
+   if(!activeRole(profile,'staff'))deny();
+   const grants=readGrant(profileRaw(profile),uid,projects,secret(env),now);
+   if(!grants.some(g=>g.project===item.project&&g.mode==='sheet'))deny();
+  }
+  // Current UID-bound grant checked before every service read, including cache hits.
+  ledgerConfig(env);
   return {ledger:await ledgerReader({item,env,fetcher,now})};
  }
  const key=secret(env);

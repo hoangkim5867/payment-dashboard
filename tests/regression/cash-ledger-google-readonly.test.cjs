@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{generateKeyPairSync,verify}=require('node:crypto');
 const {credentials,jwtAssertion,readLedger,FIELD_MASK,SCOPE}=require('../../server/cash-ledger-google-readonly.cjs');
-const {handleDirectory}=require('../../server/cash-directory-access.cjs');
+const {handleDirectory,signGrant}=require('../../server/cash-directory-access.cjs');
 const pair=generateKeyPairSync('rsa',{modulusLength:2048});
 const env={CASH_LEDGER_GOOGLE_SERVICE_ACCOUNT_JSON:JSON.stringify({type:'service_account',client_email:'ledger-viewer@test-project.iam.gserviceaccount.com',private_key:pair.privateKey.export({type:'pkcs8',format:'pem'}),token_uri:'https://oauth2.googleapis.com/token'})};
 const item={project:'TEST',url:'https://docs.google.com/spreadsheets/d/abc123/edit'};
@@ -22,17 +22,23 @@ test('service read returns sanitized visible model and caches only successful re
  assert.equal(new URL(calls[1][0]).searchParams.get('ranges'),"'TEST'!A:N");
  assert.doesNotMatch(JSON.stringify(a),/abc123|access_token|private_key|DATA_CASHCONTROL|HISTORY_BACKUP/);assert.equal(a.tab,undefined);
 });
-test('owner authorization happens before service reader; staff, bad project and extra fields denied',async()=>{
+test('owner and sheet-granted staff authorized before service cache; balance, revoked, forged and disabled denied',async()=>{
  const makeJwt=uid=>'a.'+Buffer.from(JSON.stringify({sub:uid})).toString('base64url')+'.b';
- const profile={name:'projects/p/databases/(default)/documents/authUsers/owner1',updateTime:'1',fields:{role:{stringValue:'admin'}}};
- let reads=0,ledger=0,checks=0;
- const args={config:{uid:'owner1',project:'p'},env,projects:[item],verifyToken:async()=>{},fetcher:async()=>{reads++;return {ok:true,json:async()=>profile};},ledgerConfig:()=>{checks++;},ledgerReader:async({item:p})=>{ledger++;return {project:p.project};}};
- const body={action:'ledger_preview',project:'TEST'};
- await assert.rejects(handleDirectory({...args,jwt:makeJwt('staff1'),body}),e=>e.statusCode===403);
- await assert.rejects(handleDirectory({...args,jwt:makeJwt('owner1'),body:{...body,spreadsheetId:'evil'}}),e=>e.statusCode===403);
- await assert.rejects(handleDirectory({...args,jwt:makeJwt('owner1'),body:{...body,project:'OTHER'}}),e=>e.statusCode===403);
- assert.equal(reads,0);assert.equal(ledger,0);assert.equal(checks,0);
- assert.deepEqual(await handleDirectory({...args,jwt:makeJwt('owner1'),body}),{ledger:{project:'TEST'}});
- assert.equal(reads,1);assert.equal(ledger,1);
- profile.fields.disabled={booleanValue:true};await assert.rejects(handleDirectory({...args,jwt:makeJwt('owner1'),body}),e=>e.statusCode===403);assert.equal(ledger,1);
+ const now=1800000000000,secret='11'.repeat(32),key=Buffer.from(secret,'hex'),projects=[item,{project:'OTHER',url:'private-other'}];
+ const env2={...env,CASH_DIRECTORY_GRANT_HMAC:secret};
+ const grant=(uid,mode)=>signGrant(uid,[{project:'TEST',mode,balance:10,asOf:now}],projects,key,now);
+ let raw=grant('staff1','sheet'),role='staff',disabled=false,reads=0,ledger=0,checks=0;
+ const args={config:{uid:'owner1',project:'p'},env:env2,projects,now,verifyToken:async()=>{},fetcher:async(url)=>{reads++;const uid=url.split('/').at(-1);return {ok:true,json:async()=>({name:'projects/p/databases/(default)/documents/authUsers/'+uid,updateTime:'1',fields:{role:{stringValue:uid==='owner1'?'admin':role},disabled:{booleanValue:disabled},cashDirectoryGrantV1:{stringValue:raw}}})};},ledgerConfig:()=>{checks++;},ledgerReader:async({item:p})=>{ledger++;return {project:p.project};}};
+ const body={action:'ledger_preview',project:'TEST'},request=(uid,extra={})=>handleDirectory({...args,jwt:makeJwt(uid),body,...extra});
+ const deny=p=>assert.rejects(p,e=>e.statusCode===403);
+ await deny(request('owner1',{body:{...body,spreadsheetId:'evil'}}));await deny(request('owner1',{body:{...body,project:'UNKNOWN'}}));assert.equal(reads,0);
+ assert.deepEqual(await request('owner1'),{ledger:{project:'TEST'}});
+ assert.deepEqual(await request('staff1'),{ledger:{project:'TEST'}});
+ assert.equal(ledger,2);assert.equal(checks,2);
+ assert.deepEqual(await request('staff1',{body:{action:'directory'}}),{owner:false,projects:[{project:'TEST',mode:'sheet',balance:10,asOf:now}]});
+ await deny(request('staff1',{body:{...body,project:'OTHER'}}));await deny(request('staff2'));
+ raw=grant('staff1','balance');await deny(request('staff1'));
+ raw=grant('staff1','sheet');disabled=true;await deny(request('staff1'));await deny(request('owner1'));disabled=false;
+ role='admin';await deny(request('staff1'));role='staff';raw='';await deny(request('staff1'));
+ assert.equal(ledger,2);assert.equal(checks,2);
 });
