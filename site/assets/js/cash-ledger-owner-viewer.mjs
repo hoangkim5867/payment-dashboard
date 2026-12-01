@@ -25,7 +25,7 @@ export function parseLedgerGrid(data,project,tab){
  if(norm(rows[0][0].value)!==norm(project+"项目现金流明细表")||norm(rows[2][0].value)!=="日期"||norm(rows[2][7].value)!=="支出"||norm(rows[2][n-1].value)!=="余额"||!["合计","总计"].includes(norm(rows.at(-1)[0].value))||typeof rows.at(-1)[n-1].value!=="number")fail();
  // No silently exposing filtered/hidden rows in a public-facing export.
  if((grid.rowMetadata||[]).slice(0,rows.length).some(r=>r.hiddenByUser||r.hiddenByFilter))fail();
- const merges=(sheet.merges||[]).filter(m=>m.startRowIndex<rows.length&&m.startColumnIndex<n).map(m=>{
+ const merges=(sheet.merges||[]).filter(m=>(m.startRowIndex||0)<rows.length&&(m.startColumnIndex||0)<n).map(m=>{
   const r=m.startRowIndex||0,c=m.startColumnIndex||0,re=m.endRowIndex,ce=m.endColumnIndex;
   if(r<0||c<0||!Number.isInteger(re)||!Number.isInteger(ce)||re<=r||ce<=c||re>rows.length||ce>n||re>4)fail();
   return {r,c,re,ce};

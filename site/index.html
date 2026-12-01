@@ -781,7 +781,7 @@
           try{
             const id=new URL(item.url).pathname.split("/")[3],last=item.project==="FOXCONN"?"O":"N",tabs=legacyDirectoryTabs.has(item.project)?["CASHCONTROL_VIEW",item.project]:[item.project];
             for(const tab of tabs){
-              const q=new URLSearchParams({includeGridData:"true",fields:"sheets(properties(title,hidden),merges,data(startRow,startColumn,rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(pixelSize,hiddenByUser,hiddenByFilter),rowData(values(effectiveValue,formattedValue,effectiveFormat(numberFormat(type)))))"});
+              const q=new URLSearchParams({includeGridData:"true",fields:"sheets(properties(title,hidden),merges,data(startRow,startColumn,rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(pixelSize,hiddenByUser,hiddenByFilter),rowData(values(effectiveValue,formattedValue,effectiveFormat(numberFormat(type))))))"});
               q.append("ranges","'"+tab.replace(/'/g,"''")+"'!A:"+last);
               const res=await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(id)+"?"+q,{headers:{Authorization:"Bearer "+result.access_token},cache:"no-store",signal:AbortSignal.timeout(20000)});
               if(!active())return;if(res.status===400&&tabs.length>1)continue;if(!res.ok)throw Error("Google");
