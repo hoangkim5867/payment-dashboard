@@ -89,3 +89,16 @@ test('verified export generates balance and sum formulas only when values match,
  assert.ok(ledgerAutoWidth(m,2,s=>s.length*8)>200);
  const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');assert.ok(html.includes('resize.addEventListener("dblclick"'));
 });
+
+test('ledger owns one viewport, locks page scroll and restores directory on close',()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ assert.ok(html.includes('html.cash-ledger-fullscreen,html.cash-ledger-fullscreen body{overflow:hidden!important'));
+ assert.ok(html.includes('#cashDirectoryDialog.ledger-fullscreen>.cash-directory-box>:not(#cashLedgerViewer){display:none!important}'));
+ assert.ok(html.includes('#cashDirectoryDialog.ledger-fullscreen #cashLedgerViewer{position:absolute;inset:0;width:100%;height:100%'));
+ assert.ok(html.includes('.ledger-grid{flex:1 1 0;overflow:auto;overscroll-behavior:contain'));
+ assert.ok(html.includes('ledgerViewer.hidden=false;setLedgerFullscreen(true)'));
+ assert.ok(html.includes('ledgerViewer.hidden=true;setLedgerFullscreen(false)'));
+ assert.ok(html.includes('document.documentElement.classList.toggle("cash-ledger-fullscreen",open)'));
+ const close=html.slice(html.indexOf('function closeCashDirectory('),html.indexOf('function clearCashDirectory('));
+ assert.ok(close.includes('closeLedger()'));
+});
