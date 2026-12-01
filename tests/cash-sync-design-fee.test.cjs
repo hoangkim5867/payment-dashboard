@@ -80,3 +80,15 @@ test('historical design fee erroneously in indirect is projected into direct, pr
    v.slice(6,13).reduce((n,x)=>n+x,0));
  }
 });
+
+test('LAB segment is subcontract, preserves row sum and leaves original source untouched',()=>{
+ const {isLabContractCode,presentationValues}=require('../server/cash-sync-design-fee.cjs');
+ const {category}=require('../server/cash-sync-project-source-attestation.cjs');
+ for(const code of ['CSCECVN-S.E.A-EATON PARK P1-MEP-LAB-001','PH-LAB-003','mep/lab/002']){
+  assert.equal(isLabContractCode(code),true);assert.equal(category({contractNo:code,costType:'劳务款'},'TEST'),7);
+  assert.equal(category({contractNo:code,costType:'其他直接费用'},'TEST'),7);
+  const row=['2026-11-01','X',code,'劳务合同','IPC1','劳务款',0,100,0,900,0,0,0,0];const copy=row.slice();const out=presentationValues(row);assert.equal(out[7],1000);assert.equal(out[9],0);assert.deepEqual(row,copy);assert.equal(out.slice(7,14).reduce((a,b)=>a+b,0),row.slice(7,14).reduce((a,b)=>a+b,0));
+ }
+ for(const code of ['LABOR-01','COLLAB-01','SLAB-1','MEP-MAT-001',''])assert.equal(isLabContractCode(code),false);
+ assert.equal(category({contractNo:'MEP-DES-001',costType:'设计费'},'TEST'),9);
+});

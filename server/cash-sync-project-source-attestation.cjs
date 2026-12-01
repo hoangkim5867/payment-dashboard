@@ -12,7 +12,7 @@
  * a 187-document monthly Payment query or from a cached spreadsheet.
  */
 const {sha,parseValues}=require('./cash-sync-multi-project-core.cjs');
-const {isDesignFee}=require('./cash-sync-design-fee.cjs');
+const {isDesignFee,isLabContractCode}=require('./cash-sync-design-fee.cjs');
 const {readFields,SEED_HASH}=require('./cash-sync-s13-source-integrity.cjs');
 const {createHash}=require('node:crypto');
 const norm=v=>String(v??'').normalize('NFKC').trim();
@@ -31,6 +31,7 @@ const problem=(code)=>{throw Object.assign(Error(code),{statusCode:409})};
 const NEXT=(m)=>{const [y,n]=m.split('-').map(Number);return n===12?
  (y+1)+'-01':y+'-'+String(n+1).padStart(2,'0')};
 function category(raw,project){
+ if(isLabContractCode(raw?.contractNo))return 7;
  const c=norm(raw?.costType).toLowerCase();
  const details=[raw?.contractName,raw?.note,raw?.remark,raw?.description,raw?.content].map(norm).join(' ').toLowerCase();
  if(/(?:招标|投标)(?:文件|资料).*购买费|(?:购买|购置).*(?:招标|投标)(?:文件|资料)/.test(details))return 9;
@@ -52,6 +53,7 @@ function category(raw,project){
 // amount buckets. Payroll, quarterly PIT, imports and linked modules are NOT
 // inferred from a free-text cost description.
 function manualCashBucket(cash){
+ if(isLabContractCode(cash?.contractNo))return 7;
  const text=[cash.category,cash.description,cash.contractType].map(norm).join(' ').toLowerCase();
  if(/工资|奖金|lương|luong|thưởng|thuong|bảo hiểm|bao hiem|保险|社保|công đoàn|cong doan|工会|伙食|tiền ăn|tien an|个税|所得税|thuế\s*tncn|thue\s*tncn/.test(text))return null;
  if(isDesignFee(cash.category,cash.description,cash.contractType,cash.contractName))return 9;

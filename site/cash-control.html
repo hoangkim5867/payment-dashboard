@@ -2259,9 +2259,9 @@ function excelCashIpc(x){
 function excelCashType(x){
     const lang=(window.cashExportLang||cashLang);
     if(excelIsHumanCostRow(x))return lang==='zh'?'职工薪酬':lang==='en'?'Employee compensation':'Chi phí nhân sự';
-    if(lang==='zh')return excelChineseCostType(x?.category,x?.direction);
-    if(lang==='en')return excelExportText(x?.category||'', 'en');
-    return String(x?.category||'');
+    if(lang==='zh')return excelChineseCostType(x?.labOriginalCategory||x?.category,x?.direction);
+    if(lang==='en')return excelExportText(x?.labOriginalCategory||x?.category||'', 'en');
+    return String(x?.labOriginalCategory||x?.category||'');
 }
 function excelExportMonthText(month,lang=cashLang){
     const m=String(month||'').match(/^(\d{4})-(\d{2})$/);if(!m)return String(month||'');
@@ -3717,6 +3717,11 @@ function legacyCashSpecial(){
     });
 }
 function legacyVnb(){return cachedCashCalculation('legacyVnb',()=>applyLegacy(LEGACY_VNB))}
+function isLabContractCode(code){return /(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(String(code??'').normalize('NFKC').trim());}
+function labCashCategory(txn){
+    if(txn?.direction!=='out'||!isLabContractCode(txn.contractNo)||txn.isAllocation||txn.source==='payroll'||txn.source==='legacy_salary'||txn.linkedModule==='payroll')return txn;
+    return txn.category==='Thầu phụ'?txn:{...txn,category:'Thầu phụ',labOriginalCategory:txn.category};
+}
 function paymentAutoClassification(p,currentCategory=''){
     const text=[
         p?.contractName,
@@ -3918,7 +3923,7 @@ function cashPlanExpensesWithFreshMonthlyPayment(){
     return rows;
 }
 
-function allExpenses(){return cachedCashCalculation('allExpenses',()=>[...payments.filter(p=>p.deleted!==true).map(normalizePayment),...legacySalary(),...legacyFinance(),...legacyCashSpecial(),...manual().filter(x=>x.kind!=='transfer')])}
+function allExpenses(){return cachedCashCalculation('allExpenses',()=>[...payments.filter(p=>p.deleted!==true).map(normalizePayment),...legacySalary(),...legacyFinance(),...legacyCashSpecial(),...manual().filter(x=>x.kind!=='transfer')].map(labCashCategory))}
 function allTransfers(){return cachedCashCalculation('allTransfers',()=>[...legacyVnb(),...manual().filter(x=>x.kind==='transfer')])}
 function allProjects(){
     return cachedCashCalculation(`allProjects:${projectCatalogRevision}`,()=>{
@@ -10347,6 +10352,7 @@ function excelProjectCostBucket(txn){
     const text=(cat+' '+String(txn.description||'')+' '+String(txn.contractType||'')).toLowerCase();
 
     if(source==='legacy_salary') return 'indirect';
+    if(txn.direction==='out'&&isLabContractCode(txn.contractNo)&&source!=='payroll'&&txn.linkedModule!=='payroll')return 'subcontract';
     // Keep the production bonus export fix (PR #69) when the TEST sync branch
     // is eventually merged. Bonus is indirect personnel cost, not payable.
     // Bonus paid through Lương & thuế is an indirect personnel expense.
