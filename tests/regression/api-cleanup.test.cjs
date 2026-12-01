@@ -33,13 +33,9 @@ test('router rejects production and rejects unknown or ambiguous operations; del
 });
 
 test('directory Google field mask is balanced and balance parser accepts actual grid layout',()=>{
- const html=fs.readFileSync(path.join(root,'site/index.html'),'utf8');
- const mask=html.match(/includeGridData:"true",fields:"([^"]+)"/)?.[1];
+ const {BALANCE_MASK:mask,parseDirectoryBalance:parse}=require('../../server/cash-ledger-google-readonly.cjs');
  assert.equal(mask,'sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue))))');
  let depth=0;for(const c of mask){if(c==='(')depth++;if(c===')')depth--;assert.ok(depth>=0)}assert.equal(depth,0);
- const begin=html.indexOf('function parseDirectoryBalance('),end=html.indexOf('function loadDirectoryGoogle(',begin);
- assert.ok(begin>=0&&end>begin);
- const parse=require('node:vm').runInNewContext('('+html.slice(begin,end).trim()+')');
  const cell=v=>({values:[{effectiveValue:typeof v==='number'?{numberValue:v}:{stringValue:v}}]});
  const fixture=(col,v,hidden=false)=>({sheets:[{properties:{title:'TEST',hidden},data:[{rowData:[cell('TEST项目现金流明细表'),cell('期间：2026-11'),cell('日期'),{},cell('合计')]},{startColumn:col,rowData:[{},{},cell('余额'),{},cell(v)]}]}]});
  assert.equal(parse(fixture(13,22805265),'TEST',13),22805265);
@@ -72,7 +68,7 @@ test('cash permission preview projects only draft grants and never returns actua
  assert.deepEqual(JSON.parse(JSON.stringify(preview(rows,draft,'u'))),[{project:'A',mode:'balance'},{project:'B',mode:'sheet'}]);
  assert.equal(preview(rows,draft,'other').length,0);
  assert.equal(preview(rows,draft,'').length,0);
- const code=html.slice(html.indexOf('const cashPermissionToggle='),html.indexOf('const legacyDirectoryTabs='));
+ const code=html.slice(html.indexOf('const cashPermissionToggle='),html.indexOf('function loadDirectoryGoogle('));
  assert.doesNotMatch(code,/setDoc\(|updateDoc\(|addDoc\(|writeBatch\(|runTransaction\(|onSnapshot\(/);
  assert.match(code,/if\(!cashDirectoryOwner\|\|!auth.currentUser/);
  assert.match(html,/id="cashDirectoryTrigger" data-private-card hidden/);

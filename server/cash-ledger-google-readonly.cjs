@@ -19,25 +19,27 @@ function credentials(env){
   return {email:c.client_email,key,fingerprint:createHash('sha256').update(raw).digest('hex')};
  }catch{fail('LEDGER_NOT_CONFIGURED',503);}
 }
-function jwtAssertion(c,now){
+function jwtAssertion(c,now,scope=SCOPE){
  const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),iat=Math.floor(now/1000);
- const body=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:c.email,scope:SCOPE,aud:TOKEN_URL,iat,exp:iat+3600});
+ const body=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:c.email,scope,aud:TOKEN_URL,iat,exp:iat+3600});
  const signer=createSign('RSA-SHA256');signer.update(body);signer.end();return body+'.'+signer.sign(c.key).toString('base64url');
 }
-let tokenCache=null,tokenPending=null;
+const tokenCache=new Map(),tokenPending=new Map();
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.metadata.readonly';
 const dataCache=new Map(),pending=new Map();
-async function tokenFor(c,fetcher,now){
- if(tokenCache?.fingerprint===c.fingerprint&&tokenCache.until>now+60000)return tokenCache.token;
- if(tokenPending?.fingerprint===c.fingerprint)return tokenPending.promise;
+async function tokenFor(c,fetcher,now,scope=SCOPE){
+ const key=c.fingerprint+'|'+scope,cached=tokenCache.get(key);
+ if(cached?.until>now+60000)return cached.token;
+ if(tokenPending.has(key))return tokenPending.get(key);
  const promise=(async()=>{
-  const r=await fetcher(TOKEN_URL,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwtAssertion(c,now)}).toString(),signal:AbortSignal.timeout(8000),cache:'no-store',redirect:'error'});
+  const r=await fetcher(TOKEN_URL,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwtAssertion(c,now,scope)}).toString(),signal:AbortSignal.timeout(8000),cache:'no-store',redirect:'error'});
   if(!r.ok)fail('LEDGER_GOOGLE_AUTH_FAILED',503);
   const p=await r.json();
   if(typeof p.access_token!=='string'||p.access_token.length<20||p.access_token.length>8192||!Number.isFinite(p.expires_in)||p.expires_in<=60)fail('LEDGER_GOOGLE_AUTH_FAILED',503);
-  tokenCache={fingerprint:c.fingerprint,token:p.access_token,until:now+Math.min(3600,p.expires_in)*1000};return p.access_token;
+  if(tokenCache.size>=8)tokenCache.delete(tokenCache.keys().next().value);tokenCache.set(key,{token:p.access_token,until:now+Math.min(3600,p.expires_in)*1000});return p.access_token;
  })();
- tokenPending={fingerprint:c.fingerprint,promise};
- try{return await promise;}finally{if(tokenPending?.promise===promise)tokenPending=null;}
+ tokenPending.set(key,promise);
+ try{return await promise;}finally{if(tokenPending.get(key)===promise)tokenPending.delete(key);}
 }
 async function limitedJSON(res){
  const header=Number(res.headers?.get?.('content-length')||0);
@@ -80,4 +82,62 @@ async function readLedger({item,env,fetcher=fetch,now=Date.now()}){
  try{const model=await promise;while(dataCache.size>=4)dataCache.delete(dataCache.keys().next().value);dataCache.set(key,{model,expires:now+TTL});return model;}
  finally{pending.delete(key);}
 }
-module.exports={readLedger,credentials,jwtAssertion,FIELD_MASK,SCOPE};
+function parseDirectoryBalance(data,tab,col){
+  const sheet=data?.sheets?.find(x=>x.properties?.title===tab);
+  if(!sheet||sheet.properties.hidden===true||!Array.isArray(sheet.data))return null;
+  const getColumn=index=>{
+    const out=[];
+    for(const grid of sheet.data){
+      if((grid.startColumn||0)!==index)continue;
+      (grid.rowData||[]).forEach((row,i)=>{const v=row.values?.[0]?.effectiveValue;out[(grid.startRow||0)+i]=v?.numberValue??v?.stringValue??null;});
+    }
+    return out;
+  };
+  const a=getColumn(0),b=getColumn(col),norm=x=>String(x??"").trim().normalize("NFKC").toLowerCase();
+  const header=a.findIndex((v,i)=>["日期","date","ngày","ngày tháng"].includes(norm(v))&&["余额","balance","số dư"].includes(norm(b[i])));
+  if(header<0)return null;
+  let last=a.length-1;while(last>header&&!norm(a[last]))last--;
+  if(last<=header||!["合计","总计","total","tổng cộng"].includes(norm(a[last])))return null;
+  const value=b[last];
+  if(typeof value!=="number"||!Number.isFinite(value))return null;
+  if(b.slice(last+1).some(v=>typeof v==="number"))return null;
+  return value;
+}
+const BALANCE_MASK='sheets(properties(title,hidden),data(startRow,startColumn,rowData(values(effectiveValue))))';
+const itemId=item=>new URL(item.url).pathname.split('/')[3];
+// Drive versions are only an optimization. No version or metadata failure => read the actual cells.
+async function readDirectoryVersions({env,projects,fetcher=fetch,now=Date.now()}){
+ const ids=new Set(projects.map(itemId)),out=new Map();
+ try{
+  const c=credentials(env),token=await tokenFor(c,fetcher,now,DRIVE_SCOPE);
+  let page='';
+  for(let i=0;i<3;i++){
+   const q=new URLSearchParams({q:"trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet'",fields:'nextPageToken,files(id,version)',pageSize:'1000',spaces:'drive'});
+   if(page)q.set('pageToken',page);
+   const r=await fetcher('https://www.googleapis.com/drive/v3/files?'+q,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
+   if(!r.ok)return new Map();
+   const data=await limitedJSON(r);
+   if(!Array.isArray(data.files))return new Map();
+   for(const f of data.files)if(ids.has(f.id)&&typeof f.version==='string'&&/^\d{1,40}$/.test(f.version))out.set(f.id,f.version);
+   page=data.nextPageToken;if(!page||out.size===ids.size)break;
+  }
+ }catch{return new Map();}
+ return out;
+}
+async function readDirectoryBalance({item,env,fetcher=fetch,now=Date.now()}){
+ const c=credentials(env),id=itemId(item);
+ if(!/^[A-Za-z0-9_-]+$/.test(id))return null;
+ const token=await tokenFor(c,fetcher,now),col=item.project==='FOXCONN'?14:13,letter=col===14?'O':'N';
+ const tabs=LEGACY.has(item.project)?['CASHCONTROL_VIEW',item.project]:[item.project];
+ for(const tab of tabs){
+  const escaped="'"+tab.replace(/'/g,"''")+"'",q=new URLSearchParams({includeGridData:'true',fields:BALANCE_MASK});
+  q.append('ranges',escaped+'!A:A');q.append('ranges',escaped+'!'+letter+':'+letter);
+  const r=await fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'?'+q,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+  if(r.status===400&&tabs.length>1&&tab===tabs[0])continue;
+  if(!r.ok)return null;
+  const value=parseDirectoryBalance(await limitedJSON(r),tab,col);
+  return typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=1e18?value:null;
+ }
+ return null;
+}
+module.exports={readLedger,credentials,jwtAssertion,FIELD_MASK,SCOPE,readDirectoryBalance,readDirectoryVersions,parseDirectoryBalance,BALANCE_MASK};
