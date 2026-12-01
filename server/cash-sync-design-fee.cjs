@@ -6,7 +6,16 @@ const txt=v=>String(v??'').normalize('NFKC').trim();
 function isDesignFee(...values){
  return DESIGN.test(values.map(txt).join(' '));
 }
+function isLabContractCode(code){return /(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(String(code??'').normalize('NFKC').trim());}
+// Presentation corrections conserve total outflow; never edit the source/backup.
 function presentationValues(values){
+ if(Array.isArray(values)&&values.length>=13&&isLabContractCode(values[2])){
+  const sub=Number(values[7]||0),other=Number(values[9]||0);
+  if(Number.isFinite(sub)&&Number.isFinite(other)&&other!==0&&Number.isFinite(sub+other)){
+   const out=values.slice();out[7]=sub+other;out[9]=0;return out;
+  }
+  return values;
+ }
  if(!Array.isArray(values)||values.length<13||
     !isDesignFee(values[5],values[3]))return values;
  const direct=Number(values[9]||0);
@@ -17,4 +26,4 @@ function presentationValues(values){
  const out=values.slice();out[9]=amount;out[source]=0;
  return out;
 }
-module.exports={DESIGN,isDesignFee,presentationValues};
+module.exports={DESIGN,isDesignFee,isLabContractCode,presentationValues};
