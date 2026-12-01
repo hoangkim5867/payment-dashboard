@@ -74,8 +74,8 @@
     .cash-directory-balance-note{font-size:11px;color:#53677c;margin:0 0 8px}
     .cash-directory-balance-note[hidden]{display:none!important}
     #cashLedgerViewer[hidden],#cashLedgerGoogleFallback[hidden]{display:none!important}
-    #cashLedgerViewer{position:fixed;inset:0;z-index:1;background:#f7f9fa;color:#203447;display:flex;flex-direction:column;min-height:0;padding:14px;gap:10px;font:13px system-ui,sans-serif}
-    .ledger-top,.ledger-tools,.ledger-bottom{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    #cashLedgerViewer{position:fixed;inset:0;z-index:1;background:#f7f9fa;color:#203447;display:flex;flex-direction:column;box-sizing:border-box;height:100dvh;min-height:0;overflow:hidden;padding:12px;gap:8px;font:13px system-ui,sans-serif}
+    .ledger-top,.ledger-tools,.ledger-bottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0}
     .ledger-top{border-bottom:1px solid #d7e2dd;padding-bottom:10px}
     .ledger-brand{font-size:20px;font-weight:750;flex:1;min-width:180px;color:#174c37}
     .ledger-pill{font-size:11px;background:#e5eee8;color:#356347;border-radius:6px;padding:5px 8px}
@@ -83,23 +83,25 @@
     #cashLedgerViewer button{cursor:pointer}#cashLedgerViewer button:disabled{opacity:.45;cursor:default}
     #cashLedgerViewer .ledger-primary{background:#20784e;color:white;border-color:#20784e}
     #cashLedgerViewer input{flex:1;min-width:100px;max-width:320px}
-    .ledger-grid{flex:1;overflow:auto;min-height:0;border:1px solid #c4d3cb;background:#fff}
+    .ledger-grid{flex:1 1 0;overflow:auto;overscroll-behavior:contain;min-height:0;min-width:0;border:1px solid #c4d3cb;background:#fff}
     .ledger-grid table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;font-family:Arial,sans-serif;font-size:12px;color:#25362e;zoom:var(--ledger-zoom,1)}
     .ledger-grid td,.ledger-grid th{box-sizing:border-box}
     .ledger-grid tbody tr:not(.ledger-spacer) td,.ledger-grid tbody tr:not(.ledger-spacer) th{height:30px;max-height:30px;padding:0 8px;line-height:29px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ledger-grid tbody td{cursor:cell;user-select:none}
     .ledger-grid tbody td.ledger-selected{background:#d8ebff!important;box-shadow:inset 0 0 0 1px #79a6d5}
     .ledger-grid .ledger-spacer td{padding:0;border:0;line-height:0}
-    .ledger-grid .ledger-letter th{position:sticky;overflow:visible}
-    .ledger-col-button{display:inline-flex;align-items:center;gap:4px}
-    #cashLedgerViewer .ledger-col-filter{border:0;border-radius:3px;padding:0 3px;line-height:18px;font-size:11px;background:transparent}
-    #cashLedgerViewer .ledger-col-filter.active{background:#d1e7da;color:#087b4b;font-weight:700}
+    .ledger-grid .ledger-letter th{position:relative;overflow:visible}
+    .ledger-sub-content{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+    .ledger-sub-content>span{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
+    #cashLedgerViewer .ledger-col-filter{flex:0 0 auto;display:inline-grid;place-items:center;width:23px;height:23px;border:1px solid #a9beb3;border-radius:4px;padding:0;line-height:1;font-size:13px;background:#f7faf8;color:#365a47}
+    #cashLedgerViewer .ledger-col-filter:hover{background:#d4eadb;border-color:#58916d}
+    #cashLedgerViewer .ledger-col-filter.active{background:#d1e7da;color:#087b4b;font-weight:700;border-color:#61a77c}
     .ledger-resize{position:absolute;right:-3px;top:0;bottom:0;width:7px;cursor:col-resize;touch-action:none;z-index:5}
     .ledger-zoom{display:inline-flex;gap:3px;align-items:center}
     #cashLedgerViewer .ledger-zoom button{padding:7px 9px}
     #cashLedgerOriginal{color:#087b4b;font-size:12px;text-decoration:none;white-space:nowrap}
     #cashLedgerFilter[hidden]{display:none!important}
-    .ledger-filter{position:absolute;top:114px;right:16px;z-index:10;width:min(330px,calc(100% - 32px));max-height:65dvh;overflow:auto;background:white;border:1px solid #cbd9d7;border-radius:10px;box-shadow:0 8px 24px #0002;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .ledger-filter{position:absolute;top:114px;left:16px;box-sizing:border-box;z-index:10;width:min(330px,calc(100% - 32px));max-height:65dvh;overflow:auto;background:white;border:1px solid #cbd9d7;border-radius:10px;box-shadow:0 8px 24px #0002;padding:12px;display:flex;flex-direction:column;gap:8px}
     .ledger-filter-actions{display:flex;gap:6px;flex-wrap:wrap}
     .ledger-filter-list{max-height:28dvh;overflow:auto;border:1px solid #dce5e0;padding:6px}
     .ledger-filter-list label{display:flex;align-items:center;gap:8px;padding:4px;overflow-wrap:anywhere}
@@ -110,14 +112,15 @@
     .cash-directory-table button.ledger-open-row[data-balance="negative"]{color:#b42318}
     .cash-directory-table button.ledger-open-row[data-balance="unknown"]{color:#53677c;font-weight:500}
     .ledger-grid td,.ledger-grid th{border-right:1px solid #d2dcd6;border-bottom:1px solid #d2dcd6;padding:6px 8px;height:29px;overflow-wrap:anywhere;vertical-align:middle;background:white}
-    .ledger-grid thead th,.ledger-grid thead td{position:sticky;z-index:2;background:#edf4ef}
-    .ledger-grid .ledger-letter th{top:0;height:26px;padding:4px;background:#e8edeb;text-align:center;color:#52675c}
-    .ledger-grid .ledger-title td,.ledger-grid .ledger-title th{top:26px;height:35px;background:#dcece2;font-weight:bold;font-size:15px;text-align:center}
-    .ledger-grid .ledger-period td,.ledger-grid .ledger-period th{top:61px;height:29px;background:#f5f9f6}
-    .ledger-grid .ledger-head td,.ledger-grid .ledger-head th{top:90px;height:36px;background:#dce7df;font-weight:bold;text-align:center}
-    .ledger-grid .ledger-sub td,.ledger-grid .ledger-sub th{top:126px;height:36px;background:#dce7df;font-weight:bold;text-align:center}
+    .ledger-grid thead{position:sticky;top:0;z-index:4;box-shadow:0 2px 0 #9bb4a5}
+    .ledger-grid thead th,.ledger-grid thead td{position:relative;background:#edf4ef}
+    .ledger-grid .ledger-letter th{height:24px;padding:3px;background:#e8edeb;text-align:center;color:#52675c}
+    .ledger-grid .ledger-title td,.ledger-grid .ledger-title th{height:32px;background:#dcece2;font-weight:bold;font-size:15px;text-align:center}
+    .ledger-grid .ledger-period td,.ledger-grid .ledger-period th{min-height:26px;height:auto;background:#f5f9f6;white-space:normal;line-height:1.3}
+    .ledger-grid .ledger-head td,.ledger-grid .ledger-head th{height:34px;background:#dce7df;font-weight:bold;text-align:center}
+    .ledger-grid .ledger-sub td,.ledger-grid .ledger-sub th{height:34px;background:#e5efe8;font-weight:bold;text-align:center;padding:3px 5px}
     .ledger-grid .ledger-rownum{position:sticky;left:0;z-index:1;background:#edf1ef;text-align:center;color:#63736a;font-size:11px;width:42px}
-    .ledger-grid thead .ledger-rownum{z-index:3}
+    .ledger-grid thead .ledger-rownum{position:sticky;left:0;z-index:6}
     .ledger-grid tbody tr:hover td{background:#f1f8f3}
     .ledger-grid td:focus{outline:2px solid #218751;outline-offset:-2px}
     .ledger-grid .ledger-number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -294,7 +297,7 @@
     })();
   </script>
   <script type="module">
-    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection} from "./assets/js/cash-ledger-owner-viewer.mjs";
+    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay} from "./assets/js/cash-ledger-owner-viewer.mjs";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
     import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc,getDocs,where } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
@@ -777,10 +780,17 @@
       if(i===m.rows.length-1)tr.title=t("ledgerOriginalTotal");
       for(let c=0;c<m.n;c++){
         const merge=m.merges.find(x=>i>=x.r&&i<x.re&&c>=x.c&&c<x.ce);
-        if(merge&&(merge.r!==i||merge.c!==c))continue;
-        const td=document.createElement("td");td.textContent=row[c].display;td.title=row[c].display;
+        // Row 4 is a dedicated per-column filter row; split vertical header merges only in the viewer.
+        if(i!==3&&merge&&(merge.r!==i||merge.c!==c))continue;
+        const td=document.createElement("td"),display=ledgerCellDisplay(m,row[c],i,c);
+        td.textContent=display;td.title=display;
         if(position>=0){td.dataset.r=position;td.dataset.c=c;}
-        if(merge){td.colSpan=merge.ce-merge.c;td.rowSpan=merge.re-merge.r;}
+        if(i!==3&&merge){td.colSpan=merge.ce-merge.c;td.rowSpan=Math.min(merge.re,3)-merge.r;}
+        if(i===3){
+          const content=document.createElement("div");content.className="ledger-sub-content";
+          const name=document.createElement("span");name.textContent=display;content.append(name);
+          const btn=document.createElement("button");btn.type="button";btn.className="ledger-col-filter"+(ledgerFilters.has(c)||ledgerSort?.col===c?" active":"");btn.textContent=ledgerSort?.col===c?(ledgerSort.dir===1?"↑":"↓"):"▾";btn.title=t("ledgerFilter")+" "+String.fromCharCode(65+c);btn.setAttribute("aria-label",btn.title);btn.addEventListener("click",()=>openLedgerFilter(c,btn));content.append(btn);td.replaceChildren(content);
+        }
         if(i>=4&&typeof row[c].value==="number")td.classList.add("ledger-number");
         tr.append(td);
       }parent.append(tr);
@@ -818,8 +828,7 @@
       ledgerWidths.forEach(w=>{const c=document.createElement("col");c.style.width=w+"px";cg.append(c);});table.append(cg);
       const head=document.createElement("thead"),letters=document.createElement("tr");letters.className="ledger-letter";
       for(let i=-1;i<m.n;i++){
-        const th=document.createElement("th");if(i>=0){const wrap=document.createElement("span");wrap.className="ledger-col-button";wrap.textContent=String.fromCharCode(65+i);
-          const btn=document.createElement("button");btn.type="button";btn.className="ledger-col-filter"+(ledgerFilters.has(i)||ledgerSort?.col===i?" active":"");btn.textContent=ledgerSort?.col===i?(ledgerSort.dir===1?"↑":"↓"):"▾";btn.title=t("ledgerFilter")+" "+String.fromCharCode(65+i);btn.setAttribute("aria-label",btn.title);btn.addEventListener("click",()=>openLedgerFilter(i));wrap.append(btn);th.append(wrap);
+        const th=document.createElement("th");if(i>=0){th.textContent=String.fromCharCode(65+i);
           const resize=document.createElement("span");resize.className="ledger-resize";resize.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();const x=e.clientX,w=ledgerWidths[i];resize.setPointerCapture(e.pointerId);resize.onpointermove=ev=>{ledgerWidths[i]=Math.max(60,Math.min(900,w+(ev.clientX-x)/zoomValue()));cg.children[i+1].style.width=ledgerWidths[i]+"px";};resize.onpointerup=resize.onpointercancel=()=>{resize.onpointermove=null;};});th.append(resize);
         }letters.append(th);
       }head.append(letters);
@@ -827,9 +836,9 @@
       const body=document.createElement("tbody");table.append(body);ledgerGrid.append(table);ledgerTable=table;ledgerHeader=head;ledgerBody=body;renderLedgerWindow(true);
     }
     function applyLedgerView(){closeLedgerFilter();ledgerGrid.scrollTop=0;renderLedgerViewer();}
-    function openLedgerFilter(c){
+    function openLedgerFilter(c,anchor){
       if(!ledgerOwner()||!ledgerModel)return;closeLedgerFilter();const panel=ledgerFilterPanel;panel.hidden=false;
-      const values=[...new Set(ledgerModel.rows.slice(4,-1).map(r=>r[c].display))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),chosen=new Set(ledgerFilters.get(c)||values);
+      const values=[...new Set(ledgerModel.rows.slice(4,-1).map((r,i)=>ledgerCellDisplay(ledgerModel,r[c],i+4,c)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),chosen=new Set(ledgerFilters.get(c)||values);
       const title=document.createElement("strong");title.textContent=t("ledgerFilter")+" "+String.fromCharCode(65+c)+" · "+(ledgerModel.rows[3][c].display||ledgerModel.rows[2][c].display);panel.append(title);
       const buttons=document.createElement("div");buttons.className="ledger-filter-actions";
       const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=t(label);b.onclick=fn;parent.append(b);return b;};
@@ -841,7 +850,7 @@
       const updateAll=()=>{all.checked=visible.length>0&&visible.every(v=>chosen.has(v));all.indeterminate=!all.checked&&visible.some(v=>chosen.has(v));};
       function draw(){const q=search.value.normalize("NFKC").toLowerCase();visible=values.filter(v=>(v||t("ledgerBlank")).normalize("NFKC").toLowerCase().includes(q));const frag=document.createDocumentFragment();for(const v of visible){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=chosen.has(v);cb.onchange=()=>{if(cb.checked)chosen.add(v);else chosen.delete(v);updateAll();};label.append(cb,document.createTextNode(v||t("ledgerBlank")));frag.append(label);}list.replaceChildren(frag);updateAll();}
       search.oninput=draw;all.onchange=()=>{for(const v of visible){if(all.checked)chosen.add(v);else chosen.delete(v);}draw();};
-      const footer=document.createElement("div");footer.className="ledger-filter-actions";button(footer,"ledgerApply",()=>{if(chosen.size===values.length)ledgerFilters.delete(c);else ledgerFilters.set(c,new Set(chosen));applyLedgerView();});button(footer,"ledgerCancel",closeLedgerFilter);panel.append(footer);draw();search.focus();
+      const footer=document.createElement("div");footer.className="ledger-filter-actions";button(footer,"ledgerApply",()=>{if(chosen.size===values.length)ledgerFilters.delete(c);else ledgerFilters.set(c,new Set(chosen));applyLedgerView();});button(footer,"ledgerCancel",closeLedgerFilter);panel.append(footer);draw();const v=ledgerViewer.getBoundingClientRect(),a=anchor.getBoundingClientRect();panel.style.left=Math.max(8,Math.min(a.left-v.left,v.width-panel.offsetWidth-8))+"px";panel.style.top=Math.max(8,Math.min(a.bottom-v.top+4,v.height-panel.offsetHeight-8))+"px";search.focus({preventScroll:true});
     }
     function openLedgerProject(project,focus){
       if(!ledgerOwner()||!cashDirectoryRows?.some(x=>x.project===project))return;
@@ -939,7 +948,7 @@
       for(const item of shown){
         const tr=document.createElement("tr"),project=document.createElement("td"),action=document.createElement("td"),link=document.createElement("a");
         project.textContent=item.project;const amount=directoryBalances.get(item.project),formatted=typeof amount==="number"?new Intl.NumberFormat(locale,{maximumFractionDigits:6}).format(amount):t("cashPermissionNoBalance");
-        if(ledgerOwner()&&item.url){const btn=document.createElement("button");btn.type="button";btn.className="ledger-open-row";btn.textContent=(typeof amount==="number"?formatted:t("cashDirectoryBalanceMissing"))+" ▦";btn.dataset.balance=typeof amount==="number"?(amount<0?"negative":"positive"):"unknown";btn.title=t("ledgerDirect");btn.addEventListener("click",()=>openLedgerProject(item.project,btn));action.append(btn);}
+        if(ledgerOwner()&&item.url){const btn=document.createElement("button");btn.type="button";btn.className="ledger-open-row";btn.textContent=typeof amount==="number"?formatted:t("cashPermissionNoBalance");btn.dataset.balance=typeof amount==="number"?(amount<0?"negative":"positive"):"unknown";btn.title=t("ledgerDirect");btn.addEventListener("click",()=>openLedgerProject(item.project,btn));action.append(btn);}
         else if(item.url){link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=typeof amount==="number"?formatted+" ↗":t("cashDirectoryBalanceMissing");link.dataset.balance=typeof amount==="number"?(amount<0?"negative":"positive"):"unknown";link.title=t("cashDirectoryOpen");action.append(link);}
         else{const value=document.createElement("span");value.textContent=formatted;value.style.fontWeight="600";action.append(value);}
         if(!cashDirectoryOwner){const date=document.createElement("small");date.style.display="block";date.style.color="#53677c";date.style.fontSize="10px";date.textContent=Number.isFinite(item.asOf)?new Date(item.asOf).toLocaleString(locale):t("cashPermissionNoBalance");action.append(date);}

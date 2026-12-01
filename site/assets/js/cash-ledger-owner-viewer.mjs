@@ -79,6 +79,10 @@ export function buildLedgerXlsx(model){
 }
 
 /** Local-only view operations. The source model and original total are never mutated. */
+// Zero movements are visually empty, but running balances and original totals remain explicit.
+export function ledgerCellDisplay(model,cell,i,c){
+ return i>=4&&i<model.rows.length-1&&c>=6&&c<model.n-1&&cell.value===0?"":cell.display;
+}
 export function ledgerMonth(cell){
  const s=String(cell?.display??"").trim().normalize("NFKC");
  let m=s.match(/^(\d{4})[-/.年](\d{1,2})(?:[-/.月]\d{1,2}日?)?(?:\s.*)?$/);
@@ -89,7 +93,8 @@ export function ledgerMonth(cell){
 }
 export function ledgerViewRows(model,{search="",filters=new Map(),month="",sort=null}={}){
  const total=model.rows.length-1;
- const out=matchingLedgerRows(model,search).filter(({row,i})=>i!==total&&(!month||ledgerMonth(row[0])===month)&&[...filters].every(([c,allowed])=>allowed.has(row[c].display)));
+ const q=String(search??"").trim().normalize("NFKC").toLowerCase();
+ const out=model.rows.map((row,i)=>({row,i})).slice(4,-1).filter(({row,i})=>(!q||row.some((cell,c)=>ledgerCellDisplay(model,cell,i,c).normalize("NFKC").toLowerCase().includes(q)))&&(!month||ledgerMonth(row[0])===month)&&[...filters].every(([c,allowed])=>allowed.has(ledgerCellDisplay(model,row[c],i,c))));
  if(sort&&Number.isInteger(sort.col)&&sort.col>=0&&sort.col<model.n){
   const c=sort.col,dir=sort.dir===-1?-1:1,collator=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
   const dateKey=cell=>{const month=ledgerMonth(cell),s=cell.display.trim();if(!month)return null;const a=s.match(/^\d{4}[-/.年]\d{1,2}[-/.月](\d{1,2})/),b=s.match(/^(\d{1,2})[-/.]\d{1,2}[-/.]\d{4}/);return month+"-"+String(a?.[1]||b?.[1]||"01").padStart(2,"0");};
