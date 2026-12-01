@@ -7,7 +7,7 @@
  */
 const {normalizeMirror,MIRROR_HEADER}=require('./cash-sync-multi-project-adapter.cjs');
 const {net}=require('./cash-sync-multi-project-core.cjs');
-const {presentationValues}=require('./cash-sync-design-fee.cjs');
+const {presentationValues,labPresentationValues}=require('./cash-sync-design-fee.cjs');
 const die=s=>{throw Object.assign(new Error(s),{statusCode:409})};
 const round=n=>Math.round(n*1e6)/1e6;
 const num=n=>n===''||n===undefined||n===null?0:Number(n);
@@ -110,7 +110,7 @@ function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
   // Read-only original backups retain the source classification. For
   // history-bound design fees only, allow their original (legacy) or corrected
   // DISPLAY bucket; the monetary total of each row remains unchanged.
-  const shown=record.origin==='HISTORY'?presentationValues(v):v;
+  const shown=record.origin==='HISTORY'?presentationValues(v):labPresentationValues(v);
   const allowed=[shown];
   if(shown!==v)allowed.push(v);
   if(!allowed.some(candidate=>candidate.slice(6,balanceIndex)
@@ -165,7 +165,7 @@ function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
   if((plan.corrections||[]).some(c=>c.id===b.sourceId))fresh[0]=b.values[0];
   // Normalize legacy allocation labels in the visible ledger only; preserve mirror and source values.
   if(['内部转出','内部转入','内部调拨','调剂转入','调剂转出'].includes(fresh[5]))fresh[5]='内部调剂';
-  const financial=b.origin==='HISTORY'?presentationValues(b.values):b.values;
+  const financial=b.origin==='HISTORY'?presentationValues(b.values):labPresentationValues(b.values);
   const vals=[...fresh,...financial.slice(6,balanceIndex)];
   if(vals.length!==balanceIndex)die('Sai số cột sổ dự án.');
   out.push({values:[...vals.map(cell),cashCell(rowFormula(i,foxconn,opening))]});

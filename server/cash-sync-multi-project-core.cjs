@@ -5,6 +5,7 @@
  * current source, expected history/mirror fingerprints and returned balances.
  */
 const {createHash}=require('node:crypto');
+const {labPresentationValues,isLabContractCode}=require('./cash-sync-design-fee.cjs');
 const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const fail=msg=>{throw Object.assign(new Error(msg),{code:'SYNC_REVIEW_REQUIRED'})};
 const round=x=>Math.round(x*1e6)/1e6;
@@ -58,14 +59,14 @@ function startMonthFromGoogle({history=[],mirror=[]}={}){
  return originalHasOctober||mirrorHasOctober?'2026-11':'2026-10';
 }
 const net=v=>round(v[6]-v.slice(7,14).reduce((n,m)=>n+m,0));
-const idSignature=v=>JSON.stringify([v[0],...v.slice(1,6).map(name),...v.slice(6)]);
+const idSignature=v=>JSON.stringify([v[0],...v.slice(1,6).map(name),...labPresentationValues(v).slice(6)]);
 // A backdated Oct/Nov posting may be missing from the ORIGINAL Google ledger.
 // Append it ONLY to machine-owned VIEW/MIRROR if there is no plausible
 // duplicate in original history or an earlier mirrored posting.
 // Balance proof is separately enforced against the independent monthly
 // Cash Control balance by the Production API. This check cannot authorize a
 // write by itself.
-const postingKey=v=>JSON.stringify([v[0],...v.slice(6,14)]);
+const postingKey=v=>JSON.stringify([v[0],...labPresentationValues(v).slice(6,14)]);
 const contractIpcKey=v=>{
  const contract=name(v[2]),ipc=name(v[4]);
  return contract&&ipc?JSON.stringify([v[0],contract,ipc]):'';
@@ -184,7 +185,9 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
         before.values[0]===current.values[0]&&
         before.values.slice(6).every((n,i)=>
           Math.abs(n-current.values[i+6])<0.000001);
-      if(financiallyIdentical){
+      // A LAB category-only repair must keep the contract, date, total and all other buckets.
+      const labEquivalent=isLabContractCode(before.values[2])&&name(before.values[2])===name(current.values[2])&&before.values[0]===current.values[0]&&labPresentationValues(before.values).slice(6).every((n,i)=>Math.abs(n-labPresentationValues(current.values)[i+6])<0.000001);
+      if(financiallyIdentical||labEquivalent){
         combinedMirror.push({...before,project:projectKey});
         continue;
       }
