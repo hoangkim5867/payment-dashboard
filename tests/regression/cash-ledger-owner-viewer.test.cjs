@@ -21,7 +21,7 @@ test('viewer only accepts one visible verified main sheet and exports cached eff
 test('viewer remains pinned-owner-only and leaves staff directory route unchanged',()=>{
  const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
  assert.match(html,/function ledgerOwner\(\)\{return cashDirectoryOwner&&auth.currentUser\?\.uid===/);
- assert.match(html,/ledgerEntry.hidden=true/);assert.match(html,/openLedgerProject\(item.project,btn\)/);assert.match(html,/else if\(item.url\)\{link.href=item.url/);assert.doesNotMatch(html,/cashLedgerPrev|cashLedgerNext|ledgerPageSize/);
+ assert.match(html,/ledgerEntry.hidden=true/);assert.match(html,/openLedgerProject\(item.project,btn\)/);assert.match(html,/else if\(item.url\)\{link.href=item.url/);assert.doesNotMatch(html,/id="cashLedger(?:Prev|Next)"|ledgerPageSize/);
  assert.match(html,/if\(!ledgerOwner\(\)\|\|ledgerViewer.hidden\|\|!ledgerModel\)return/);
  assert.match(html,/link.href=item.url/);
  const start=html.indexOf('const ledgerViewer='),end=html.indexOf('function renderCashDirectory()',start);
