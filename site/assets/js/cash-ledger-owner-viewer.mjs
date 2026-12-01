@@ -156,3 +156,10 @@ export function ledgerSelection(rows,range){
  for(let r=r0;r<=r1;r++){const line=[];for(let c=c0;c<=c1;c++){const cell=rows[r].row[c];if(cell.value!=="")count++;if(typeof cell.value==="number"&&Number.isFinite(cell.value)){numeric++;sum+=cell.value;}line.push(cell.display.replace(/[\t\r\n]/g," "));}lines.push(line.join("\t"));}
  return {count,numeric,sum,average:numeric?sum/numeric:0,tsv:lines.join("\n")};
 }
+
+/** Source-coordinate cell preview: filtering/sorting never renumbers the source address. */
+export function ledgerActiveCell(model,rows,range){
+ const p=range?.a,entry=p&&rows?.[p.r],cell=entry?.row?.[p?.c];
+ if(!model||!cell||!Number.isInteger(entry.i)||!Number.isInteger(p.c)||p.c<0||p.c>=model.n)return {address:"",text:""};
+ return {address:col(p.c)+(entry.i+1),text:ledgerCellDisplay(model,cell,entry.i,p.c)};
+}

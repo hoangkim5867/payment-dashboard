@@ -121,3 +121,17 @@ test('ledger chrome is compact and normal status is time only; selection shows s
  assert.ok(toolbar.includes('id="cashLedgerDownload"'));
  assert.ok(html.includes('ledgerStatus.dataset.error'));
 });
+
+test('footer cell preview uses source coordinate and complete visible text after filtering/sorting',async()=>{
+ const {parseLedgerGrid,ledgerActiveCell,ledgerViewRows}=await import(modulePath);
+ const m=parseLedgerGrid(sample(),'TEST','TEST'),copy=structuredClone(m.rows[4]);
+ copy[1]={value:'LONG COMPANY NAME THAT DOES NOT FIT',display:'LONG COMPANY NAME THAT DOES NOT FIT'};
+ copy[6]={value:200,display:'200'};m.rows.splice(5,0,copy);
+ const rows=ledgerViewRows(m,{sort:{col:6,dir:-1}});
+ assert.deepEqual(ledgerActiveCell(m,rows,{a:{r:0,c:1},b:{r:1,c:2}}),{address:'B6',text:'LONG COMPANY NAME THAT DOES NOT FIT'});
+ assert.deepEqual(ledgerActiveCell(m,rows,null),{address:'',text:''});
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ assert.ok(html.includes('id="cashLedgerCellValue" type="text" readonly'));
+ assert.ok(html.includes('ledgerActiveCell(ledgerModel,ledgerRows,ledgerRange)'));
+ assert.ok(html.includes('ledgerCellValue.value="";ledgerCellValue.removeAttribute("title")'));
+});

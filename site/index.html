@@ -136,7 +136,14 @@
     #cashLedgerViewer .ledger-filter input[type="checkbox"]{appearance:auto;accent-color:#18764c;flex:0 0 15px;width:15px;height:15px;min-width:0;max-width:none;margin:0;padding:0;cursor:pointer}
     .ledger-filter-footer{justify-content:flex-end;border-top:1px solid #e9eeeb;padding:10px 12px}
     #cashLedgerViewer .ledger-filter-footer .ledger-apply{background:#20784e;color:white;border-color:#20784e;min-width:86px}
-    #cashLedgerStats{margin-left:auto;font-variant-numeric:tabular-nums}
+    #cashLedgerStats{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;flex:0 0 auto}
+    .ledger-cell-preview{flex:1 1 120px;display:flex;align-items:center;min-width:0;height:28px;border:1px solid #d5ded8;border-radius:5px;background:#fff;overflow:hidden}
+    .ledger-cell-address{flex:0 0 auto;min-width:50px;padding:0 7px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;color:#45635b;line-height:26px;border-right:1px solid #e0e7e2}
+    .ledger-cell-fx{flex:0 0 auto;padding:0 7px;color:#658476;font:italic 14px Georgia,serif;line-height:26px}
+    #cashLedgerViewer #cashLedgerCellValue{flex:1 1 0;min-width:0;max-width:none;width:0;height:26px;padding:3px 7px;border:0;border-radius:0;background:transparent;font-size:12px;line-height:20px;color:#253d32;outline-offset:-2px}
+    #cashLedgerCellValue::placeholder{color:#88978f}
+    .ledger-bottom{flex-wrap:nowrap}
+    @media(max-width:520px){.ledger-cell-address{min-width:36px;padding:0 4px}.ledger-cell-fx{padding:0 4px}#cashLedgerStats{font-size:11px}.ledger-bottom{gap:4px}}
     .cash-directory-table button.ledger-open-row{border:0;background:none;cursor:pointer;padding:0;color:#087b4b;font:inherit;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
     .cash-directory-table button.ledger-open-row:hover{text-decoration:underline}
     .cash-directory-table button.ledger-open-row[data-balance="negative"]{color:#b42318}
@@ -249,7 +256,7 @@
       <section id="cashLedgerViewer" hidden aria-labelledby="cashLedgerViewerTitle">
         <div class="ledger-top"><button id="cashLedgerBack" type="button" data-i18n="ledgerBack">← Quay lại</button><div id="cashLedgerViewerTitle" class="ledger-brand" data-i18n="ledgerTitle">Sổ dòng tiền</div><div class="ledger-tools"><select id="cashLedgerProject" aria-label="Project"></select><button id="cashLedgerLoad" type="button" data-i18n="ledgerServerRefresh">Làm mới</button><button id="cashLedgerGoogleFallback" type="button" hidden data-i18n="ledgerRead">Đọc bằng Google cá nhân</button><input id="cashLedgerSearch" type="search" data-i18n-placeholder="ledgerSearch" autocomplete="off" disabled placeholder="Tìm nội dung..."><select id="cashLedgerMonth" aria-label="Month" disabled></select><div class="ledger-zoom"><button id="cashLedgerZoomOut" type="button" aria-label="Zoom out">−</button><select id="cashLedgerZoom" aria-label="Zoom"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option><option value="140">140%</option><option value="150">150%</option><option value="160">160%</option><option value="170">170%</option><option value="180">180%</option><option value="190">190%</option><option value="200">200%</option></select><button id="cashLedgerZoomIn" type="button" aria-label="Zoom in">+</button></div><button id="cashLedgerClear" type="button" disabled data-i18n="ledgerClear">Xóa lọc</button><a id="cashLedgerOriginal" hidden target="_blank" rel="noopener noreferrer" data-i18n="ledgerOriginal">Google gốc ↗</a></div><div class="ledger-end"><span id="cashLedgerStatus" class="ledger-status" role="status"></span><button id="cashLedgerDownload" type="button" class="ledger-primary" disabled data-i18n="ledgerDownload">Tải Excel</button></div></div>
         <div class="ledger-filter" id="cashLedgerFilter" hidden></div><div class="ledger-grid" id="cashLedgerGrid" tabindex="0"></div>
-        <div class="ledger-bottom"><span id="cashLedgerTab" class="ledger-tab">—</span><span id="cashLedgerStats" role="status"></span><button id="cashLedgerCopy" type="button" disabled data-i18n="ledgerCopy">Sao chép ô</button></div>
+        <div class="ledger-bottom"><span id="cashLedgerTab" class="ledger-tab">—</span><div class="ledger-cell-preview"><span id="cashLedgerCellAddress" class="ledger-cell-address">—</span><span class="ledger-cell-fx" aria-hidden="true">ƒx</span><input id="cashLedgerCellValue" type="text" readonly spellcheck="false" autocomplete="off" data-i18n-placeholder="ledgerCellPreview" placeholder="Nội dung ô đang chọn"></div><span id="cashLedgerStats" role="status"></span><button id="cashLedgerCopy" type="button" disabled data-i18n="ledgerCopy">Sao chép ô</button></div>
       </section>
     </div>
   </section>
@@ -325,7 +332,7 @@
     })();
   </script>
   <script type="module">
-    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth} from "./assets/js/cash-ledger-owner-viewer.mjs";
+    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth,ledgerActiveCell} from "./assets/js/cash-ledger-owner-viewer.mjs";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
     import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc,getDocs,where } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
@@ -373,9 +380,9 @@
       en:{ledgerServerRefresh:"Refresh",ledgerRead:"Read with personal Google account",ledgerServerMissing:"Google service account is not configured. Owner may use personal Google access as before.",ledgerServerDenied:"Service account is not authorized for this ledger or authentication failed.",ledgerServerInvalid:"Unverified standard ledger or data limit exceeded."}
     };
     const ledgerGridLabels={
-      vi:{ledgerClear:"Xóa lọc",ledgerOriginal:"Google gốc ↗",ledgerCopy:"Sao chép ô",ledgerAllMonths:"Tất cả tháng",ledgerAsc:"Tăng dần ↑",ledgerDesc:"Giảm dần ↓",ledgerApply:"Áp dụng",ledgerCancel:"Hủy",ledgerAllValues:"Chọn tất cả kết quả",ledgerBlank:"(Trống)",ledgerFilterSearch:"Tìm giá trị...",ledgerOriginalTotal:"Tổng gốc (không đổi theo lọc)",ledgerCount:"Đếm",ledgerSum:"Tổng",ledgerAverage:"TB",ledgerFilter:"Lọc cột",ledgerCopied:"Đã sao chép",ledgerHint:"Chọn dự án để đọc sổ.",ledgerDirect:"Mở sổ Excel"},
-      zh:{ledgerClear:"清除筛选",ledgerOriginal:"Google 原表 ↗",ledgerCopy:"复制单元格",ledgerAllMonths:"全部月份",ledgerAsc:"升序 ↑",ledgerDesc:"降序 ↓",ledgerApply:"应用",ledgerCancel:"取消",ledgerAllValues:"全选搜索结果",ledgerBlank:"(空白)",ledgerFilterSearch:"搜索值...",ledgerOriginalTotal:"原表合计（不随筛选变化）",ledgerCount:"计数",ledgerSum:"求和",ledgerAverage:"平均",ledgerFilter:"列筛选",ledgerCopied:"已复制",ledgerHint:"选择项目读取台账。",ledgerDirect:"查看 Excel 台账"},
-      en:{ledgerClear:"Clear filters",ledgerOriginal:"Original Google ↗",ledgerCopy:"Copy cells",ledgerAllMonths:"All months",ledgerAsc:"Ascending ↑",ledgerDesc:"Descending ↓",ledgerApply:"Apply",ledgerCancel:"Cancel",ledgerAllValues:"Select all results",ledgerBlank:"(Blank)",ledgerFilterSearch:"Find values...",ledgerOriginalTotal:"Original total (unchanged by filters)",ledgerCount:"Count",ledgerSum:"Sum",ledgerAverage:"Average",ledgerFilter:"Filter column",ledgerCopied:"Copied",ledgerHint:"Select a project to read its ledger.",ledgerDirect:"Open Excel ledger"}
+      vi:{ledgerCellPreview:"Nội dung ô đang chọn",ledgerClear:"Xóa lọc",ledgerOriginal:"Google gốc ↗",ledgerCopy:"Sao chép ô",ledgerAllMonths:"Tất cả tháng",ledgerAsc:"Tăng dần ↑",ledgerDesc:"Giảm dần ↓",ledgerApply:"Áp dụng",ledgerCancel:"Hủy",ledgerAllValues:"Chọn tất cả kết quả",ledgerBlank:"(Trống)",ledgerFilterSearch:"Tìm giá trị...",ledgerOriginalTotal:"Tổng gốc (không đổi theo lọc)",ledgerCount:"Đếm",ledgerSum:"Tổng",ledgerAverage:"TB",ledgerFilter:"Lọc cột",ledgerCopied:"Đã sao chép",ledgerHint:"Chọn dự án để đọc sổ.",ledgerDirect:"Mở sổ Excel"},
+      zh:{ledgerCellPreview:"所选单元格内容",ledgerClear:"清除筛选",ledgerOriginal:"Google 原表 ↗",ledgerCopy:"复制单元格",ledgerAllMonths:"全部月份",ledgerAsc:"升序 ↑",ledgerDesc:"降序 ↓",ledgerApply:"应用",ledgerCancel:"取消",ledgerAllValues:"全选搜索结果",ledgerBlank:"(空白)",ledgerFilterSearch:"搜索值...",ledgerOriginalTotal:"原表合计（不随筛选变化）",ledgerCount:"计数",ledgerSum:"求和",ledgerAverage:"平均",ledgerFilter:"列筛选",ledgerCopied:"已复制",ledgerHint:"选择项目读取台账。",ledgerDirect:"查看 Excel 台账"},
+      en:{ledgerCellPreview:"Selected cell contents",ledgerClear:"Clear filters",ledgerOriginal:"Original Google ↗",ledgerCopy:"Copy cells",ledgerAllMonths:"All months",ledgerAsc:"Ascending ↑",ledgerDesc:"Descending ↓",ledgerApply:"Apply",ledgerCancel:"Cancel",ledgerAllValues:"Select all results",ledgerBlank:"(Blank)",ledgerFilterSearch:"Find values...",ledgerOriginalTotal:"Original total (unchanged by filters)",ledgerCount:"Count",ledgerSum:"Sum",ledgerAverage:"Average",ledgerFilter:"Filter column",ledgerCopied:"Copied",ledgerHint:"Select a project to read its ledger.",ledgerDirect:"Open Excel ledger"}
     };
     Object.keys(ledgerLabels).forEach(lang=>Object.assign(I18N[lang],ledgerLabels[lang],ledgerServerLabels[lang],ledgerGridLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
@@ -783,6 +790,7 @@
       }catch{finish("cashDirectoryBalanceError");}
     });
     const ledgerViewer=document.getElementById("cashLedgerViewer"),ledgerEntry=document.getElementById("cashLedgerPreviewEntry"),ledgerOpen=document.getElementById("cashLedgerPreviewOpen"),ledgerBack=document.getElementById("cashLedgerBack"),ledgerProject=document.getElementById("cashLedgerProject"),ledgerLoad=document.getElementById("cashLedgerLoad"),ledgerFallback=document.getElementById("cashLedgerGoogleFallback"),ledgerDownload=document.getElementById("cashLedgerDownload"),ledgerSearch=document.getElementById("cashLedgerSearch"),ledgerGrid=document.getElementById("cashLedgerGrid"),ledgerStatus=document.getElementById("cashLedgerStatus"),ledgerTab=document.getElementById("cashLedgerTab");
+    const ledgerCellAddress=document.getElementById("cashLedgerCellAddress"),ledgerCellValue=document.getElementById("cashLedgerCellValue");
     const ledgerMonthSelect=document.getElementById("cashLedgerMonth"),ledgerZoom=document.getElementById("cashLedgerZoom"),ledgerClear=document.getElementById("cashLedgerClear"),ledgerFilterPanel=document.getElementById("cashLedgerFilter"),ledgerStats=document.getElementById("cashLedgerStats"),ledgerCopy=document.getElementById("cashLedgerCopy"),ledgerOriginal=document.getElementById("cashLedgerOriginal");
     let ledgerModel=null,ledgerGeneration=0,ledgerBusy=false,ledgerMessage="ledgerHint",ledgerFallbackAllowed=false;
     let ledgerFilters=new Map(),ledgerSort=null,ledgerMonthValue="",ledgerWidths=[],ledgerRows=[],ledgerRange=null,ledgerDrag=false,ledgerBody=null,ledgerTable=null,ledgerHeader=null,ledgerWindow="",ledgerFocus=null,ledgerRAF=0;
@@ -790,7 +798,7 @@
     function ledgerOwner(){return cashDirectoryOwner&&auth.currentUser?.uid==="HTx2QuATHxh8zgAawwreg88w65M2"&&!cashDirectoryModal.hidden;}
     function ledgerCanOpen(project){return !!(cashDirectoryAllowed&&auth.currentUser&&!cashDirectoryModal.hidden&&cashDirectoryRows?.some(x=>x.project===project&&(ledgerOwner()||x.mode==="sheet")));}
     function closeLedgerFilter(){ledgerFilterPanel.hidden=true;ledgerFilterPanel.replaceChildren();}
-    function resetLedger(){++ledgerGeneration;ledgerModel=null;ledgerBusy=false;ledgerFallbackAllowed=false;ledgerMessage="ledgerHint";ledgerSearch.value="";ledgerFilters.clear();ledgerSort=null;ledgerMonthValue="";ledgerWidths=[];ledgerRows=[];ledgerRange=null;ledgerDrag=false;ledgerBody=ledgerTable=ledgerHeader=null;ledgerWindow="";cancelAnimationFrame(ledgerRAF);ledgerRAF=0;closeLedgerFilter();ledgerGrid.replaceChildren();ledgerStatus.textContent="";ledgerTab.textContent="—";ledgerStats.textContent="";ledgerCopy.disabled=true;ledgerGrid.scrollTop=0;ledgerGrid.scrollLeft=0;}
+    function resetLedger(){++ledgerGeneration;ledgerModel=null;ledgerBusy=false;ledgerFallbackAllowed=false;ledgerMessage="ledgerHint";ledgerSearch.value="";ledgerFilters.clear();ledgerSort=null;ledgerMonthValue="";ledgerWidths=[];ledgerRows=[];ledgerRange=null;ledgerDrag=false;ledgerBody=ledgerTable=ledgerHeader=null;ledgerWindow="";cancelAnimationFrame(ledgerRAF);ledgerRAF=0;closeLedgerFilter();ledgerGrid.replaceChildren();ledgerStatus.textContent="";ledgerTab.textContent="—";ledgerStats.textContent="";ledgerCellAddress.textContent="—";ledgerCellValue.value="";ledgerCellValue.removeAttribute("title");ledgerCopy.disabled=true;ledgerGrid.scrollTop=0;ledgerGrid.scrollLeft=0;}
     function setLedgerFullscreen(open){
       cashDirectoryModal.classList.toggle("ledger-fullscreen",open);
       document.documentElement.classList.toggle("cash-ledger-fullscreen",open);
@@ -802,6 +810,9 @@
       const s=ledgerSelection(ledgerRows,ledgerRange),fmt=v=>new Intl.NumberFormat(currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN",{maximumFractionDigits:6}).format(v);
       ledgerCopy.disabled=!ledgerRange;
       ledgerStats.textContent=ledgerRange&&s.numeric?t("ledgerSum")+": "+fmt(s.sum):"";
+      const cell=ledgerActiveCell(ledgerModel,ledgerRows,ledgerRange);ledgerCellAddress.textContent=cell.address||"—";
+      if(ledgerCellValue.value!==cell.text){ledgerCellValue.value=cell.text;ledgerCellValue.scrollLeft=0;ledgerCellValue.setSelectionRange(0,0);}
+      ledgerCellValue.title=cell.text;ledgerCellValue.setAttribute("aria-label",t("ledgerCellPreview")+(cell.address?" "+cell.address:""));
     }
     function paintLedgerRange(){
       ledgerBody?.querySelectorAll("td[data-r]").forEach(td=>{const r=+td.dataset.r,c=+td.dataset.c,a=ledgerRange?.a,b=ledgerRange?.b;td.classList.toggle("ledger-selected",!!a&&r>=Math.min(a.r,b.r)&&r<=Math.max(a.r,b.r)&&c>=Math.min(a.c,b.c)&&c<=Math.max(a.c,b.c));});
