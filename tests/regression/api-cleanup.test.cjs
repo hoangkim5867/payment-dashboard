@@ -74,6 +74,33 @@ test('cash permission preview projects only draft grants and never returns actua
  assert.equal(preview(rows,draft,'').length,0);
  const code=html.slice(html.indexOf('const cashPermissionToggle='),html.indexOf('const legacyDirectoryTabs='));
  assert.doesNotMatch(code,/setDoc\(|updateDoc\(|addDoc\(|writeBatch\(|runTransaction\(|onSnapshot\(/);
- assert.match(code,/if\(!cashDirectoryAllowed\|\|!auth.currentUser/);
+ assert.match(code,/if\(!cashDirectoryOwner\|\|!auth.currentUser/);
  assert.match(html,/id="cashDirectoryTrigger" data-private-card hidden/);
+});
+
+test('cash directory server signs grants for one UID and strips URL for balance-only',()=>{
+ const {signGrant,readGrant,staffRows}=require('../../server/cash-directory-access.cjs');
+ const key=Buffer.alloc(32,11),now=1800000000000;
+ const projects=[{project:'A',url:'private-a'},{project:'B',url:'private-b'},{project:'C',url:'private-c'}];
+ const grant=[{project:'A',mode:'balance',balance:0,asOf:now},{project:'B',mode:'sheet',balance:-10,asOf:now}];
+ const raw=signGrant('staff1',grant,projects,key,now);
+ assert.deepEqual(staffRows(readGrant(raw,'staff1',projects,key,now),projects),[{...grant[0]},{...grant[1],url:'private-b'}]);
+ assert.deepEqual(readGrant(raw,'staff2',projects,key,now),[]);
+ assert.deepEqual(readGrant(raw.replace('"balance":0','"balance":99'),'staff1',projects,key,now),[]);
+ assert.deepEqual(readGrant(JSON.stringify({v:1,grants:grant}),'staff1',projects,key,now),[]);
+ assert.throws(()=>signGrant('staff1',[{project:'unknown',mode:'sheet',balance:null,asOf:null}],projects,key,now));
+});
+test('cash directory staff may only read own signed rows and cannot save permissions',async()=>{
+ const {handleDirectory,signGrant}=require('../../server/cash-directory-access.cjs');
+ const env={CASH_DIRECTORY_GRANT_HMAC:'11'.repeat(32)},key=Buffer.from(env.CASH_DIRECTORY_GRANT_HMAC,'hex'),now=1800000000000;
+ const projects=[{project:'A',url:'private-a'},{project:'B',url:'private-b'}],config={project:'demo-project',uid:'owner1'};
+ const raw=signGrant('staff1',[{project:'A',mode:'balance',balance:5,asOf:now}],projects,key,now);
+ const jwt='a.'+Buffer.from(JSON.stringify({sub:'staff1'})).toString('base64url')+'.b';
+ const calls=[];
+ const fetcher=async(url)=>{calls.push(url);return {ok:true,json:async()=>({name:'projects/demo-project/databases/(default)/documents/authUsers/staff1',updateTime:'2026-12-01T00:00:00Z',fields:{role:{stringValue:'staff'},cashDirectoryGrantV1:{stringValue:raw}}})}};
+ const verifyToken=async(token,c)=>{assert.equal(c.uid,'staff1');assert.equal(c.project,'demo-project')};
+ const base={jwt,config,env,projects,fetcher,verifyToken,now};
+ assert.deepEqual(await handleDirectory(base),{owner:false,projects:[{project:'A',mode:'balance',balance:5,asOf:now}]});
+ await assert.rejects(handleDirectory({...base,body:{action:'save_permissions',changes:[]}}),e=>e.statusCode===403);
+ assert.ok(calls.every(u=>u.endsWith('/authUsers/staff1')));
 });

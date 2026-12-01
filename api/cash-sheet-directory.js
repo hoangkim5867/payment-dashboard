@@ -1,7 +1,8 @@
 'use strict';
 // Read-only directory; links are never included in publicly served site assets.
 // Use the same pinned Firebase owner identity as the production cash-sync API.
-const {readConfig,verifyFirebaseAdminToken}=require('../server/cash-sync-guard.cjs');
+const {readConfig}=require('../server/cash-sync-guard.cjs');
+const {handleDirectory}=require('../server/cash-directory-access.cjs');
 const projects=Object.freeze([
   {
     "project": "289",
@@ -159,9 +160,10 @@ module.exports=async function handler(req,res){
     if(process.env.VERCEL_ENV!=='production')return res.status(403).json({error:'Access denied.'});
     const config=readConfig(process.env);
     if(config.project!=='cscecmep-payment')return res.status(403).json({error:'Access denied.'});
-    await verifyFirebaseAdminToken(String(req.headers['x-firebase-id-token']||''),config);
-    return res.status(200).json({projects});
+    const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
+    const result=await handleDirectory({jwt:String(req.headers['x-firebase-id-token']||''),body,config,env:process.env,projects});
+    return res.status(200).json(result);
   }catch(error){
-    return res.status(error?.statusCode===503?503:403).json({error:'Directory unavailable or access denied.'});
+    return res.status([409,503].includes(error?.statusCode)?error.statusCode:403).json({error:'Directory unavailable or access denied.'});
   }
 };
