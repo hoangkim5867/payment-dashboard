@@ -835,7 +835,7 @@
       const anchor=e.shiftKey&&ledgerAxisAnchor?.axis===axis?ledgerAxisAnchor.index:index;
       const base=toggle?new Set(previous):new Set();if(toggle&&previous.has(index)&&!e.shiftKey)base.delete(index);else for(const i of ledgerAxisRange(order,anchor,index))base.add(i);
       setAxisSelected(axis,base);axisSelected(axis==="col"?"row":"col").clear();
-      ledgerRange=null;ledgerDrag=false;ledgerAxisAnchor={axis,index:anchor};ledgerAxisDrag={axis,anchor,base:toggle?new Set(previous):new Set(),start:index};paintLedgerRange();
+      ledgerRange=null;ledgerDrag=false;ledgerAxisAnchor={axis,index:anchor};ledgerAxisDrag={axis,anchor,base:toggle?new Set(previous):new Set(),start:index,last:index};paintLedgerRange();
     }
     function applyLedgerRowHeight(tr,index){
       const h=ledgerHeights.get(index);if(h===undefined){tr.removeAttribute("data-custom-height");tr.style.removeProperty("--ledger-row-height");}
@@ -853,9 +853,9 @@
         if(e.button!==0||!ledgerModel)return;e.preventDefault();e.stopPropagation();
         const selected=axisSelected(axis),targets=ledgerResizeTargets(selected,index,ledgerAxisOrder(axis)),initial=axis==="col"?ledgerWidths[index]:ledgerHeight(index),start=axis==="col"?e.clientX:e.clientY;
         ledgerAxisDrag=null;ledgerDrag=false;ledgerSizing={axis};ledgerGrid.classList.add(axis==="col"?"ledger-resizing-cols":"ledger-resizing-rows");
-        resize.setPointerCapture(e.pointerId);
-        resize.onpointermove=ev=>{const delta=((axis==="col"?ev.clientX:ev.clientY)-start)/zoomValue();apply(targets,initial+delta,false);};
-        const done=()=>{resize.onpointermove=null;resize.onpointerup=null;resize.onpointercancel=null;resize.onlostpointercapture=null;ledgerSizing=null;ledgerGrid.classList.remove("ledger-resizing-cols","ledger-resizing-rows");renderLedgerWindow(true);};
+        resize.setPointerCapture(e.pointerId);let moved=false;
+        resize.onpointermove=ev=>{const delta=((axis==="col"?ev.clientX:ev.clientY)-start)/zoomValue();if(!moved&&Math.abs(delta)<1)return;moved=true;apply(targets,initial+delta,false);};
+        const done=()=>{resize.onpointermove=null;resize.onpointerup=null;resize.onpointercancel=null;resize.onlostpointercapture=null;ledgerSizing=null;ledgerGrid.classList.remove("ledger-resizing-cols","ledger-resizing-rows");if(moved)renderLedgerWindow(true);};
         resize.onpointerup=resize.onpointercancel=resize.onlostpointercapture=done;
       });
       resize.addEventListener("dblclick",e=>{e.preventDefault();e.stopPropagation();const targets=ledgerResizeTargets(axisSelected(axis),index,ledgerAxisOrder(axis));apply(targets,0,true);renderLedgerWindow(true);});
@@ -909,7 +909,7 @@
       const m=ledgerModel;if(!ledgerWidths.length)ledgerWidths=[...m.widths];
       const months=[...new Set(m.rows.slice(4,-1).map(r=>ledgerMonth(r[0])).filter(Boolean))].sort().reverse();
       monthOptions.push(...months.map(v=>new Option(v,v)));ledgerMonthSelect.replaceChildren(...monthOptions);ledgerMonthSelect.value=ledgerMonthValue;
-      ledgerRows=ledgerViewRows(m,{search:ledgerSearch.value,filters:ledgerFilters,month:ledgerMonthValue,sort:ledgerSort});ledgerOffsets=ledgerRowOffsets(ledgerRows,ledgerHeights,ledgerRowHeight);ledgerSelectedRows=new Set([...ledgerSelectedRows].filter(i=>ledgerAxisOrder("row").includes(i)));
+      ledgerRows=ledgerViewRows(m,{search:ledgerSearch.value,filters:ledgerFilters,month:ledgerMonthValue,sort:ledgerSort});ledgerOffsets=ledgerRowOffsets(ledgerRows,ledgerHeights,ledgerRowHeight);const visibleRows=new Set(ledgerAxisOrder("row"));ledgerSelectedRows=new Set([...ledgerSelectedRows].filter(i=>visibleRows.has(i)));if(ledgerAxisAnchor?.axis==="row"&&!visibleRows.has(ledgerAxisAnchor.index))ledgerAxisAnchor=null;
       if(!ledgerMessage){const stamp=new Date(m.at),locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";ledgerStatus.textContent=stamp.toLocaleTimeString(locale,{hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit"});ledgerStatus.title=stamp.toLocaleString(locale);}
       const table=document.createElement("table"),cg=document.createElement("colgroup"),fixed=document.createElement("col");const syncWidth=()=>{table.style.width=(44+ledgerWidths.reduce((a,b)=>a+b,0))+"px";};syncWidth();fixed.style.width="44px";cg.append(fixed);
       ledgerWidths.forEach(w=>{const c=document.createElement("col");c.style.width=w+"px";cg.append(c);});table.append(cg);
@@ -956,7 +956,7 @@
     document.getElementById("cashLedgerZoomIn").onclick=()=>{ledgerZoom.value=String(Math.min(200,+ledgerZoom.value+10));applyLedgerZoom();};
     const cellPoint=el=>{const td=el?.closest?.("td[data-r][data-c]");return td&&ledgerGrid.contains(td)?{r:+td.dataset.r,c:+td.dataset.c}:null;};
     ledgerGrid.addEventListener("pointerdown",e=>{if(e.button!==0||!ledgerCanOpen(ledgerProject.value))return;const header=e.target.closest("th[data-axis]");if(header){e.preventDefault();ledgerGrid.focus({preventScroll:true});beginLedgerAxis(e,header.dataset.axis,+header.dataset.index);return;}const p=cellPoint(e.target);if(!p)return;e.preventDefault();ledgerGrid.focus({preventScroll:true});clearLedgerAxes();ledgerDrag=true;ledgerRange={a:e.shiftKey&&ledgerRange?ledgerRange.a:p,b:p};paintLedgerRange();});
-    ledgerGrid.addEventListener("pointermove",e=>{if(ledgerAxisDrag){const h=e.target.closest("th[data-axis]"),d=ledgerAxisDrag;if(h?.dataset.axis===d.axis&&+h.dataset.index!==d.start){setAxisSelected(d.axis,new Set([...d.base,...ledgerAxisRange(ledgerAxisOrder(d.axis),d.anchor,+h.dataset.index)]));paintLedgerRange();}return;}if(!ledgerDrag)return;const p=cellPoint(e.target);if(p&&ledgerRange){ledgerRange.b=p;paintLedgerRange();}});
+    ledgerGrid.addEventListener("pointermove",e=>{if(ledgerAxisDrag){const h=document.elementFromPoint(e.clientX,e.clientY)?.closest("th[data-axis]"),d=ledgerAxisDrag;if(h?.dataset.axis===d.axis&&+h.dataset.index!==d.last){d.last=+h.dataset.index;setAxisSelected(d.axis,new Set([...d.base,...ledgerAxisRange(ledgerAxisOrder(d.axis),d.anchor,d.last)]));paintLedgerRange();}return;}if(!ledgerDrag)return;const p=cellPoint(e.target);if(p&&ledgerRange){ledgerRange.b=p;paintLedgerRange();}});
     window.addEventListener("pointerup",()=>{ledgerDrag=false;ledgerAxisDrag=null;});window.addEventListener("pointercancel",()=>{ledgerDrag=false;ledgerAxisDrag=null;});
     ledgerGrid.addEventListener("keydown",e=>{if(!ledgerRange||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const p={r:Math.max(0,Math.min(ledgerRows.length-1,ledgerRange.b.r+(e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0))),c:Math.max(0,Math.min(ledgerModel.n-1,ledgerRange.b.c+(e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0)))};ledgerRange={a:e.shiftKey?ledgerRange.a:p,b:p};paintLedgerRange();ledgerBody?.querySelector('td[data-r="'+p.r+'"][data-c="'+p.c+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});});
     ledgerGrid.addEventListener("copy",e=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;e.clipboardData.setData("text/plain",ledgerSelection(ledgerRows,ledgerRange).tsv);e.preventDefault();});
