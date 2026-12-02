@@ -195,17 +195,24 @@ test('ELYSIAN owner-confirmed mixed historical repayment and Q3 tax split only i
  const value=c=>c.userEnteredValue?.numberValue??c.userEnteredValue?.stringValue??'';
  const values=out.map(r=>r.values.map(value));
  assert.equal(out.length,7);
- assert.equal(values[4][6],5700000000);
- assert.equal(values[4][10],0);
- assert.equal(values[5][6],0);
- assert.equal(values[5][10],337680598);
- assert.equal(values[5][5],'职工薪酬');
- assert.equal(values[5][3],'2026年第3季度个人所得税');
- values[4][13]=20883343878;
+ assert.equal(values[4][0],'2026-10-20');
+ assert.equal(values[4][6],0);
+ assert.equal(values[4][10],337680598);
+ assert.equal(values[4][5],'职工薪酬');
+ assert.equal(values[4][3],'2026年第3季度个人所得税');
+ assert.equal(values[5][6],5700000000);
+ assert.equal(values[5][10],0);
+ values[4][13]=14845663280;
  values[5][13]=20545663280;
  values[6]=total;
  const formulas=out.map(r=>[r.values[13]?.userEnteredValue?.formulaValue||'']);
  assert.equal(human.verifyHumanView(values,formulas,plan,{project:'ELYSIAN'}),true);
+ const priorTax=[...values[4]];priorTax[0]='2026-10-26';priorTax[13]=20545663280;
+ const priorReceipt=[...values[5]];priorReceipt[13]=20883343878;
+ const prior=[...head,priorReceipt,priorTax,total];
+ assert.equal(human.verifyHumanView(prior,formulas,plan,{project:'ELYSIAN'}),true);
+ const migrated=human.humanRows(plan,plan,prior,{project:'ELYSIAN'});
+ assert.equal(value(migrated[4].values[0]),'2026-10-20');
  values[5][1]='用户自定义';
  const again=human.humanRows(plan,plan,values,{project:'ELYSIAN'});
  assert.equal(value(again[5].values[1]),'用户自定义');
@@ -215,8 +222,32 @@ test('ELYSIAN owner-confirmed mixed historical repayment and Q3 tax split only i
  assert.deepEqual(history,original);
  assert.equal(plan.mirrorNext.length,0);
  const octSource={id:'ELYSIAN:expense:manual_PIT',project:'ELYSIAN',month:'2026-10',
-  values:['2026-10-26','个人所得税','','2026年第3季度个人所得税','','职工薪酬',0,0,0,0,337680598,0,0,0]};
+  values:['2026-10-20','个人所得税','','2026年第3季度个人所得税','','职工薪酬',0,0,0,0,337680598,0,0,0]};
  const replay=core.planMonth({project:'ELYSIAN',month:'2026-10',source:[octSource],history});
  assert.equal(replay.status,'REVIEW_REQUIRED');
  assert.equal(replay.reviews[0].reason,'ELYSIAN_CONFIRMED_HISTORIC_SPLIT_ALREADY_PRESENT');
+});
+
+test('CN8-2 confirmed receipt moves from historical fee to existing IPC01 row without changing totals',()=>{
+ const history=Array.from({length:8},()=>[]);
+ const fee=['2026-07-10','授信额度使用费','授信额度使用费','授信额度使用费','','財務費用',13028162680,0,0,0,0,263195206,0,12479495084];
+ const receipt=['2026-07-21','内部结算 IPC01','内部结算','内部结算','','收款',0,0,0,0,0,0,0,12479495084];
+ history.push(fee,receipt);const original=structuredClone(history);
+ const plan=core.planMonth({project:'CN8-2',month:'2026-11',source:[],history});
+ const head=[['CN8-2项目现金流明细表'],[],['日期','','','','','','','','','','','','','余额'],[]];
+ const total=['合计','','','','','',13028162680,0,0,0,0,263195206,0,12479495084];
+ const old=[...head,fee,receipt,total],formulas=[[],[],[],[],[human.rowFormula(0,false,-285472390)],[human.rowFormula(1,false,-285472390)],['=N6']];
+ assert.equal(human.verifyHumanView(old,formulas,plan,{project:'CN8-2'}),true);
+ const out=human.humanRows(plan,plan,old,{project:'CN8-2'});
+ const val=x=>x.userEnteredValue?.numberValue??x.userEnteredValue?.stringValue??'';
+ const rows=out.map(r=>r.values.map(val));rows[4][13]=-548667596;rows[5][13]=12479495084;rows[6]=total;
+ assert.equal(rows[4][6],0);assert.equal(rows[5][6],13028162680);
+ assert.equal(human.verifyHumanView(rows,formulas,plan,{project:'CN8-2'}),true);
+ assert.deepEqual(history,original);
+});
+test('new mixed income and expense row fails closed',()=>{
+ const project='TEST',month='2026-11';
+ const values=['2026-11-20','X','','mixed','','收款',100,0,0,0,20,0,0];
+ const plan=core.planMonth({project,month,history:[],openingBalance:0,source:[{id:'mixed',project,month,values}]});
+ assert.equal(plan.status,'REVIEW_REQUIRED');assert.equal(plan.reviews[0].reason,'MIXED_INCOME_EXPENSE_ROW');
 });
