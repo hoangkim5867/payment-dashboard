@@ -12,7 +12,7 @@
  * a 187-document monthly Payment query or from a cached spreadsheet.
  */
 const {sha,parseValues}=require('./cash-sync-multi-project-core.cjs');
-const {isDesignFee,isLabContractCode}=require('./cash-sync-design-fee.cjs');
+const {paymentCostCategory,excelProjectCostBucket}=require('./cash-cost-classifier.cjs');
 const {readFields,SEED_HASH}=require('./cash-sync-s13-source-integrity.cjs');
 const {createHash}=require('node:crypto');
 const norm=v=>String(v??'').normalize('NFKC').trim();
@@ -31,40 +31,27 @@ const problem=(code)=>{throw Object.assign(Error(code),{statusCode:409})};
 const NEXT=(m)=>{const [y,n]=m.split('-').map(Number);return n===12?
  (y+1)+'-01':y+'-'+String(n+1).padStart(2,'0')};
 function category(raw,project){
- if(isLabContractCode(raw?.contractNo))return 7;
- const c=norm(raw?.costType).toLowerCase();
- const details=[raw?.contractName,raw?.note,raw?.remark,raw?.description,raw?.content].map(norm).join(' ').toLowerCase();
- if(/(?:招标|投标)(?:文件|资料).*购买费|(?:购买|购置).*(?:招标|投标)(?:文件|资料)/.test(details))return 9;
- if(/(?:投标|履约|预付款)保函.*手续费/.test(details))return 11;
- if(/投标保证金|投标押金/.test(details))return 9;
- if(isDesignFee(raw?.costType,...[raw?.contractName,raw?.note,raw?.remark,raw?.description,raw?.content]))return 9;
- if(/材料|vật tư|vat tu/.test(c))return 8;
- if(/分包|thầu phụ|thau phu/.test(c))return 7;
- if(/劳务|nhân công|nhan cong/.test(c))return 9;
- if(/其他直接|trực tiếp|truc tiep/.test(c))return 9;
- if(/财务|tài chính|tai chinh/.test(c))return 11;
- if(/间接|gián tiếp|gian tiep/.test(c)&&
-    !(project==='FOXCONN'&&/进口税|进口增值税|外省增值税|thuế nhập khẩu|thue nhap khau|import (?:tax|vat)/i.test(details)))return 10;
- // FOXCONN import tax/VAT has a special column and must be classified
- // by its original import-tax rule; refuse generic proof here.
- return null;
+ if(!raw)return null;
+ const costType=norm(raw.costType);
+ const details=[raw.contractName,raw.note,raw.remark,raw.remarks,raw.description,raw.content].map(norm).join(' ');
+ // Keep the existing FOXCONN import-tax proof gate; a distinct column is
+ // not independently certified by the ordinary Payment bucket verifier.
+ if(project==='FOXCONN'&&/进口税|进口增值税|外省增值税|thuế nhập khẩu|thue nhap khau|import (?:tax|vat)/i.test(details))return null;
+ const indirectWorkspace=project!=='FOXCONN'&&['间接费','chi phí gián tiếp','indirect cost','indirect costs'].includes(costType.toLocaleLowerCase('vi'));
+ const {category:cat}=paymentCostCategory(raw,indirectWorkspace);
+ const bucket=excelProjectCostBucket({source:'payment',direction:'out',category:cat,
+   contractNo:raw.contractNo,contractName:raw.contractName,contractType:raw.contractType,
+   costClassificationText:[raw.description,raw.content,raw.note,raw.remark,raw.remarks].filter(v=>typeof v==='string').join(' ')},true);
+ if(bucket==='taxDeposit')return project!=='FOXCONN'&&/投标保证金|投标押金/.test(details+' '+costType)?9:null;
+ return {subcontract:7,material:8,labor:9,otherDirect:9,indirect:10,financial:11,other:12}[bucket]??null;
 }
-// Match a narrow, real manual expense against the seven Cash Control Excel
-// amount buckets. Payroll, quarterly PIT, imports and linked modules are NOT
-// inferred from a free-text cost description.
+// The manual expense verifier remains fail-closed for payroll, tax/deposit
+// and unresolved free-text items. It never treats a fallback M as proof.
 function manualCashBucket(cash){
- if(isLabContractCode(cash?.contractNo))return 7;
- const text=[cash.category,cash.description,cash.contractType].map(norm).join(' ').toLowerCase();
- if(/工资|奖金|lương|luong|thưởng|thuong|bảo hiểm|bao hiem|保险|社保|công đoàn|cong doan|工会|伙食|tiền ăn|tien an|个税|所得税|thuế\s*tncn|thue\s*tncn/.test(text))return null;
- if(isDesignFee(cash.category,cash.description,cash.contractType,cash.contractName))return 9;
- if(/材料|vật tư|vat tu/.test(text))return 8;
- if(/分包|thầu phụ|thau phu/.test(text))return 7;
- if(/劳务|nhân công|nhan cong|其他直接|chi trực tiếp|chi truc tiep/.test(text))return 9;
- if(/间接|gián tiếp|gian tiep/.test(text))return 10;
- if(/财务|tài chính|tai chinh|bảo lãnh|bao lanh|授信|hạn mức|han muc/.test(text))return 11;
- if(/清关|进口税|外省增值税|thuế nhập khẩu|thue nhap khau|ký quỹ|ky quy|保证金|deposit/.test(text))return null;
- if(/^(khác|chi phí khác|khoản phải trả khác|其他应付款|其他费用)$/.test(norm(cash.category).toLowerCase()))return 12;
- return null;
+ if(!cash)return null;
+ const bucket=excelProjectCostBucket(cash,true);
+ if(bucket==='indirect'&&/工资|奖金|lương|luong|thưởng|thuong|bảo hiểm|bao hiem|保险|社保|công đoàn|cong doan|工会|伙食|tiền ăn|tien an|个税|所得税|thuế\s*tncn|thue\s*tncn/i.test(norm(cash.category)))return null;
+ return {subcontract:7,material:8,labor:9,otherDirect:9,indirect:10,financial:11,other:12}[bucket]??null;
 }
 // Replay the canonical Chinese labels used by the existing Xuất Excel
 // projection for linked, non-tax payroll. No free-text guess of a salary ID.
