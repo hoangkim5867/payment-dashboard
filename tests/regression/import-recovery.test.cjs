@@ -54,11 +54,25 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  runTransaction:async(db,callback)=>{const ops=[];await callback({get:async ref=>({exists:()=>docs.has(ref.path)}),set:(ref,data)=>ops.push([ref,data])});for(const [ref,data]of ops){docs.set(ref.path,data);records.push(ref.path)}}
  };
  vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
- const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
+ const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料-001',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
  assert.throws(()=>ctx.ncValidate(data),/tick the confirmation/);
  controls.Checked.checked=true;
  assert.throws(()=>ctx.ncValidate({...data,contractNo:''}),/actual contract number/);
  ctx.ncValidate(data);
+ assert.deepEqual(Array.from(ctx.ncCostTypes()),['分包款','材料款','劳务款','机械款','设计费','租赁费','其他直接费','间接费','其他 / 待分类']);
+ assert.equal(ctx.ncDeriveContractType('分包款','CSCECVN-SUPB-002'),'分包-002');
+ assert.equal(ctx.ncDeriveContractType('分包款','CSCECVN-SUBP-002'),'分包-002');
+ assert.equal(ctx.ncDeriveContractType('材料款','CSCECVN-SUPL-042'),'材料-042');
+ assert.equal(ctx.ncDeriveContractType('劳务款','CSCECVN-LAB-006'),'劳务-006');
+ assert.equal(ctx.ncDeriveContractType('机械款','CSCECVN-MECH-002'),'机械-002');
+ assert.equal(ctx.ncDeriveContractType('设计费','CSCECVN-DES-003'),'设计-003');
+ assert.equal(ctx.ncDeriveContractType('材料款','CSCECVN-SUPL-'),'');
+ ctx.ncValidate({...data,contractType:'自定义-001'});
+ assert.throws(()=>ctx.ncValidate({...data,contractType:''}),/Enter the contract type/);
+ ctx.ncValidate({...data,costType:'其他 / 待分类',contractType:''});
+ assert.equal(ctx.ncDeriveContractType('租赁费','CSCECVN-ADM-004','租赁办公室集装箱'),'临建费-004');
+ assert.equal(ctx.ncDeriveContractType('间接费','CSCECVN-ADM-002','租集装箱库房'),'临建费-002');
+ assert.equal(ctx.ncDeriveContractType('其他 / 待分类','CSCECVN-ADM-004','办公室集装箱'),'');
  const ref=await ctx.paymentCreatedContractRef(data),alias=await ctx.paymentCreatedContractRef({...data,contractNo:'c new 001'});
  assert.equal(ref.id,alias.id);assert.match(ref.id,/^payment-new-[0-9a-f]{64}$/);
  const master=ctx.buildPaymentCreatedContract(data);assert.equal(master.source,'payment_excel_paste');assert.equal(master.createdByUid,'staff');assert.equal(master.contractReviewed,undefined);
@@ -72,5 +86,5 @@ test('Contract Master pending review fingerprint changes only when material info
  const row={id:'payment-new-a',source:'payment_excel_paste',project:'EATON',contractNo:'C1',bankAccount:'123',personInCharge:'Staff'};
  assert.equal(ctx.contractReviewState(row),'pending');assert.equal(ctx.contractReviewState({...row,id:'old'}),'');
  const checked={...row,contractReviewed:true,contractReviewFingerprint:ctx.contractReviewFingerprint(row)};
- assert.equal(ctx.contractReviewState(checked),'reviewed');assert.equal(ctx.contractReviewState({...checked,bankAccount:'456'}),'pending');assert.equal(ctx.contractReviewState({...checked,personInCharge:'Someone'}),'reviewed');
+ assert.equal(ctx.contractReviewState(checked),'reviewed');assert.equal(ctx.contractReviewState({...checked,bankAccount:'456'}),'pending'); const pending={...checked,costType:'其他 / 待分类'}; pending.contractReviewFingerprint=ctx.contractReviewFingerprint(pending); assert.equal(ctx.contractReviewState(pending),'pending');assert.equal(ctx.contractReviewState({...checked,personInCharge:'Someone'}),'reviewed');
 });

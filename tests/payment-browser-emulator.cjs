@@ -87,7 +87,7 @@ const server=http.createServer((req,res)=>{
    for(const key of ['duplicateKeyV1','mepLookupV1','paymentLookupSchemaV1'])assert.equal(row[key],undefined);
    // New contract UI: actual desktop/mobile DOM, supplier options, review checkbox,
    // cancellation is side-effect free and existing-contract selection works afterwards.
-   const freshContract='TEST-PR11-MEP-SUPL-'+ipc;
+   const freshContract='TEST-PR11-'+ipc+'-MEP-SUPL-042';
    await page.locator('#addPaymentBtn').click();
    await page.locator('#paymentModal.show').waitFor();
    await page.locator('#formPerson').fill('Synthetic Test User');
@@ -99,7 +99,22 @@ const server=http.createServer((req,res)=>{
    await page.locator('#newPaymentContractCompany').fill('SYNTHETIC COMPANY');
    await page.locator('#newPaymentContractName').fill('Synthetic new contract');
    await page.locator('#newPaymentContractCost').selectOption('材料款');
-   await page.locator('#newPaymentContractType').selectOption('材料款');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'材料-042');
+   assert.equal(await page.locator('#newPaymentContractType').isEditable(),true);
+   assert.equal(await page.locator('#newPaymentContractCost option').count(),10);
+   await page.locator('#newPaymentContractCost').selectOption('设计费');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'设计-042');
+   await page.locator('#newPaymentContractCost').selectOption('机械款');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'机械-042');
+   await page.locator('#newPaymentContractCost').selectOption('租赁费');
+   await page.locator('#newPaymentContractName').fill('租赁办公室集装箱');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'临建费-042');
+   await page.locator('#newPaymentContractType').fill('自定义-042');
+   await page.locator('#newPaymentContractName').fill('租赁办公室集装箱 test');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'自定义-042');
+   await page.locator('#newPaymentContractCost').selectOption('其他 / 待分类');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'');
+   await page.locator('#newPaymentContractCost').selectOption('材料款');
    assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'12345678');
    await page.locator('#newPaymentContractChecked').check();
    await page.locator('#newPaymentContractBank').fill('11111111');
