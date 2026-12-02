@@ -59,11 +59,13 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  controls.Checked.checked=true;
  assert.throws(()=>ctx.ncValidate({...data,contractNo:''}),/actual contract number/);
  ctx.ncValidate(data);
- assert.deepEqual(Array.from(ctx.ncCostTypes()),['分包款','材料款','劳务款','其他直接费','间接费']);
+ assert.deepEqual(Array.from(ctx.ncCostTypes()),['分包款','材料款','劳务款','机械款','设计费','其他直接费','间接费']);
  assert.equal(ctx.ncDeriveContractType('分包款','CSCECVN-SUPB-002'),'分包-002');
  assert.equal(ctx.ncDeriveContractType('分包款','CSCECVN-SUBP-002'),'分包-002');
  assert.equal(ctx.ncDeriveContractType('材料款','CSCECVN-SUPL-042'),'材料-042');
  assert.equal(ctx.ncDeriveContractType('劳务款','CSCECVN-LAB-006'),'劳务-006');
+ assert.equal(ctx.ncDeriveContractType('机械款','CSCECVN-MECH-002'),'机械-002');
+ assert.equal(ctx.ncDeriveContractType('设计费','CSCECVN-DES-003'),'设计-003');
  assert.equal(ctx.ncDeriveContractType('材料款','CSCECVN-SUPL-'),'');
  assert.throws(()=>ctx.ncValidate({...data,contractType:'材料-999'}),/Cannot derive/);
  const ref=await ctx.paymentCreatedContractRef(data),alias=await ctx.paymentCreatedContractRef({...data,contractNo:'c new 001'});

@@ -101,7 +101,12 @@ const server=http.createServer((req,res)=>{
    await page.locator('#newPaymentContractCost').selectOption('材料款');
    assert.equal(await page.locator('#newPaymentContractType').inputValue(),'材料-042');
    assert.equal(await page.locator('#newPaymentContractType').getAttribute('readonly'),'');
-   assert.equal(await page.locator('#newPaymentContractCost option').count(),6);
+   assert.equal(await page.locator('#newPaymentContractCost option').count(),8);
+   await page.locator('#newPaymentContractCost').selectOption('设计费');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'设计-042');
+   await page.locator('#newPaymentContractCost').selectOption('机械款');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'机械-042');
+   await page.locator('#newPaymentContractCost').selectOption('材料款');
    assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'12345678');
    await page.locator('#newPaymentContractChecked').check();
    await page.locator('#newPaymentContractBank').fill('11111111');

@@ -19976,9 +19976,9 @@ function ncVendorAccounts(){
     if(!company)return [];
     return [...new Set([...allContracts,...allVendors].filter(x=>normalizeSmartText(x.company)===company).flatMap(x=>[x.bankAccount,...(Array.isArray(x.bankAccounts)?x.bankAccounts:[])].map(a=>typeof a==="string"?a:String(a?.bankAccount||a?.account||""))).map(x=>x.trim()).filter(Boolean))];
 }
-function ncCostTypes(){return ["分包款","材料款","劳务款","其他直接费","间接费"];}
+function ncCostTypes(){return ["分包款","材料款","劳务款","机械款","设计费","其他直接费","间接费"];}
 function ncDeriveContractType(cost,number){
-    const prefixes={"分包款":"分包","材料款":"材料","劳务款":"劳务","其他直接费":"其他","间接费":"间接"};
+    const prefixes={"分包款":"分包","材料款":"材料","劳务款":"劳务","机械款":"机械","设计费":"设计","其他直接费":"其他","间接费":"间接"};
     const prefix=Object.hasOwn(prefixes,cost)?prefixes[cost]:"";
     const raw=String(number||"").trim().replace(/[－–—]/g,"-");
     const known=raw.match(/(?:^|[-_/\s])(?:SUBP|SUPB|SUPL|LAB|ADM|OTH)[-_/\s]*(\d{1,6})$/i);
