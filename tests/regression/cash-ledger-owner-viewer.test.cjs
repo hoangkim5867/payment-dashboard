@@ -165,7 +165,7 @@ test('hidden column projection preserves merged title, visible coordinates, sums
  assert.equal(ledgerProjectedCells(model,3,visible).length,11);
  assert.equal(ledgerNextVisibleColumn(14,hidden,6,1),9);assert.equal(ledgerNextVisibleColumn(14,hidden,9,-1),6);
  const rows=[{row:[{value:10,display:'10'},{value:20,display:'20'},{value:30,display:'30'}]}];
- const stats=ledgerSelection(rows,{a:{r:0,c:0},b:{r:0,c:2}},new Set([1]));assert.equal(stats.sum,40);assert.equal(stats.tsv,'10\\t30');
+ const stats=ledgerSelection(rows,{a:{r:0,c:0},b:{r:0,c:2}},new Set([1]));assert.equal(stats.sum,40);assert.equal(stats.tsv,'10\t30');
  const zip=Buffer.from(buildLedgerXlsx({...model,hiddenColumns:hidden})).toString('utf8');assert.match(zip,/<col min="8" max="8"[^>]*hidden="1"/);assert.ok(zip.includes('<c r="H5"'));assert.equal(JSON.stringify(model),before);
  const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');assert.ok(html.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));assert.ok(html.includes('id="cashLedgerShowColumns"'));assert.ok(html.includes('ledgerHiddenColumns.clear();applyLedgerView()'));assert.ok(html.includes('ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns)'));
 });
