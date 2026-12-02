@@ -19953,7 +19953,6 @@ function ncText(key){
         pendingCost:["Chờ Admin phân loại chi phí.","待管理员分类。","Pending Admin classification."],
         duplicate:["Hợp đồng này đã có hoặc vừa được tạo. Hãy làm mới/chọn hợp đồng có sẵn; không tạo bản trùng.","合同已存在或刚被创建。请刷新并选择已有合同，勿重复创建。","This contract already exists or was just created. Refresh and select it instead of creating a duplicate."],
         bankMismatch:["Cảnh báo: số tài khoản khác với dữ liệu đã lưu của công ty.","注意：银行账号与已有公司资料不一致。","Warning: account differs from saved accounts for this company."],
-        noBank:["Chưa có số tài khoản. Admin cần bổ sung/kiểm tra.","银行账号为空，需管理员补充核对。","Bank account missing; Admin should review."],
         confirm:["Xác nhận tạo hợp đồng mới và lưu khoản thanh toán?","确认新建合同并保存付款？","Create this new contract and save the payment?"],
         unavailable:["Không kiểm tra được lịch sử IPC an toàn. Chưa lưu hợp đồng hoặc thanh toán.","无法安全核对 IPC 历史，未保存合同或付款。","Could not safely check IPC history. Neither contract nor payment was saved."],
         confirmChanged:["Thông tin đã thay đổi; vui lòng kiểm tra lại.","信息已更改，请重新核对。","Details changed; please review again."]
@@ -20017,7 +20016,6 @@ function ncWarnings(data){
     }
     const accounts=ncVendorAccounts();
     if(data.bankAccount&&accounts.length&&!accounts.some(x=>importBankAccountDigits(x)===importBankAccountDigits(data.bankAccount)&&importBankAccountDigits(x)))notes.push(ncText("bankMismatch"));
-    if(!data.bankAccount)notes.push(ncText("noBank"));
     return notes;
 }
 function ncRefreshHint(){

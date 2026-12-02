@@ -56,6 +56,14 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
  const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料-001',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
  assert.doesNotThrow(()=>ctx.ncValidate(data));
+ ctx.ncVendorAccounts=()=>["12345678"];
+ ctx.findPossibleContractMasterMatch=()=>null;
+ ctx.normalizeSmartProject=ctx.normalize;
+ ctx.normalizeSmartText=ctx.normalize;
+ ctx.importBankAccountDigits=x=>String(x||"").replace(/\D/g,"");
+ assert.equal(ctx.ncWarnings({...data,bankAccount:""}).length,0);
+ assert.equal(ctx.ncWarnings(data).length,0);
+ assert.match(ctx.ncWarnings({...data,bankAccount:"87654321"})[0],/account differs/);
  assert.doesNotMatch(html,/newPaymentContractChecked|ncEl\("Checked"\)/);
  assert.match(html,/if\(!confirm\(summary\)\)return null;/);
  assert.match(html,/newContractFormSignature!==ncSaveSignature\(\)/);
