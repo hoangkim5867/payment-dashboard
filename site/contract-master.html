@@ -4857,9 +4857,10 @@ function contractReviewText(key){
     const labels={all:["Tất cả kiểm tra","全部核对状态","All review statuses"],pending:["Chưa kiểm tra","待核对","Pending review"],reviewed:["Đã kiểm tra","已核对","Reviewed"],action:["Xác nhận đã kiểm tra","确认已核对","Confirm reviewed"],confirm:["Đã đối chiếu thông tin hợp đồng với hồ sơ thực tế?","已按实际合同资料核对信息？","Have you checked this contract against the original documents?"],changed:["Hợp đồng vừa thay đổi. Hãy làm mới và kiểm tra lại.","合同已更改，请刷新后重新核对。","Contract changed. Refresh and review again."]};
     return labels[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
 }
+function contractReviewFingerprint(item){return JSON.stringify(["project","contractNo","company","bankAccount","contractName","costType","contractType"].map(k=>String(item[k]||"")));}
 function contractReviewState(item){
     if(!String(item.id||"").startsWith("payment-new-")||item.source!=="payment_excel_paste")return "";
-    return item.contractReviewed===true?"reviewed":"pending";
+    return item.contractReviewed===true&&item.contractReviewFingerprint===contractReviewFingerprint(item)?"reviewed":"pending";
 }
 function updateContractReviewLabels(){
     const filter=document.getElementById("contractReviewFilter");
@@ -4879,9 +4880,10 @@ async function confirmContractReview(id,button){
             if(!snap.exists())throw Error(contractReviewText("changed"));
             const live=snap.data();
             if(fields.some(k=>String(live[k]||"")!==String(item[k]||"")))throw Error(contractReviewText("changed"));
-            if(live.contractReviewed!==true)tx.update(ref,{contractReviewed:true,contractReviewedAt:serverTimestamp(),contractReviewedByUid:currentAdminUser.uid,updatedAt:serverTimestamp()});
+            if(contractReviewState({id,...live})!=="reviewed")tx.update(ref,{contractReviewed:true,contractReviewFingerprint:contractReviewFingerprint(live),contractReviewedAt:serverTimestamp(),contractReviewedByUid:currentAdminUser.uid,updatedAt:serverTimestamp()});
         });
         item.contractReviewed=true;
+        item.contractReviewFingerprint=contractReviewFingerprint(item);
         renderContracts();
     }catch(error){alert(error.message);}
     finally{button.disabled=false;}
