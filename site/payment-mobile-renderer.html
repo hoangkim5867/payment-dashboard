@@ -18046,6 +18046,7 @@ async function openEditModal(
     emergencyPaymentDrafts.resetSession();
     editingId =
         payment.id;
+    ncReset();
 
     editingUpdatedAtAtOpen =
         payment.updatedAt || null;
@@ -18295,6 +18296,7 @@ function clearForm(){
 
     formProject.value =
         "";
+    ncEl("Toggle").disabled=true;
 
     formContractNo.innerHTML = `
         <option value="">
@@ -18410,6 +18412,7 @@ formContractNo.addEventListener(
 ===================================================== */
 
 function closePaymentModal(){
+    ncReset();
     emergencyPaymentDrafts.resetSession();
     paymentModal.classList.remove(
         "show"
@@ -18578,6 +18581,7 @@ async function ncPrepare(data){
     if(ncExactMatches(data,fresh).length){
         const ids=new Set(fresh.map(x=>x.id));
         allContracts=[...allContracts.filter(x=>!ids.has(x.id)),...fresh];
+        updateContractOptions();
         throw Error(ncText("duplicate"));
     }
     const warnings=ncWarnings(data);
