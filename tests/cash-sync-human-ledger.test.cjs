@@ -174,3 +174,49 @@ test('empty ledger generates numeric opening formula, accepts verified legacy ze
   assert.equal(out[4].values[6].userEnteredValue.formulaValue,'=0');
  }
 });
+
+test('ELYSIAN owner-confirmed mixed historical repayment and Q3 tax split only in human view',()=>{
+ const history=Array.from({length:744},()=>[]);
+ const mixed=['2026-10-26','内部调剂','','FOXCONN归还ELYSIAN借款','','收回借款',
+  5700000000,0,0,0,337680598,0,0,20545663280];
+ history.push(mixed);
+ const original=structuredClone(history);
+ const plan=core.planMonth({project:'ELYSIAN',month:'2026-11',source:[],history});
+ const opening=15183343878;
+ assert.equal(plan.historicalOpening,opening);
+ assert.equal(plan.closingBalance,20545663280);
+ const head=[['ELYSIAN项目现金流明细表'],['期间：2026-10 ~ 2026-11'],
+  ['日期','','','','','','','','','','','','','余额'],[]];
+ const total=['合计','','','','','',5700000000,0,0,0,337680598,0,0,20545663280];
+ const legacy=[...head,mixed,total];
+ const oldFormulas=[[],[],[],[],[human.rowFormula(0,false,opening)],['=N5']];
+ assert.equal(human.verifyHumanView(legacy,oldFormulas,plan,{project:'ELYSIAN'}),true);
+ const out=human.humanRows(plan,plan,legacy,{project:'ELYSIAN'});
+ const value=c=>c.userEnteredValue?.numberValue??c.userEnteredValue?.stringValue??'';
+ const values=out.map(r=>r.values.map(value));
+ assert.equal(out.length,7);
+ assert.equal(values[4][6],5700000000);
+ assert.equal(values[4][10],0);
+ assert.equal(values[5][6],0);
+ assert.equal(values[5][10],337680598);
+ assert.equal(values[5][5],'职工薪酬');
+ assert.equal(values[5][3],'2026年第3季度个人所得税');
+ values[4][13]=20883343878;
+ values[5][13]=20545663280;
+ values[6]=total;
+ const formulas=out.map(r=>[r.values[13]?.userEnteredValue?.formulaValue||'']);
+ assert.equal(human.verifyHumanView(values,formulas,plan,{project:'ELYSIAN'}),true);
+ values[5][1]='用户自定义';
+ const again=human.humanRows(plan,plan,values,{project:'ELYSIAN'});
+ assert.equal(value(again[5].values[1]),'用户自定义');
+ assert.equal(again.length,7);
+ const tampered=structuredClone(values);tampered[5][10]++;
+ assert.throws(()=>human.verifyHumanView(tampered,formulas,plan,{project:'ELYSIAN'}),/Số tiền/);
+ assert.deepEqual(history,original);
+ assert.equal(plan.mirrorNext.length,0);
+ const octSource={id:'ELYSIAN:expense:manual_PIT',project:'ELYSIAN',month:'2026-10',
+  values:['2026-10-26','个人所得税','','2026年第3季度个人所得税','','职工薪酬',0,0,0,0,337680598,0,0,0]};
+ const replay=core.planMonth({project:'ELYSIAN',month:'2026-10',source:[octSource],history});
+ assert.equal(replay.status,'REVIEW_REQUIRED');
+ assert.equal(replay.reviews[0].reason,'ELYSIAN_CONFIRMED_HISTORIC_SPLIT_ALREADY_PRESENT');
+});
