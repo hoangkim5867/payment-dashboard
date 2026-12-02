@@ -19962,6 +19962,30 @@ function ncText(key){
 function ncEl(name){return document.getElementById("newPaymentContract"+name);}
 function ncActive(){return Boolean(ncEl("Panel") && !ncEl("Panel").hidden && !editingId && currentPaymentEntryType==="contract");}
 function ncContractNo(){return ncActive()?ncEl("No").value.trim().replace(/\s*([-/_])\s*/g,"$1"):formContractNo.value.trim();}
+function ncProjectContractPrefix(project,contracts=allContracts){
+    const key=normalizeSmartText(project);
+    if(!key)return "";
+    // Use only observed project-specific MEP prefixes; never guess project
+    // abbreviations or copy a historical contract sequence.
+    const exact=contracts.filter(x=>normalizeSmartText(x.project)===key);
+    const matching=exact.length?exact:contracts.filter(x=>normalizeSmartProject(x.project)===normalizeSmartProject(project));
+    const prefixes=new Map();
+    for(const item of matching){
+        const number=String(item.contractNo||"").trim().replace(/\s*([-/_])\s*/g,"$1");
+        const match=number.match(/^(CSCEC(?:VN)?-[A-Z0-9._/-]+?-MEP-)[A-Z]{2,8}[-_ ]*\d{1,6}$/i);
+        if(match)prefixes.set(match[1].toUpperCase(),match[1].toUpperCase());
+    }
+    return prefixes.size===1?[...prefixes.values()][0]:"";
+}
+function ncIncompleteProjectContractNo(number){
+    return /^CSCEC(?:VN)?-[A-Z0-9._/-]+?-MEP(?:-[A-Z]{0,8}[-_ ]*)?$/i.test(String(number||"").trim());
+}
+function ncPrefillContractNo(){
+    const field=ncEl("No");
+    if(field.value.trim())return;
+    const prefix=ncProjectContractPrefix(formProject.value);
+    if(prefix)field.value=prefix;
+}
 function ncSelectValues(el,values){
     const prior=el.value;
     el.replaceChildren(new Option(ncText("choose"),""));
@@ -20041,6 +20065,7 @@ function ncSetMode(active){
     if(active){
         formContractNo.value="";
         contractInfo.style.display="none";
+        ncPrefillContractNo();
         ncOptions();
         if(!formIPC.value)formIPC.value="01";
     }
@@ -20055,7 +20080,7 @@ function ncReset(){
 }
 function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value]);}
 function ncValidate(data){
-    if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
+    if(!data.project||!normalizeSmartContractNo(data.contractNo)||ncIncompleteProjectContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
     if(data.costType!=="其他 / 待分类"&&!String(data.contractType||"").trim())throw Error(ncText("typeMissing"));
     if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
 }

@@ -60,6 +60,13 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  ctx.findPossibleContractMasterMatch=()=>null;
  ctx.normalizeSmartProject=ctx.normalize;
  ctx.normalizeSmartText=ctx.normalize;
+ const prefixRows=[{project:"CR5-1B",contractNo:"CSCECVN-S.E.A-CR5-1B-MEP-LAB-001"},{project:"CR5-1B",contractNo:"CSCECVN-S.E.A-CR5-1B-MEP-SUPL-003"},{project:"PHU HUNG",contractNo:"CSCECVN-S.E.A-PH-MEP-ADM-004"}];
+ assert.equal(ctx.ncProjectContractPrefix("CR5-1B",prefixRows),"CSCECVN-S.E.A-CR5-1B-MEP-");
+ assert.equal(ctx.ncProjectContractPrefix("PHU HUNG",prefixRows),"CSCECVN-S.E.A-PH-MEP-");
+ assert.equal(ctx.ncProjectContractPrefix("unknown",prefixRows),"");
+ assert.equal(ctx.ncProjectContractPrefix("CR5-1B",[...prefixRows,{project:"CR5-1B",contractNo:"CSCECVN-S.E.A-OTHER-MEP-LAB-002"}]),"");
+ assert.throws(()=>ctx.ncValidate({...data,contractNo:"CSCECVN-S.E.A-PH-MEP-",costType:"其他 / 待分类",contractType:""}),/actual contract number/);
+ assert.throws(()=>ctx.ncValidate({...data,contractNo:"CSCECVN-S.E.A-PH-MEP-LAB-",costType:"其他 / 待分类",contractType:""}),/actual contract number/);
  ctx.importBankAccountDigits=x=>String(x||"").replace(/\D/g,"");
  assert.equal(ctx.ncWarnings({...data,bankAccount:""}).length,0);
  assert.equal(ctx.ncWarnings(data).length,0);

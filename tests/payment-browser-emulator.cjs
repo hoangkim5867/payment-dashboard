@@ -37,6 +37,7 @@ const server=http.createServer((req,res)=>{
   project:'TEST PROJECT',contractNo:'TEST-PR11-MEP-SUPL-001',company:'SYNTHETIC COMPANY',
   bankAccount:'12345678',contractName:'Synthetic test contract',costType:'材料款',contractType:'材料款',status:'Active'
  });
+ await db.doc('contracts/pr11-test-prefix').set({project:'TEST PROJECT',contractNo:'CSCECVN-S.E.A-TEST-MEP-LAB-001',company:'SYNTHETIC COMPANY',bankAccount:'12345678',contractName:'Synthetic prefix fixture',costType:'劳务款',contractType:'劳务-001',status:'Active'});
  await new Promise(resolve=>server.listen(4178,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,...(process.env.PAYMENT_TEST_BROWSER_CHANNEL?{channel:process.env.PAYMENT_TEST_BROWSER_CHANNEL}:{})});
  try{
@@ -95,6 +96,7 @@ const server=http.createServer((req,res)=>{
    await page.locator('#newPaymentContractToggle').click();
    await page.locator('#newPaymentContractPanel').waitFor({state:'visible'});
    assert.equal(await page.locator('#formIPC').inputValue(),'01');
+   assert.equal(await page.locator('#newPaymentContractNo').inputValue(),'CSCECVN-S.E.A-TEST-MEP-');
    await page.locator('#newPaymentContractNo').fill(freshContract);
    await page.locator('#newPaymentContractCompany').fill('SYNTHETIC COMPANY');
    await page.locator('#newPaymentContractName').fill('Synthetic new contract');
