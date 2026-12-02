@@ -1124,6 +1124,38 @@ html[data-theme="ivorybunny"] .process-inline-input{
 .theme-preview.electricslate::after{content:"";position:absolute;left:8px;right:8px;top:15px;height:15px;background:linear-gradient(#2a2029 0 0) 0 0/70% 5px no-repeat,linear-gradient(#f5f2f4 0 0) 0 10px/88% 5px no-repeat!important;}
 </style>
 
+<style id="new-payment-contract-layout">
+#newPaymentContractPanel {
+    grid-column:1 / -1;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px 14px;
+    min-width:0;
+    padding:12px;
+    border:1px solid var(--theme-border,#ccd5e0);
+    border-radius:8px;
+}
+#newPaymentContractPanel > label {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:0;
+    margin:0;
+}
+#newPaymentContractPanel > .new-contract-wide,
+#newPaymentContractHint {grid-column:1 / -1;}
+#newPaymentContractPanel input,
+#newPaymentContractPanel select {min-width:0;max-width:100%;box-sizing:border-box;}
+#newPaymentContractHint {
+    font-size:12px;
+    color:var(--theme-text,#8a5300);
+    white-space:pre-line;
+}
+#newPaymentContractHint:empty {display:none;}
+@media (max-width:640px) {
+    #newPaymentContractPanel {grid-template-columns:minmax(0,1fr);gap:8px;padding:10px;}
+}
+</style>
+
 </head>
 
 
@@ -2181,17 +2213,6 @@ html[data-theme="ivorybunny"] .process-inline-input{
 
 </select>
 <button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
-<div id="newPaymentContractPanel" hidden style="display:none;margin-top:8px;padding:10px;border:1px solid var(--theme-border,#ccd5e0);border-radius:8px">
-    <label><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
-    <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
-    <datalist id="newPaymentContractCompanies"></datalist>
-    <label><span data-nc="bank">Số tài khoản</span><input id="newPaymentContractBank" list="newPaymentContractBanks" maxlength="500" autocomplete="off"></label>
-    <datalist id="newPaymentContractBanks"></datalist>
-    <label><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
-    <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
-    <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" maxlength="200" autocomplete="off"></label>
-    <div id="newPaymentContractHint" aria-live="polite" style="font-size:12px;color:var(--theme-text,#8a5300);margin:6px 0;white-space:pre-line"></div>
-</div>
 
 </div>
 
@@ -2226,6 +2247,18 @@ html[data-theme="ivorybunny"] .process-inline-input{
 
 </div>
 
+
+<div id="newPaymentContractPanel" class="form-group full" hidden style="display:none">
+    <label class="new-contract-wide"><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
+    <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractCompanies"></datalist>
+    <label><span data-nc="bank">Số tài khoản</span><input id="newPaymentContractBank" list="newPaymentContractBanks" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractBanks"></datalist>
+    <label class="new-contract-wide"><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
+    <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
+    <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" maxlength="200" autocomplete="off"></label>
+    <div id="newPaymentContractHint" aria-live="polite"></div>
+</div>
 
 <!-- =====================================================
      AMOUNT
@@ -18568,7 +18601,7 @@ function ncRefreshLanguage(){
 function ncSetMode(active){
     active=Boolean(active&&!editingId&&currentPaymentEntryType==="contract"&&formProject.value);
     ncEl("Panel").hidden=!active;
-    ncEl("Panel").style.display=active?"block":"none";
+    ncEl("Panel").style.display=active?"grid":"none";
     formContractNo.hidden=active;
     formContractNo.style.display=active?"none":"";
     ncEl("Toggle").hidden=Boolean(editingId);
