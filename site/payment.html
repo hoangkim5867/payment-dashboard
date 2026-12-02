@@ -24760,8 +24760,9 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                 }else{
                     const checkedPayments=await ensureImportDuplicateHistoryForRows(localRows);
                     if(previewGeneration !== excelImportPreviewGeneration) return false;
+                    const completeLegacyHistory=importDuplicateHistoryLoaded===true && checkedPayments===importDuplicateHistoryPayments;
                     importDuplicateHistoryPayments=checkedPayments;
-                    importDuplicateHistoryLoaded=false;
+                    importDuplicateHistoryLoaded=completeLegacyHistory;
                     // Indexed lookups are already small. Cache only the
                     // complete legacy snapshot, never a partial indexed result.
                     if(importDuplicateHistoryLoaded===true){
