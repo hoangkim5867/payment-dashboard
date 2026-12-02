@@ -85,7 +85,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(row.amount,15203);
    assert.equal(row.company,'SYNTHETIC COMPANY');
    for(const key of ['duplicateKeyV1','mepLookupV1','paymentLookupSchemaV1'])assert.equal(row[key],undefined);
-   // New contract UI: actual desktop/mobile DOM, supplier options, review checkbox,
+   // New contract UI: actual desktop/mobile DOM, supplier options, no redundant checkbox,
    // cancellation is side-effect free and existing-contract selection works afterwards.
    const freshContract='TEST-PR11-'+ipc+'-MEP-SUPL-042';
    await page.locator('#addPaymentBtn').click();
@@ -116,9 +116,9 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.locator('#newPaymentContractType').inputValue(),'');
    await page.locator('#newPaymentContractCost').selectOption('材料款');
    assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'12345678');
-   await page.locator('#newPaymentContractChecked').check();
+   assert.equal(await page.locator('#newPaymentContractChecked').count(),0);
    await page.locator('#newPaymentContractBank').fill('11111111');
-   assert.equal(await page.locator('#newPaymentContractChecked').isChecked(),false);
+   assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'11111111');
    await page.locator('#cancelBtn').click();
    await page.locator('#paymentModal.show').waitFor({state:'hidden'});
    assert.equal((await db.collection('contracts').where('contractNo','==',freshContract).get()).size,0);

@@ -2191,7 +2191,6 @@ html[data-theme="ivorybunny"] .process-inline-input{
     <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
     <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" maxlength="200" autocomplete="off"></label>
     <div id="newPaymentContractHint" aria-live="polite" style="font-size:12px;color:var(--theme-text,#8a5300);margin:6px 0;white-space:pre-line"></div>
-    <label style="display:flex;align-items:flex-start;gap:6px"><input type="checkbox" id="newPaymentContractChecked" style="width:auto;flex:none"><span data-nc="checked">Đã đối chiếu thông tin theo hồ sơ hợp đồng.</span></label>
 </div>
 
 </div>
@@ -18460,12 +18459,10 @@ function ncText(key){
         name:["Nội dung hợp đồng *","合同名称 *","Contract name *"],
         cost:["Loại chi phí *","费用类别 *","Cost type *"],
         type:["Loại hợp đồng","合同类型","Contract type"],
-        checked:["Đã đối chiếu thông tin theo hồ sơ hợp đồng.","已按合同资料核对信息。","I checked these details against the contract."],
         choose:["— Chọn —","— 请选择 —","— Select —"],
         required:["Nhập đầy đủ số hợp đồng, công ty, nội dung và loại chi phí. Không tự đặt số hợp đồng.","请填写真实合同编号、公司、合同名称和费用类别。","Enter the actual contract number, company, name and cost type."],
         typeMissing:["Nhập loại hợp đồng hoặc chọn Khác / Chờ phân loại.","请填写合同类型，或选择其他 / 待分类。","Enter the contract type or select Other / Pending classification."],
         pendingCost:["Chờ Admin phân loại chi phí.","待管理员分类。","Pending Admin classification."],
-        check:["Vui lòng đối chiếu hồ sơ và tick xác nhận trước khi lưu.","请核对合同资料并勾选确认。","Check the contract and tick the confirmation before saving."],
         duplicate:["Hợp đồng này đã có hoặc vừa được tạo. Hãy làm mới/chọn hợp đồng có sẵn; không tạo bản trùng.","合同已存在或刚被创建。请刷新并选择已有合同，勿重复创建。","This contract already exists or was just created. Refresh and select it instead of creating a duplicate."],
         bankMismatch:["Cảnh báo: số tài khoản khác với dữ liệu đã lưu của công ty.","注意：银行账号与已有公司资料不一致。","Warning: account differs from saved accounts for this company."],
         noBank:["Chưa có số tài khoản. Admin cần bổ sung/kiểm tra.","银行账号为空，需管理员补充核对。","Bank account missing; Admin should review."],
@@ -18555,7 +18552,6 @@ function ncSetMode(active){
     ncEl("Toggle").hidden=Boolean(editingId);
     ncEl("Toggle").style.display=editingId?"none":"";
     ncEl("Toggle").disabled=!formProject.value;
-    ncEl("Checked").checked=false;
     if(active){
         formContractNo.value="";
         contractInfo.style.display="none";
@@ -18571,12 +18567,11 @@ function ncReset(){
     delete ncEl("Type").dataset.manual;
     ncEl("Hint").textContent="";
 }
-function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value,ncEl("Checked").checked]);}
+function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value]);}
 function ncValidate(data){
     if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
     if(data.costType!=="其他 / 待分类"&&!String(data.contractType||"").trim())throw Error(ncText("typeMissing"));
     if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
-    if(!ncEl("Checked").checked)throw Error(ncText("check"));
 }
 async function paymentCreatedContractRef(data){
     // Deterministic identity shared by manual and Excel creators; no race
@@ -18632,17 +18627,17 @@ async function ncWritePayment(contractRef,payload){
 function ncBind(){
     ncEl("Toggle").addEventListener("click",()=>ncSetMode(!ncActive()));
     for(const k of ["No","Company","Bank","Name","Cost"]){
-        const refresh=()=>{ncEl("Checked").checked=false;if(k==="No"||k==="Cost")ncRefreshType(true);else if(k==="Name")ncRefreshType();ncRefreshHint();if(k==="No")refreshContractIPCPreview();};
+        const refresh=()=>{if(k==="No"||k==="Cost")ncRefreshType(true);else if(k==="Name")ncRefreshType();ncRefreshHint();if(k==="No")refreshContractIPCPreview();};
         ncEl(k).addEventListener("input",refresh);
         if(k==="Cost")ncEl(k).addEventListener("change",refresh);
     }
     ncEl("Type").addEventListener("input",()=>{
-        ncEl("Type").dataset.manual="1";ncEl("Checked").checked=false;ncRefreshHint();
+        ncEl("Type").dataset.manual="1";ncRefreshHint();
     });
     ncEl("Company").addEventListener("change",()=>{
         const accounts=ncVendorAccounts();
         if(!ncEl("Bank").value&&accounts.length===1)ncEl("Bank").value=accounts[0];
-        ncEl("Checked").checked=false;ncRefreshHint();
+        ncRefreshHint();
     });
 }
 
