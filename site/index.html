@@ -133,10 +133,15 @@
     .ledger-filter{position:absolute;top:114px;left:16px;z-index:10;box-sizing:border-box;width:min(350px,calc(100% - 24px));max-height:72dvh;overflow:auto;background:white;border:1px solid #d4d9d6;border-radius:8px;box-shadow:0 8px 26px #0003;padding:0;display:flex;flex-direction:column;gap:0;font-size:13px}
     .ledger-filter>strong{display:block;padding:12px 14px 9px;font-size:13px;color:#23382c;border-bottom:1px solid #e9eeeb}
     .ledger-filter-actions{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap}
-     .ledger-filter-sort{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:6px 8px;border-bottom:1px solid #e9eeeb}
-    #cashLedgerViewer .ledger-filter-sort button{border:none;text-align:left;padding:8px 9px;border-radius:4px;font-size:13px}
+     .ledger-filter-sort{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:6px 8px;border-bottom:1px solid #e9eeeb}
+    #cashLedgerViewer .ledger-filter-sort button{border:none;text-align:center;padding:8px 4px;border-radius:4px;font-size:12px}
     #cashLedgerViewer .ledger-filter-sort button:hover{background:#eff5f1}
-    #cashLedgerViewer .ledger-filter-sort .ledger-hide-action{grid-column:1/-1;border-top:1px solid #e9eeeb}
+    #cashLedgerViewer .ledger-context-menu{width:min(210px,calc(100% - 24px))}
+    .ledger-grid .ledger-letter th[data-gap-before]{border-left:3px double #478b65}
+    .ledger-grid .ledger-letter th[data-gap-after]{border-right:3px double #478b65}
+    .ledger-grid th[data-ledger-corner]{cursor:pointer;user-select:none}
+    .ledger-grid thead td.ledger-axis-picked{background:#d9eee0!important}
+    #cashLedgerViewer .ledger-context-menu button:disabled{opacity:.42;cursor:default}
     #cashLedgerViewer .ledger-filter-sort button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     #cashLedgerShowColumns[hidden]{display:none!important}
     .ledger-hidden-list{max-height:40dvh;overflow:auto;padding:6px 8px;display:grid;gap:3px}
@@ -345,7 +350,7 @@
     })();
   </script>
   <script type="module">
-    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth,ledgerActiveCell,ledgerAxisRange,ledgerResizeTargets,ledgerRowOffsets,ledgerRowAt,ledgerVisibleColumns,ledgerHideColumns,ledgerProjectedCells,ledgerNextVisibleColumn} from "./assets/js/cash-ledger-owner-viewer.mjs";
+    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth,ledgerActiveCell,ledgerAxisRange,ledgerResizeTargets,ledgerRowOffsets,ledgerRowAt,ledgerVisibleColumns,ledgerHideColumns,ledgerProjectedCells,ledgerNextVisibleColumn,ledgerUnhideTargets,ledgerClipboardText} from "./assets/js/cash-ledger-owner-viewer.mjs";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
     import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc,getDocs,where } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
@@ -393,9 +398,9 @@
       en:{ledgerServerRefresh:"Refresh",ledgerRead:"Read with personal Google account",ledgerServerMissing:"Google service account is not configured. Owner may use personal Google access as before.",ledgerServerDenied:"Service account is not authorized for this ledger or authentication failed.",ledgerServerInvalid:"Unverified standard ledger or data limit exceeded."}
     };
     const ledgerGridLabels={
-      vi:{ledgerHideColumn:"Ẩn cột",ledgerHideSelected:"Ẩn cột đã chọn",ledgerShowColumns:"Hiện cột",ledgerShowAllColumns:"Hiện tất cả cột",ledgerCellPreview:"Nội dung ô đang chọn",ledgerClear:"Xóa lọc",ledgerOriginal:"Google gốc ↗",ledgerCopy:"Sao chép ô",ledgerAllMonths:"Tất cả tháng",ledgerAsc:"Tăng dần ↑",ledgerDesc:"Giảm dần ↓",ledgerApply:"Áp dụng",ledgerCancel:"Hủy",ledgerAllValues:"Chọn tất cả kết quả",ledgerBlank:"(Trống)",ledgerFilterSearch:"Tìm giá trị...",ledgerOriginalTotal:"Tổng gốc (không đổi theo lọc)",ledgerCount:"Đếm",ledgerSum:"Tổng",ledgerAverage:"TB",ledgerFilter:"Lọc cột",ledgerCopied:"Đã sao chép",ledgerHint:"Chọn dự án để đọc sổ.",ledgerDirect:"Mở sổ Excel"},
-      zh:{ledgerHideColumn:"隐藏列",ledgerHideSelected:"隐藏所选列",ledgerShowColumns:"取消隐藏列",ledgerShowAllColumns:"显示所有列",ledgerCellPreview:"所选单元格内容",ledgerClear:"清除筛选",ledgerOriginal:"Google 原表 ↗",ledgerCopy:"复制单元格",ledgerAllMonths:"全部月份",ledgerAsc:"升序 ↑",ledgerDesc:"降序 ↓",ledgerApply:"应用",ledgerCancel:"取消",ledgerAllValues:"全选搜索结果",ledgerBlank:"(空白)",ledgerFilterSearch:"搜索值...",ledgerOriginalTotal:"原表合计（不随筛选变化）",ledgerCount:"计数",ledgerSum:"求和",ledgerAverage:"平均",ledgerFilter:"列筛选",ledgerCopied:"已复制",ledgerHint:"选择项目读取台账。",ledgerDirect:"查看 Excel 台账"},
-      en:{ledgerHideColumn:"Hide column",ledgerHideSelected:"Hide selected columns",ledgerShowColumns:"Unhide columns",ledgerShowAllColumns:"Show all columns",ledgerCellPreview:"Selected cell contents",ledgerClear:"Clear filters",ledgerOriginal:"Original Google ↗",ledgerCopy:"Copy cells",ledgerAllMonths:"All months",ledgerAsc:"Ascending ↑",ledgerDesc:"Descending ↓",ledgerApply:"Apply",ledgerCancel:"Cancel",ledgerAllValues:"Select all results",ledgerBlank:"(Blank)",ledgerFilterSearch:"Find values...",ledgerOriginalTotal:"Original total (unchanged by filters)",ledgerCount:"Count",ledgerSum:"Sum",ledgerAverage:"Average",ledgerFilter:"Filter column",ledgerCopied:"Copied",ledgerHint:"Select a project to read its ledger.",ledgerDirect:"Open Excel ledger"}
+      vi:{ledgerSelectAll:"Chọn tất cả",ledgerColumnActions:"Thao tác cột",ledgerHideColumn:"Ẩn cột",ledgerHideSelected:"Ẩn cột đã chọn",ledgerShowColumns:"Hiện cột",ledgerShowAllColumns:"Hiện tất cả cột",ledgerCellPreview:"Nội dung ô đang chọn",ledgerClear:"Xóa lọc",ledgerOriginal:"Google gốc ↗",ledgerCopy:"Sao chép ô",ledgerAllMonths:"Tất cả tháng",ledgerAsc:"Tăng dần ↑",ledgerDesc:"Giảm dần ↓",ledgerApply:"Áp dụng",ledgerCancel:"Hủy",ledgerAllValues:"Chọn tất cả kết quả",ledgerBlank:"(Trống)",ledgerFilterSearch:"Tìm giá trị...",ledgerOriginalTotal:"Tổng gốc (không đổi theo lọc)",ledgerCount:"Đếm",ledgerSum:"Tổng",ledgerAverage:"TB",ledgerFilter:"Lọc cột",ledgerCopied:"Đã sao chép",ledgerHint:"Chọn dự án để đọc sổ.",ledgerDirect:"Mở sổ Excel"},
+      zh:{ledgerSelectAll:"全选",ledgerColumnActions:"列操作",ledgerHideColumn:"隐藏列",ledgerHideSelected:"隐藏所选列",ledgerShowColumns:"取消隐藏列",ledgerShowAllColumns:"显示所有列",ledgerCellPreview:"所选单元格内容",ledgerClear:"清除筛选",ledgerOriginal:"Google 原表 ↗",ledgerCopy:"复制单元格",ledgerAllMonths:"全部月份",ledgerAsc:"升序 ↑",ledgerDesc:"降序 ↓",ledgerApply:"应用",ledgerCancel:"取消",ledgerAllValues:"全选搜索结果",ledgerBlank:"(空白)",ledgerFilterSearch:"搜索值...",ledgerOriginalTotal:"原表合计（不随筛选变化）",ledgerCount:"计数",ledgerSum:"求和",ledgerAverage:"平均",ledgerFilter:"列筛选",ledgerCopied:"已复制",ledgerHint:"选择项目读取台账。",ledgerDirect:"查看 Excel 台账"},
+      en:{ledgerSelectAll:"Select all",ledgerColumnActions:"Column actions",ledgerHideColumn:"Hide column",ledgerHideSelected:"Hide selected columns",ledgerShowColumns:"Unhide columns",ledgerShowAllColumns:"Show all columns",ledgerCellPreview:"Selected cell contents",ledgerClear:"Clear filters",ledgerOriginal:"Original Google ↗",ledgerCopy:"Copy cells",ledgerAllMonths:"All months",ledgerAsc:"Ascending ↑",ledgerDesc:"Descending ↓",ledgerApply:"Apply",ledgerCancel:"Cancel",ledgerAllValues:"Select all results",ledgerBlank:"(Blank)",ledgerFilterSearch:"Find values...",ledgerOriginalTotal:"Original total (unchanged by filters)",ledgerCount:"Count",ledgerSum:"Sum",ledgerAverage:"Average",ledgerFilter:"Filter column",ledgerCopied:"Copied",ledgerHint:"Select a project to read its ledger.",ledgerDirect:"Open Excel ledger"}
     };
     Object.keys(ledgerLabels).forEach(lang=>Object.assign(I18N[lang],ledgerLabels[lang],ledgerServerLabels[lang],ledgerGridLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
@@ -749,7 +754,7 @@
     let ledgerHeights=new Map(),ledgerOffsets=[0],ledgerColumns=new Set(),ledgerSelectedRows=new Set(),ledgerAxisAnchor=null,ledgerAxisDrag=null,ledgerSizing=null;
     function ledgerOwner(){return cashDirectoryOwner&&auth.currentUser?.uid==="HTx2QuATHxh8zgAawwreg88w65M2"&&!cashDirectoryModal.hidden;}
     function ledgerCanOpen(project){return !!(cashDirectoryAllowed&&auth.currentUser&&!cashDirectoryModal.hidden&&cashDirectoryRows?.some(x=>x.project===project&&(ledgerOwner()||x.mode==="sheet")));}
-    function closeLedgerFilter(){ledgerFilterPanel.hidden=true;ledgerFilterPanel.replaceChildren();}
+    function closeLedgerFilter(){ledgerFilterPanel.hidden=true;ledgerFilterPanel.classList.remove("ledger-context-menu");ledgerFilterPanel.replaceChildren();}
     function resetLedger(){++ledgerGeneration;ledgerModel=null;ledgerBusy=false;ledgerFallbackAllowed=false;ledgerMessage="ledgerHint";ledgerSearch.value="";ledgerFilters.clear();ledgerSort=null;ledgerMonthValue="";ledgerWidths=[];ledgerRows=[];ledgerRange=null;ledgerHiddenColumns.clear();ledgerShowColumns.hidden=true;ledgerDrag=false;ledgerHeights.clear();ledgerOffsets=[0];ledgerColumns.clear();ledgerSelectedRows.clear();ledgerAxisAnchor=null;ledgerAxisDrag=null;ledgerSizing=null;ledgerGrid.classList.remove("ledger-resizing-cols","ledger-resizing-rows");ledgerBody=ledgerTable=ledgerHeader=null;ledgerWindow="";cancelAnimationFrame(ledgerRAF);ledgerRAF=0;closeLedgerFilter();ledgerGrid.replaceChildren();ledgerStatus.textContent="";ledgerTab.textContent="—";ledgerStats.textContent="";ledgerCellAddress.textContent="—";ledgerCellValue.value="";ledgerCellValue.removeAttribute("title");ledgerCopy.disabled=true;ledgerGrid.scrollTop=0;ledgerGrid.scrollLeft=0;}
     function setLedgerFullscreen(open){
       cashDirectoryModal.classList.toggle("ledger-fullscreen",open);
@@ -760,7 +765,7 @@
     function zoomValue(){return Number(ledgerZoom.value)/100;}
     function renderLedgerStats(){
       const s=ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns),fmt=v=>new Intl.NumberFormat(currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN",{maximumFractionDigits:6}).format(v);
-      ledgerCopy.disabled=!ledgerRange;
+      ledgerCopy.disabled=!hasLedgerSelection();
       ledgerStats.textContent=ledgerRange&&s.numeric?t("ledgerSum")+": "+fmt(s.sum):"";
       const cell=ledgerActiveCell(ledgerModel,ledgerRows,ledgerRange);ledgerCellAddress.textContent=cell.address||"—";
       if(ledgerCellValue.value!==cell.text){ledgerCellValue.value=cell.text;ledgerCellValue.scrollLeft=0;ledgerCellValue.setSelectionRange(0,0);}
@@ -769,10 +774,14 @@
     function ledgerAxisOrder(axis){return axis==="col"?ledgerVisibleColumns(ledgerModel?.n||0,ledgerHiddenColumns):[0,1,2,3,...ledgerRows.map(r=>r.i)];}
     function axisSelected(axis){return axis==="col"?ledgerColumns:ledgerSelectedRows;}
     function setAxisSelected(axis,values){if(axis==="col")ledgerColumns=new Set(values);else ledgerSelectedRows=new Set(values);}
+    function hasLedgerSelection(){return !!(ledgerRange||ledgerColumns.size||ledgerSelectedRows.size);}
+    function selectLedgerAll(){if(!ledgerModel||!ledgerCanOpen(ledgerProject.value))return;clearLedgerAxes();ledgerRange=null;ledgerDrag=false;ledgerColumns=new Set(ledgerAxisOrder("col"));paintLedgerRange();}
     function clearLedgerAxes(){ledgerColumns.clear();ledgerSelectedRows.clear();ledgerAxisAnchor=null;ledgerAxisDrag=null;}
     function paintLedgerRange(){
       ledgerTable?.querySelectorAll("th[data-axis]").forEach(th=>{const yes=axisSelected(th.dataset.axis).has(+th.dataset.index);th.classList.toggle("ledger-axis-picked",yes);th.setAttribute("aria-selected",String(yes));});
       ledgerBody?.querySelectorAll("td[data-r]").forEach(td=>{const r=+td.dataset.r,c=+td.dataset.c,a=ledgerRange?.a,b=ledgerRange?.b;td.classList.toggle("ledger-selected",!!a&&r>=Math.min(a.r,b.r)&&r<=Math.max(a.r,b.r)&&c>=Math.min(a.c,b.c)&&c<=Math.max(a.c,b.c));td.classList.toggle("ledger-axis-picked",ledgerColumns.has(c)||ledgerSelectedRows.has(ledgerRows[r]?.i));});
+      ledgerHeader?.querySelectorAll("td[data-ledger-col]").forEach(td=>{const c=+td.dataset.ledgerCol,cols=ledgerAxisOrder("col"),i=cols.indexOf(c);td.classList.toggle("ledger-axis-picked",cols.slice(i,i+td.colSpan).some(x=>ledgerColumns.has(x))||ledgerSelectedRows.has(+td.closest("tr").dataset.sourceRow));});
+      ledgerHeader?.querySelector("[data-ledger-corner]")?.classList.toggle("ledger-axis-picked",!!ledgerModel&&ledgerColumns.size===ledgerAxisOrder("col").length);
       renderLedgerStats();
     }
     function beginLedgerAxis(e,axis,index){
@@ -813,7 +822,7 @@
       if(i===m.rows.length-1)tr.title=t("ledgerOriginalTotal");
       for(const {c,source,colSpan,rowSpan} of ledgerProjectedCells(m,i,ledgerAxisOrder("col"))){
         const td=document.createElement("td"),display=ledgerCellDisplay(m,row[source],i,source);
-        td.textContent=display;td.title=display;
+        td.textContent=display;td.title=display;if(position<0)td.dataset.ledgerCol=c;
         if(position>=0){td.dataset.r=position;td.dataset.c=c;}
         if(colSpan>1)td.colSpan=colSpan;if(rowSpan>1)td.rowSpan=rowSpan;
         if(i===3){
@@ -857,9 +866,9 @@
       visibleCols.forEach(i=>{const c=document.createElement("col");c.style.width=ledgerWidths[i]+"px";cg.append(c);});table.append(cg);
       const head=document.createElement("thead"),letters=document.createElement("tr");letters.className="ledger-letter";
       for(const i of [-1,...visibleCols]){
-        const th=document.createElement("th");if(i>=0){th.textContent=String.fromCharCode(65+i);th.dataset.axis="col";th.dataset.index=i;th.setAttribute("aria-label",th.textContent);
+        const th=document.createElement("th");if(i>=0){th.textContent=String.fromCharCode(65+i);th.dataset.axis="col";th.dataset.index=i;th.setAttribute("aria-label",th.textContent);const at=visibleCols.indexOf(i);if(i>(visibleCols[at-1]??-1)+1)th.dataset.gapBefore="";if(at===visibleCols.length-1&&i<m.n-1)th.dataset.gapAfter="";
           const resize=document.createElement("span");resize.className="ledger-resize";bindLedgerResize(resize,"col",i,(targets,width,auto)=>{const ctx=auto?document.createElement("canvas").getContext("2d"):null,measure=(text,bold)=>{if(!ctx)return Array.from(text).length*8;ctx.font=(bold?"bold ":"")+"12px Arial";return ctx.measureText(text).width;};for(const c of targets){ledgerWidths[c]=auto?ledgerAutoWidth(m,c,measure):Math.round(Math.max(36,Math.min(900,width)));cg.children[visibleCols.indexOf(c)+1].style.width=ledgerWidths[c]+"px";}syncWidth();});th.append(resize);
-        }letters.append(th);
+        }else{th.dataset.ledgerCorner="";th.title=t("ledgerSelectAll");th.textContent="◢";}letters.append(th);
       }head.append(letters);
       m.rows.slice(0,4).forEach((row,i)=>appendLedgerRow(head,row,i));table.append(head);
       const body=document.createElement("tbody");table.append(body);ledgerGrid.append(table);ledgerTable=table;ledgerHeader=head;ledgerBody=body;renderLedgerWindow(true);
@@ -868,7 +877,20 @@
     function hideLedgerColumns(targets){
       if(!ledgerModel||!ledgerCanOpen(ledgerProject.value))return;
       ledgerHiddenColumns=ledgerHideColumns(ledgerModel.n,ledgerHiddenColumns,targets);
-      clearLedgerAxes();applyLedgerView();
+      refreshLedgerColumns();
+    }
+    function refreshLedgerColumns(){const top=ledgerGrid.scrollTop,left=ledgerGrid.scrollLeft;closeLedgerFilter();clearLedgerAxes();renderLedgerViewer();ledgerGrid.scrollTop=top;ledgerGrid.scrollLeft=left;renderLedgerWindow(true);ledgerGrid.focus({preventScroll:true});}
+    function openLedgerColumnMenu(c,e){
+      if(!ledgerModel||!ledgerCanOpen(ledgerProject.value))return;
+      closeLedgerFilter();const panel=ledgerFilterPanel;panel.classList.add("ledger-context-menu");panel.hidden=false;
+      const targets=ledgerColumns.has(c)?[...ledgerColumns]:[c],restore=ledgerUnhideTargets(ledgerModel.n,ledgerHiddenColumns,targets);
+      const title=document.createElement("strong");title.textContent=t("ledgerColumnActions");panel.append(title);
+      const list=document.createElement("div");list.className="ledger-hidden-list";
+      const add=(label,fn,disabled=false)=>{const b=document.createElement("button");b.type="button";b.textContent=t(label);b.disabled=disabled;b.onclick=fn;list.append(b);};
+      add("ledgerCopy",()=>{closeLedgerFilter();ledgerGrid.focus({preventScroll:true});void copyLedgerSelection();});
+      add(targets.length>1?"ledgerHideSelected":"ledgerHideColumn",()=>hideLedgerColumns(targets),targets.length>=ledgerAxisOrder("col").length);
+      add("ledgerShowColumns",()=>{for(const i of restore)ledgerHiddenColumns.delete(i);refreshLedgerColumns();},!restore.length);
+      panel.append(list);positionLedgerPanel(panel,{getBoundingClientRect:()=>({left:e.clientX,bottom:e.clientY})});list.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
     }
     function positionLedgerPanel(panel,anchor){
       const v=ledgerViewer.getBoundingClientRect(),a=anchor.getBoundingClientRect();
@@ -892,7 +914,7 @@
       const title=document.createElement("strong");title.textContent=t("ledgerFilter")+" "+String.fromCharCode(65+c)+" · "+(ledgerModel.rows[3][c].display||ledgerModel.rows[2][c].display);panel.append(title);
       const buttons=document.createElement("div");buttons.className="ledger-filter-sort";
       const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=t(label);b.onclick=fn;parent.append(b);return b;};
-      button(buttons,"ledgerAsc",()=>{ledgerSort={col:c,dir:1};applyLedgerView();});button(buttons,"ledgerDesc",()=>{ledgerSort={col:c,dir:-1};applyLedgerView();});const targets=ledgerColumns.has(c)?[...ledgerColumns]:[c];const hide=button(buttons,targets.length>1?"ledgerHideSelected":"ledgerHideColumn",()=>hideLedgerColumns(targets));hide.className="ledger-hide-action";hide.disabled=targets.length>=ledgerAxisOrder("col").length;panel.append(buttons);
+      button(buttons,"ledgerAsc",()=>{ledgerSort={col:c,dir:1};applyLedgerView();});button(buttons,"ledgerDesc",()=>{ledgerSort={col:c,dir:-1};applyLedgerView();});const targets=ledgerColumns.has(c)?[...ledgerColumns]:[c];const hide=button(buttons,"ledgerHideColumn",()=>hideLedgerColumns(targets));hide.title=t(targets.length>1?"ledgerHideSelected":"ledgerHideColumn");hide.disabled=targets.length>=ledgerAxisOrder("col").length;panel.append(buttons);
       const search=document.createElement("input");search.type="search";search.placeholder=t("ledgerFilterSearch");panel.append(search);
       const allLabel=document.createElement("label"),all=document.createElement("input");all.type="checkbox";allLabel.className="ledger-filter-all";allLabel.append(all,document.createTextNode(t("ledgerAllValues")));panel.append(allLabel);
       const list=document.createElement("div");list.className="ledger-filter-list";panel.append(list);
@@ -918,13 +940,15 @@
     document.getElementById("cashLedgerZoomOut").onclick=()=>{ledgerZoom.value=String(Math.max(50,+ledgerZoom.value-10));applyLedgerZoom();};
     document.getElementById("cashLedgerZoomIn").onclick=()=>{ledgerZoom.value=String(Math.min(200,+ledgerZoom.value+10));applyLedgerZoom();};
     const cellPoint=el=>{const td=el?.closest?.("td[data-r][data-c]");return td&&ledgerGrid.contains(td)?{r:+td.dataset.r,c:+td.dataset.c}:null;};
-    ledgerGrid.addEventListener("pointerdown",e=>{if(e.button!==0||!ledgerCanOpen(ledgerProject.value))return;const header=e.target.closest("th[data-axis]");if(header){e.preventDefault();ledgerGrid.focus({preventScroll:true});beginLedgerAxis(e,header.dataset.axis,+header.dataset.index);return;}const p=cellPoint(e.target);if(!p)return;e.preventDefault();ledgerGrid.focus({preventScroll:true});clearLedgerAxes();ledgerDrag=true;ledgerRange={a:e.shiftKey&&ledgerRange?ledgerRange.a:p,b:p};paintLedgerRange();});
-    ledgerGrid.addEventListener("contextmenu",e=>{const th=e.target.closest("th[data-axis=col]");if(!th||!ledgerCanOpen(ledgerProject.value))return;e.preventDefault();const c=+th.dataset.index;if(!ledgerColumns.has(c)){clearLedgerAxes();ledgerColumns.add(c);paintLedgerRange();}openLedgerFilter(c,th);});
+    ledgerGrid.addEventListener("pointerdown",e=>{if(e.button!==0||!ledgerCanOpen(ledgerProject.value))return;if(e.target.closest("[data-ledger-corner]")){e.preventDefault();ledgerGrid.focus({preventScroll:true});selectLedgerAll();return;}const header=e.target.closest("th[data-axis]");if(header){e.preventDefault();ledgerGrid.focus({preventScroll:true});beginLedgerAxis(e,header.dataset.axis,+header.dataset.index);return;}const p=cellPoint(e.target);if(!p)return;e.preventDefault();ledgerGrid.focus({preventScroll:true});clearLedgerAxes();ledgerDrag=true;ledgerRange={a:e.shiftKey&&ledgerRange?ledgerRange.a:p,b:p};paintLedgerRange();});
+    ledgerGrid.addEventListener("contextmenu",e=>{const th=e.target.closest("th[data-axis=col]");if(!th||!ledgerCanOpen(ledgerProject.value))return;e.preventDefault();const c=+th.dataset.index;if(!ledgerColumns.has(c)){clearLedgerAxes();ledgerRange=null;ledgerColumns.add(c);ledgerAxisAnchor={axis:"col",index:c};paintLedgerRange();}ledgerGrid.focus({preventScroll:true});openLedgerColumnMenu(c,e);});
     ledgerGrid.addEventListener("pointermove",e=>{if(ledgerAxisDrag){const h=document.elementFromPoint(e.clientX,e.clientY)?.closest("th[data-axis]"),d=ledgerAxisDrag;if(h?.dataset.axis===d.axis&&+h.dataset.index!==d.last){d.last=+h.dataset.index;setAxisSelected(d.axis,new Set([...d.base,...ledgerAxisRange(ledgerAxisOrder(d.axis),d.anchor,d.last)]));paintLedgerRange();}return;}if(!ledgerDrag)return;const p=cellPoint(e.target);if(p&&ledgerRange){ledgerRange.b=p;paintLedgerRange();}});
     window.addEventListener("pointerup",()=>{ledgerDrag=false;ledgerAxisDrag=null;});window.addEventListener("pointercancel",()=>{ledgerDrag=false;ledgerAxisDrag=null;});
-    ledgerGrid.addEventListener("keydown",e=>{if(!ledgerRange||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const p={r:Math.max(0,Math.min(ledgerRows.length-1,ledgerRange.b.r+(e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0))),c:ledgerNextVisibleColumn(ledgerModel.n,ledgerHiddenColumns,ledgerRange.b.c,e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0)};ledgerRange={a:e.shiftKey?ledgerRange.a:p,b:p};paintLedgerRange();ledgerBody?.querySelector('td[data-r="'+p.r+'"][data-c="'+p.c+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});});
-    ledgerGrid.addEventListener("copy",e=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;e.clipboardData.setData("text/plain",ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns).tsv);e.preventDefault();});
-    ledgerCopy.addEventListener("click",async()=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;try{await navigator.clipboard.writeText(ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns).tsv);ledgerCopy.title=t("ledgerCopied");renderLedgerStats();}catch{ledgerGrid.focus();}});
+    ledgerGrid.addEventListener("keydown",e=>{if(!ledgerModel||!ledgerCanOpen(ledgerProject.value)||e.target.closest("input,textarea,select,[contenteditable=true]"))return;const key=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&!e.altKey&&key==="a"){e.preventDefault();selectLedgerAll();return;}if((e.ctrlKey||e.metaKey)&&!e.altKey&&key==="c"&&hasLedgerSelection()&&navigator.clipboard?.writeText){e.preventDefault();void copyLedgerSelection();return;}if(!ledgerRange||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const p={r:Math.max(0,Math.min(ledgerRows.length-1,ledgerRange.b.r+(e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0))),c:ledgerNextVisibleColumn(ledgerModel.n,ledgerHiddenColumns,ledgerRange.b.c,e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0)};ledgerRange={a:e.shiftKey?ledgerRange.a:p,b:p};paintLedgerRange();ledgerBody?.querySelector('td[data-r="'+p.r+'"][data-c="'+p.c+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});});
+    function ledgerCopyText(){return ledgerClipboardText(ledgerModel,ledgerRows,ledgerRange,ledgerColumns,ledgerSelectedRows,ledgerHiddenColumns);}
+    ledgerGrid.addEventListener("copy",e=>{if(!ledgerCanOpen(ledgerProject.value)||!hasLedgerSelection()||!e.clipboardData)return;e.clipboardData.setData("text/plain",ledgerCopyText());e.preventDefault();});
+    async function copyLedgerSelection(){if(!ledgerCanOpen(ledgerProject.value)||!hasLedgerSelection())return;const text=ledgerCopyText();try{await navigator.clipboard.writeText(text);ledgerCopy.title=t("ledgerCopied");}catch{ledgerGrid.focus({preventScroll:true});document.execCommand("copy");}}
+    ledgerCopy.addEventListener("click",()=>{ledgerGrid.focus({preventScroll:true});void copyLedgerSelection();});
     ledgerDownload.addEventListener("click",()=>{
       if(!ledgerCanOpen(ledgerProject.value)||ledgerViewer.hidden||!ledgerModel)return;
       try{const bytes=buildLedgerXlsx({...ledgerModel,widths:ledgerWidths.length?[...ledgerWidths]:ledgerModel.widths,rowHeights:ledgerHeights,hiddenColumns:ledgerHiddenColumns}),url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})),a=document.createElement("a");a.href=url;a.download=ledgerModel.project.replace(/[\\/:*?"<>|]/g,"_")+"_现金流.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
