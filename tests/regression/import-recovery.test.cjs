@@ -54,11 +54,18 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  runTransaction:async(db,callback)=>{const ops=[];await callback({get:async ref=>({exists:()=>docs.has(ref.path)}),set:(ref,data)=>ops.push([ref,data])});for(const [ref,data]of ops){docs.set(ref.path,data);records.push(ref.path)}}
  };
  vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
- const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
+ const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料-001',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
  assert.throws(()=>ctx.ncValidate(data),/tick the confirmation/);
  controls.Checked.checked=true;
  assert.throws(()=>ctx.ncValidate({...data,contractNo:''}),/actual contract number/);
  ctx.ncValidate(data);
+ assert.deepEqual(Array.from(ctx.ncCostTypes()),['分包款','材料款','劳务款','其他直接费','间接费']);
+ assert.equal(ctx.ncDeriveContractType('分包款','CSCECVN-SUPB-002'),'分包-002');
+ assert.equal(ctx.ncDeriveContractType('分包款','CSCECVN-SUBP-002'),'分包-002');
+ assert.equal(ctx.ncDeriveContractType('材料款','CSCECVN-SUPL-042'),'材料-042');
+ assert.equal(ctx.ncDeriveContractType('劳务款','CSCECVN-LAB-006'),'劳务-006');
+ assert.equal(ctx.ncDeriveContractType('材料款','CSCECVN-SUPL-'),'');
+ assert.throws(()=>ctx.ncValidate({...data,contractType:'材料-999'}),/Cannot derive/);
  const ref=await ctx.paymentCreatedContractRef(data),alias=await ctx.paymentCreatedContractRef({...data,contractNo:'c new 001'});
  assert.equal(ref.id,alias.id);assert.match(ref.id,/^payment-new-[0-9a-f]{64}$/);
  const master=ctx.buildPaymentCreatedContract(data);assert.equal(master.source,'payment_excel_paste');assert.equal(master.createdByUid,'staff');assert.equal(master.contractReviewed,undefined);

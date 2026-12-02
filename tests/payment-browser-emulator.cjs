@@ -99,7 +99,9 @@ const server=http.createServer((req,res)=>{
    await page.locator('#newPaymentContractCompany').fill('SYNTHETIC COMPANY');
    await page.locator('#newPaymentContractName').fill('Synthetic new contract');
    await page.locator('#newPaymentContractCost').selectOption('材料款');
-   await page.locator('#newPaymentContractType').selectOption('材料款');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'材料-'+ipc.padStart(3,'0'));
+   assert.equal(await page.locator('#newPaymentContractType').getAttribute('readonly'),'');
+   assert.equal(await page.locator('#newPaymentContractCost option').count(),6);
    assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'12345678');
    await page.locator('#newPaymentContractChecked').check();
    await page.locator('#newPaymentContractBank').fill('11111111');

@@ -2563,7 +2563,6 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 </select>
 <button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
 <div id="newPaymentContractPanel" hidden style="display:none;margin-top:8px;padding:10px;border:1px solid var(--theme-border,#ccd5e0);border-radius:8px">
-    <div style="font-size:12px;margin-bottom:8px" data-nc="intro">Nhập đúng theo hồ sơ. Hợp đồng mới sẽ được đưa vào Contract Master để Admin kiểm tra.</div>
     <label><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
     <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
     <datalist id="newPaymentContractCompanies"></datalist>
@@ -2571,7 +2570,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
     <datalist id="newPaymentContractBanks"></datalist>
     <label><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
     <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
-    <label><span data-nc="type">Loại hợp đồng *</span><select id="newPaymentContractType"></select></label>
+    <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" readonly aria-readonly="true"></label>
     <div id="newPaymentContractHint" aria-live="polite" style="font-size:12px;color:var(--theme-text,#8a5300);margin:6px 0;white-space:pre-line"></div>
     <label style="display:flex;align-items:flex-start;gap:6px"><input type="checkbox" id="newPaymentContractChecked" style="width:auto;flex:none"><span data-nc="checked">Đã đối chiếu thông tin theo hồ sơ hợp đồng.</span></label>
 </div>
@@ -19943,7 +19942,6 @@ function ncText(key){
     const messages={
         toggle:["＋ Hợp đồng mới","＋ 新建合同","＋ New contract"],
         existing:["← Chọn hợp đồng có sẵn","← 选择已有合同","← Existing contract"],
-        intro:["Nhập đúng theo hồ sơ. Hợp đồng mới sẽ được đưa vào Contract Master để Admin kiểm tra.","按合同资料填写。新合同将进入合同主数据待管理员核对。","Enter the actual contract details. New contracts are added to Contract Master for Admin review."],
         number:["Số hợp đồng *","合同编号 *","Contract No. *"],
         company:["Tên công ty *","公司名称 *","Company *"],
         bank:["Số tài khoản","银行账号","Bank account"],
@@ -19953,6 +19951,7 @@ function ncText(key){
         checked:["Đã đối chiếu thông tin theo hồ sơ hợp đồng.","已按合同资料核对信息。","I checked these details against the contract."],
         choose:["— Chọn —","— 请选择 —","— Select —"],
         required:["Nhập đầy đủ số hợp đồng, công ty, nội dung, loại chi phí và loại hợp đồng. Không tự đặt mã hợp đồng.","请填写真实合同编号、公司、合同名称、费用类别和合同类型。","Enter the actual contract number, company, name, cost type and contract type."],
+        typeMissing:["Không xác định được loại hợp đồng tự động. Kiểm tra số cuối của mã hợp đồng và loại chi phí.","无法自动识别合同类型，请核对合同编号末尾数字和费用类别。","Cannot derive the contract type. Check the contract number suffix and cost type."],
         check:["Vui lòng đối chiếu hồ sơ và tick xác nhận trước khi lưu.","请核对合同资料并勾选确认。","Check the contract and tick the confirmation before saving."],
         duplicate:["Hợp đồng này đã có hoặc vừa được tạo. Hãy làm mới/chọn hợp đồng có sẵn; không tạo bản trùng.","合同已存在或刚被创建。请刷新并选择已有合同，勿重复创建。","This contract already exists or was just created. Refresh and select it instead of creating a duplicate."],
         bankMismatch:["Cảnh báo: số tài khoản khác với dữ liệu đã lưu của công ty.","注意：银行账号与已有公司资料不一致。","Warning: account differs from saved accounts for this company."],
@@ -19977,9 +19976,21 @@ function ncVendorAccounts(){
     if(!company)return [];
     return [...new Set([...allContracts,...allVendors].filter(x=>normalizeSmartText(x.company)===company).flatMap(x=>[x.bankAccount,...(Array.isArray(x.bankAccounts)?x.bankAccounts:[])].map(a=>typeof a==="string"?a:String(a?.bankAccount||a?.account||""))).map(x=>x.trim()).filter(Boolean))];
 }
+function ncCostTypes(){return ["分包款","材料款","劳务款","其他直接费","间接费"];}
+function ncDeriveContractType(cost,number){
+    const prefixes={"分包款":"分包","材料款":"材料","劳务款":"劳务","其他直接费":"其他","间接费":"间接"};
+    const prefix=Object.hasOwn(prefixes,cost)?prefixes[cost]:"";
+    const raw=String(number||"").trim().replace(/[－–—]/g,"-");
+    const known=raw.match(/(?:^|[-_/\s])(?:SUBP|SUPB|SUPL|LAB|ADM|OTH)[-_/\s]*(\d{1,6})$/i);
+    const suffix=known||raw.match(/(?:[-_/\s]|[A-Za-z])(\d{1,6})$/);
+    return prefix&&suffix?prefix+"-"+suffix[1].padStart(3,"0"):"";
+}
+function ncRefreshType(){
+    ncEl("Type").value=ncDeriveContractType(ncEl("Cost").value,ncContractNo());
+}
 function ncOptions(){
-    ncSelectValues(ncEl("Cost"),["劳务款","分包款","材料款","预付款","间接费","设计费","设备款","工程款","服务费","租赁费","运输费","其他",...allContracts.map(x=>x.costType)]);
-    ncSelectValues(ncEl("Type"),["劳务","材料","分包","设备","服务","设计","租赁","其他",...allContracts.map(x=>x.contractType)]);
+    ncSelectValues(ncEl("Cost"),ncCostTypes());
+    ncRefreshType();
     ncEl("Companies").replaceChildren(...[...new Set([...allContracts,...allVendors].map(x=>String(x.company||"").trim()).filter(Boolean))].sort().map(x=>new Option(x,x)));
 }
 function ncExactMatches(data,contracts=allContracts){
@@ -19987,7 +19998,7 @@ function ncExactMatches(data,contracts=allContracts){
     return contracts.filter(x=>paymentContractKey(x.project,x.contractNo)===key);
 }
 function ncDetails(){
-    return {project:formProject.value.trim(),contractNo:ncContractNo(),company:ncEl("Company").value.trim(),bankAccount:ncEl("Bank").value.trim(),contractName:ncEl("Name").value.trim(),costType:ncEl("Cost").value,contractType:ncEl("Type").value,personInCharge:formPerson.value.trim(),paymentType:"contract"};
+    return {project:formProject.value.trim(),contractNo:ncContractNo(),company:ncEl("Company").value.trim(),bankAccount:ncEl("Bank").value.trim(),contractName:ncEl("Name").value.trim(),costType:ncEl("Cost").value,contractType:ncDeriveContractType(ncEl("Cost").value,ncContractNo()),personInCharge:formPerson.value.trim(),paymentType:"contract"};
 }
 function ncWarnings(data){
     const notes=[];
@@ -20041,7 +20052,8 @@ function ncReset(){
 }
 function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value,ncEl("Checked").checked]);}
 function ncValidate(data){
-    if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!data.costType||!data.contractType)throw Error(ncText("required"));
+    if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
+    if(!data.contractType||data.contractType!==ncDeriveContractType(data.costType,data.contractNo))throw Error(ncText("typeMissing"));
     if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
     if(!ncEl("Checked").checked)throw Error(ncText("check"));
 }
@@ -20098,8 +20110,10 @@ async function ncWritePayment(contractRef,payload){
 }
 function ncBind(){
     ncEl("Toggle").addEventListener("click",()=>ncSetMode(!ncActive()));
-    for(const k of ["No","Company","Bank","Name","Cost","Type"]){
-        ncEl(k).addEventListener("input",()=>{ncEl("Checked").checked=false;ncRefreshHint();if(k==="No")refreshContractIPCPreview();});
+    for(const k of ["No","Company","Bank","Name","Cost"]){
+        const refresh=()=>{ncEl("Checked").checked=false;if(k==="No"||k==="Cost")ncRefreshType();ncRefreshHint();if(k==="No")refreshContractIPCPreview();};
+        ncEl(k).addEventListener("input",refresh);
+        if(k==="Cost")ncEl(k).addEventListener("change",refresh);
     }
     ncEl("Company").addEventListener("change",()=>{
         const accounts=ncVendorAccounts();
