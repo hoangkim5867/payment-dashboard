@@ -206,3 +206,39 @@ export function ledgerNextVisibleColumn(n,hidden,c,delta){
  const visible=ledgerVisibleColumns(n,hidden),i=visible.indexOf(c);
  return visible[Math.max(0,Math.min(visible.length-1,i+delta))]??c;
 }
+
+/** Reveal hidden runs bracketed by selected neighboring visible columns.
+ * At either sheet edge, the selected adjacent visible column is sufficient.
+ */
+export function ledgerUnhideTargets(n,hidden,selected){
+ const picked=new Set(selected),visible=ledgerVisibleColumns(n,hidden),out=[];
+ for(let i=0;i<visible.length-1;i++){
+  const a=visible[i],b=visible[i+1];
+  if(picked.has(a)&&picked.has(b))for(let c=a+1;c<b;c++)out.push(c);
+ }
+ if(visible.length&&picked.has(visible[0]))for(let c=0;c<visible[0];c++)out.push(c);
+ if(visible.length&&picked.has(visible.at(-1)))for(let c=visible.at(-1)+1;c<n;c++)out.push(c);
+ return out.sort((a,b)=>a-b);
+}
+/** Clipboard uses the in-memory view (including offscreen virtual rows), not DOM.
+ * Whole-column selections include header rows, hidden columns are skipped.
+ * Numbers remain ungrouped so spreadsheet apps can paste real numeric values.
+ */
+export function ledgerClipboardText(model,rows,range,columns=new Set(),selectedRows=new Set(),hidden=new Set()){
+ if(!model)return "";
+ let entries=rows,cols=ledgerVisibleColumns(model.n,hidden);
+ if(range){
+  const r0=Math.max(0,Math.min(range.a.r,range.b.r)),r1=Math.min(rows.length-1,Math.max(range.a.r,range.b.r));
+  const c0=Math.min(range.a.c,range.b.c),c1=Math.max(range.a.c,range.b.c);
+  entries=rows.slice(r0,r1+1);cols=cols.filter(c=>c>=c0&&c<=c1);
+ }else{
+  entries=[...model.rows.slice(0,4).map((row,i)=>({row,i})),...rows];
+  if(columns.size)cols=cols.filter(c=>columns.has(c));
+  else if(selectedRows.size)entries=entries.filter(({i})=>selectedRows.has(i));
+  else return "";
+ }
+ return entries.map(({row,i})=>cols.map(c=>{
+  const cell=row[c],display=ledgerCellDisplay(model,cell,i,c);
+  return (typeof cell.value==="number"&&Number.isFinite(cell.value)&&display!==""?String(cell.value):display).replace(/[\t\r\n]/g," ");
+ }).join("\t")).join("\n");
+}

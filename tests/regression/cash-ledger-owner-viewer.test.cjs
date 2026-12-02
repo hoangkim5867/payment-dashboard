@@ -167,5 +167,35 @@ test('hidden column projection preserves merged title, visible coordinates, sums
  const rows=[{row:[{value:10,display:'10'},{value:20,display:'20'},{value:30,display:'30'}]}];
  const stats=ledgerSelection(rows,{a:{r:0,c:0},b:{r:0,c:2}},new Set([1]));assert.equal(stats.sum,40);assert.equal(stats.tsv,'10\t30');
  const zip=Buffer.from(buildLedgerXlsx({...model,hiddenColumns:hidden})).toString('utf8');assert.match(zip,/<col min="8" max="8"[^>]*hidden="1"/);assert.ok(zip.includes('<c r="H5"'));assert.equal(JSON.stringify(model),before);
- const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');assert.ok(html.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));assert.ok(html.includes('id="cashLedgerShowColumns"'));assert.ok(html.includes('ledgerHiddenColumns.clear();applyLedgerView()'));assert.ok(html.includes('ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns)'));
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));assert.ok(html.includes('id="cashLedgerShowColumns"'));assert.ok(html.includes('ledgerHiddenColumns.clear();applyLedgerView()'));assert.ok(html.includes('ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns)'));
+});
+
+test('Excel-style unhide restores only hidden runs bracketed by selected adjacent visible columns',async()=>{
+ const {ledgerUnhideTargets}=await import(modulePath);
+ const hidden=new Set([2,3,6,8]);
+ assert.deepEqual(ledgerUnhideTargets(10,hidden,[1,4]),[2,3]);
+ assert.deepEqual(ledgerUnhideTargets(10,hidden,[1,7]),[]);
+ assert.deepEqual(ledgerUnhideTargets(10,hidden,[1,4,5,7]),[2,3,6]);
+ assert.deepEqual(ledgerUnhideTargets(10,new Set([0,9]),[1,8]),[0,9]);
+ assert.deepEqual([...hidden],[2,3,6,8]);
+});
+test('clipboard handles whole columns, rows, all virtual rows, numeric values and hidden columns',async()=>{
+ const {parseLedgerGrid,ledgerViewRows,ledgerClipboardText}=await import(modulePath);
+ const m=parseLedgerGrid(sample(),'TEST','TEST');
+ const base=structuredClone(m.rows[4]);base[6]={value:1234567.25,display:'1,234,567.25'};
+ for(let i=0;i<80;i++)m.rows.splice(m.rows.length-1,0,structuredClone(base));
+ const rows=ledgerViewRows(m);
+ const all=new Set(Array.from({length:m.n},(_,i)=>i));
+ const text=ledgerClipboardText(m,rows,null,all,new Set(),new Set([2]));
+ assert.equal(text.split('\n').length,rows.length+4);
+ assert.equal(text.split('\n')[4].split('\t').length,m.n-1);
+ assert.ok(text.includes('1234567.25'));
+ const col=ledgerClipboardText(m,rows,null,new Set([6]),new Set(),new Set());
+ assert.equal(col.split('\n').length,rows.length+4);assert.ok(col.includes('1234567.25'));
+ const row=ledgerClipboardText(m,rows,null,new Set(),new Set([4]),new Set([2]));
+ assert.equal(row.split('\n').length,1);assert.equal(row.split('\t').length,m.n-1);
+ const range=ledgerClipboardText(m,rows,{a:{r:1,c:6},b:{r:1,c:6}},new Set(),new Set(),new Set());
+ assert.equal(range,'1234567.25');
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');
+ assert.ok(html.includes('key==="a"'));assert.ok(html.includes('key==="c"'));assert.ok(html.includes('openLedgerColumnMenu(c,e)'));assert.ok(html.includes('ledgerUnhideTargets(ledgerModel.n,ledgerHiddenColumns,targets)'));
 });
