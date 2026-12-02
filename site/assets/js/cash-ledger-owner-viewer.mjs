@@ -109,7 +109,7 @@ export function buildLedgerXlsx(model){
   return '<c'+a+' t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
  }).join("")+'</row>').join("");
  const merges=model.merges.length?'<mergeCells count="'+model.merges.length+'">'+model.merges.map(m=>'<mergeCell ref="'+col(m.c)+(m.r+1)+':'+col(m.ce-1)+m.re+'"/>').join("")+'</mergeCells>':"";
- const cols='<cols>'+model.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.round(w/7*10)/10+'" customWidth="1"/>').join("")+'</cols>';
+ const cols='<cols>'+model.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.round(w/7*10)/10+'" customWidth="1"'+(model.hiddenColumns?.has?.(i)?' hidden="1"':"")+'/>').join("")+'</cols>';
  const styles='<styleSheet xmlns="'+ns+'"><numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0;-#,##0;0"/><numFmt numFmtId="165" formatCode="#,##0;-#,##0;"/><numFmt numFmtId="166" formatCode="#,##0.0###########;-#,##0.0###########;"/><numFmt numFmtId="167" formatCode="#,##0.0###########;-#,##0.0###########;0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="16"/><name val="Arial"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE0EFE5"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E3D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F8"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCCD4D9"/></left><right style="thin"><color rgb="FFCCD4D9"/></right><top style="thin"><color rgb="FFCCD4D9"/></top><bottom style="thin"><color rgb="FFCCD4D9"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0"/><xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="167" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
  return zipStored([
  ["[Content_Types].xml",doc('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')],
@@ -149,11 +149,11 @@ export function ledgerViewRows(model,{search="",filters=new Map(),month="",sort=
  }
  return [...out,{row:model.rows[total],i:total}];
 }
-export function ledgerSelection(rows,range){
+export function ledgerSelection(rows,range,hidden=new Set()){
  if(!range)return {count:0,numeric:0,sum:0,average:0,tsv:""};
  const r0=Math.max(0,Math.min(range.a.r,range.b.r)),r1=Math.min(rows.length-1,Math.max(range.a.r,range.b.r)),c0=Math.max(0,Math.min(range.a.c,range.b.c)),c1=Math.min((rows[0]?.row.length||0)-1,Math.max(range.a.c,range.b.c));
  let count=0,numeric=0,sum=0;const lines=[];
- for(let r=r0;r<=r1;r++){const line=[];for(let c=c0;c<=c1;c++){const cell=rows[r].row[c];if(cell.value!=="")count++;if(typeof cell.value==="number"&&Number.isFinite(cell.value)){numeric++;sum+=cell.value;}line.push(cell.display.replace(/[\t\r\n]/g," "));}lines.push(line.join("\t"));}
+ for(let r=r0;r<=r1;r++){const line=[];for(let c=c0;c<=c1;c++){if(hidden.has(c))continue;const cell=rows[r].row[c];if(cell.value!=="")count++;if(typeof cell.value==="number"&&Number.isFinite(cell.value)){numeric++;sum+=cell.value;}line.push(cell.display.replace(/[\t\r\n]/g," "));}lines.push(line.join("\t"));}
  return {count,numeric,sum,average:numeric?sum/numeric:0,tsv:lines.join("\n")};
 }
 
@@ -180,4 +180,29 @@ export function ledgerRowAt(offsets,y){
  if(offsets.length<=1)return 0;
  let lo=0,hi=offsets.length-1;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(offsets[mid]<=y)lo=mid;else hi=mid-1;}
  return Math.min(lo,offsets.length-2);
+}
+
+/** Hidden columns are view preferences only; original source coordinates stay stable. */
+export function ledgerVisibleColumns(n,hidden=new Set()){
+ return Array.from({length:n},(_,i)=>i).filter(i=>!hidden.has(i));
+}
+export function ledgerHideColumns(n,hidden,targets){
+ const valid=new Set(ledgerVisibleColumns(n,hidden)),next=new Set(hidden);
+ for(const c of targets)if(valid.has(c))next.add(c);
+ return ledgerVisibleColumns(n,next).length?next:new Set(hidden);
+}
+export function ledgerProjectedCells(model,r,visible){
+ const out=[];
+ for(const c of visible){
+  const merge=r===3?null:model.merges.find(x=>r>=x.r&&r<x.re&&c>=x.c&&c<x.ce);
+  if(!merge){out.push({c,source:c,colSpan:1,rowSpan:1});continue;}
+  const cols=visible.filter(x=>x>=merge.c&&x<merge.ce);
+  if(r!==merge.r||c!==cols[0])continue;
+  out.push({c,source:merge.c,colSpan:cols.length,rowSpan:Math.max(1,Math.min(merge.re,3)-merge.r)});
+ }
+ return out;
+}
+export function ledgerNextVisibleColumn(n,hidden,c,delta){
+ const visible=ledgerVisibleColumns(n,hidden),i=visible.indexOf(c);
+ return visible[Math.max(0,Math.min(visible.length-1,i+delta))]??c;
 }
