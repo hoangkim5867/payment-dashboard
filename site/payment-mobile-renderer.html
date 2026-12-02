@@ -2181,7 +2181,7 @@ html[data-theme="ivorybunny"] .process-inline-input{
 
 </select>
 <button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
-<div id="newPaymentContractPanel" hidden style="margin-top:8px;padding:10px;border:1px solid var(--theme-border,#ccd5e0);border-radius:8px">
+<div id="newPaymentContractPanel" hidden style="display:none;margin-top:8px;padding:10px;border:1px solid var(--theme-border,#ccd5e0);border-radius:8px">
     <div style="font-size:12px;margin-bottom:8px" data-nc="intro">Nhập đúng theo hồ sơ. Hợp đồng mới sẽ được đưa vào Contract Master để Admin kiểm tra.</div>
     <label><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
     <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
@@ -7360,6 +7360,7 @@ function updateContractOptions(){
         !project;
     ncEl("Toggle").disabled=!project;
     ncEl("Toggle").hidden=Boolean(editingId);
+    ncEl("Toggle").style.display=editingId?"none":"";
 
 
     contractInfo.style.display =
@@ -18526,8 +18527,11 @@ function ncRefreshLanguage(){
 function ncSetMode(active){
     active=Boolean(active&&!editingId&&currentPaymentEntryType==="contract"&&formProject.value);
     ncEl("Panel").hidden=!active;
+    ncEl("Panel").style.display=active?"block":"none";
     formContractNo.hidden=active;
+    formContractNo.style.display=active?"none":"";
     ncEl("Toggle").hidden=Boolean(editingId);
+    ncEl("Toggle").style.display=editingId?"none":"";
     ncEl("Toggle").disabled=!formProject.value;
     ncEl("Checked").checked=false;
     if(active){
@@ -18544,6 +18548,7 @@ function ncReset(){
     for(const k of ["No","Company","Bank","Name","Cost","Type"])ncEl(k).value="";
     ncEl("Hint").textContent="";
 }
+function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value,ncEl("Checked").checked]);}
 function ncValidate(data){
     if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!data.costType||!data.contractType)throw Error(ncText("required"));
     if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
@@ -19193,6 +19198,7 @@ savePaymentBtn.addEventListener(
                    leaving the button stuck while still catching the common duplicate
                    case immediately.
                 ================================================= */
+                const newContractFormSignature=newContractEntry?ncSaveSignature():null;
                 if(newContractEntry){
                     newContractRef=await ncPrepare(data);
                     if(!newContractRef)return;
@@ -19231,6 +19237,7 @@ savePaymentBtn.addEventListener(
                 savePaymentBtn.textContent =
                     t("saving");
 
+                if(newContractEntry&&(!ncActive()||!paymentModal.classList.contains("show")||newContractFormSignature!==ncSaveSignature()))throw Error(ncText("confirmChanged"));
                 draftWriteToken=emergencyPaymentDrafts.beginWrite();
                 const paymentPayload = {
 
