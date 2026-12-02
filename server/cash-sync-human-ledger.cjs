@@ -6,7 +6,7 @@
  * verification by the API. There is no background synchronization.
  */
 const {normalizeMirror,MIRROR_HEADER}=require('./cash-sync-multi-project-adapter.cjs');
-const {net}=require('./cash-sync-multi-project-core.cjs');
+const {net,isElysianMixedRepayment}=require('./cash-sync-multi-project-core.cjs');
 const {presentationValues,labPresentationValues}=require('./cash-sync-design-fee.cjs');
 const die=s=>{throw Object.assign(new Error(s),{statusCode:409})};
 const round=n=>Math.round(n*1e6)/1e6;
@@ -87,10 +87,34 @@ function requireHumanMetadata(meta,{project,historySheetId}){
   die('Tab dự án không đúng cấu trúc đã phát hành theo mẫu PHU HUNG.');
  return {mirrorId:mirror.sheetId,viewId:visible.sheetId};
 }
+// Owner-confirmed historical split: a loan repayment and Q3 PIT were
+// recorded in one original ELYSIAN row. Preserve the immutable raw row,
+// its source identity and all amounts. Split only this exact signature in
+// the human ledger, never a generic transaction or another project.
+function projectedHumanBody(plan,project,foxconn=false){
+ const raw=plan.viewRows||[];
+ if(foxconn||canonicalProject(project)!=='ELYSIAN')return raw;
+ return raw.flatMap(record=>{
+  const v=record.values;
+  if(record.origin!=='HISTORY'||record.googleRow!==745||
+     !isElysianMixedRepayment(v,project))return [record];
+  const income=v.slice();income[10]=0;
+  const tax=['2026-10-26','个人所得税','','2026年第3季度个人所得税','','职工薪酬',
+   0,0,0,0,337680598,0,0,0];
+  return [{...record,values:income},
+   {...record,values:tax,sourceId:record.sourceId+':PIT-Q3-2026'}];
+ });
+}
+function humanBodyForExisting(plan,project,foxconn,rowCount){
+ const raw=plan.viewRows||[],projected=projectedHumanBody(plan,project,foxconn);
+ // Accept the original unsplit view for a one-time migration. Both shapes
+ // still undergo the full row, date, amount, formula and balance verifier.
+ return projected.length!==raw.length&&rowCount===projected.length+5?projected:raw;
+}
 function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
  if(plan?.status!=='CANDIDATES_ONLY')die('Không có kế hoạch đồng bộ hợp lệ.');
  const c=columns(foxconn),balanceIndex=balanceColumn(foxconn);
- const body=plan.viewRows||[];
+ const body=humanBodyForExisting(plan,project,foxconn,matrix?.length);
  const targetLength=body.length+5;
  if(!Array.isArray(matrix)||matrix.length!==targetLength||
     !Array.isArray(formulaRows)||formulaRows.length<targetLength)
@@ -147,7 +171,8 @@ function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
  return true;
 }
 function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
- const body=plan.viewRows,old=previousPlan.viewRows,c=columns(foxconn);
+ const body=projectedHumanBody(plan,project,foxconn),
+  old=humanBodyForExisting(previousPlan,project,foxconn,previousRows?.length),c=columns(foxconn);
  if(!Array.isArray(previousRows)||previousRows.length!==old.length+5)
   die('Sổ tổng hợp đã bị thay đổi sau kiểm tra.');
  const retained=new Map(old.map((r,i)=>[r.sourceId,previousRows[i+4]]));
