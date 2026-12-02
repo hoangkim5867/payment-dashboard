@@ -95,6 +95,23 @@ const server=http.createServer((req,res)=>{
    await page.locator('#formProject').selectOption('TEST PROJECT');
    await page.locator('#newPaymentContractToggle').click();
    await page.locator('#newPaymentContractPanel').waitFor({state:'visible'});
+   // Responsive layout: new contract panel occupies the whole parent grid,
+   // rather than expanding just the contract-number column.
+   const checkNewContractLayout=()=>page.locator('#newPaymentContractPanel').evaluate(el=>{
+    const box=el.getBoundingClientRect(),parent=el.parentElement;
+    const bounds=parent.getBoundingClientRect(),style=getComputedStyle(parent);
+    const usable=bounds.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth);
+    const field=id=>document.getElementById('newPaymentContract'+id).getBoundingClientRect();
+    return {fullWidth:Math.abs(box.width-usable)<3,columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,
+     companyBankSameRow:Math.abs(field('Company').top-field('Bank').top)<3,
+     noOverflow:el.scrollWidth<=el.clientWidth+1};
+   });
+   const wideLayout=await checkNewContractLayout();
+   assert(wideLayout.fullWidth&&wideLayout.columns===2&&wideLayout.companyBankSameRow&&wideLayout.noOverflow,JSON.stringify(wideLayout));
+   await page.setViewportSize({width:390,height:844});
+   const narrowLayout=await checkNewContractLayout();
+   assert(narrowLayout.fullWidth&&narrowLayout.columns===1&&!narrowLayout.companyBankSameRow&&narrowLayout.noOverflow,JSON.stringify(narrowLayout));
+   await page.setViewportSize({width:1440,height:960});
    assert.equal(await page.locator('#formIPC').inputValue(),'01');
    assert.equal(await page.locator('#newPaymentContractNo').inputValue(),'CSCECVN-S.E.A-TEST-MEP-');
    await page.locator('#newPaymentContractNo').fill(freshContract);
