@@ -59,6 +59,15 @@ function startMonthFromGoogle({history=[],mirror=[]}={}){
  return originalHasOctober||mirrorHasOctober?'2026-11':'2026-10';
 }
 const net=v=>round(v[6]-v.slice(7,14).reduce((n,m)=>n+m,0));
+function isElysianMixedRepayment(v,project){
+ return name(project)==='ELYSIAN'&&Array.isArray(v)&&
+  v[0]==='2026-10-26'&&name(v[1])==='内部调剂'&&
+  !name(v[2])&&name(v[3])==='FOXCONN归还ELYSIAN借款'&&
+  !name(v[4])&&name(v[5])==='收回借款'&&
+  v[6]===5700000000&&v[10]===337680598&&
+  [7,8,9,11,12,13].every(i=>v[i]===0);
+}
+
 const idSignature=v=>JSON.stringify([v[0],...v.slice(1,6).map(name),...labPresentationValues(v).slice(6)]);
 // A backdated Oct/Nov posting may be missing from the ORIGINAL Google ledger.
 // Append it ONLY to machine-owned VIEW/MIRROR if there is no plausible
@@ -219,6 +228,13 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
       continue;
     }
     const backdated=current.values[0]<=historical.maxDate;
+    // Never append either component of the owner-confirmed mixed history row.
+    if(backdated&&historical.entries.some(r=>r.sheetRow===745&&isElysianMixedRepayment(r.values,projectKey))&&
+       current.values[0]==='2026-10-26'&&(
+        (current.values[6]===5700000000&&current.values.slice(7).every(n=>n===0))||
+        (current.values[10]===337680598&&[6,7,8,9,11,12,13].every(i=>current.values[i]===0)))){
+      reviews.push({id:current.id,reason:'ELYSIAN_CONFIRMED_HISTORIC_SPLIT_ALREADY_PRESENT'});continue;
+    }
     // Backfill applies from the approved start month into every later paid
     // month. Exact release/month eligibility is checked by the Production
     // server, not by a frozen October/November list in this pure planner.
@@ -275,4 +291,4 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
     mirrorFingerprint:stored.fingerprint,
     requiresOtherProjects:false,canWrite:false,approvedWrites:0});
 }
-module.exports={startMonthFromGoogle,planMonth,auditHistory,parseValues,net,idSignature,sha};
+module.exports={startMonthFromGoogle,planMonth,auditHistory,parseValues,net,idSignature,sha,isElysianMixedRepayment};
