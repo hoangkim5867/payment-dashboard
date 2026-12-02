@@ -133,9 +133,14 @@
     .ledger-filter{position:absolute;top:114px;left:16px;z-index:10;box-sizing:border-box;width:min(350px,calc(100% - 24px));max-height:72dvh;overflow:auto;background:white;border:1px solid #d4d9d6;border-radius:8px;box-shadow:0 8px 26px #0003;padding:0;display:flex;flex-direction:column;gap:0;font-size:13px}
     .ledger-filter>strong{display:block;padding:12px 14px 9px;font-size:13px;color:#23382c;border-bottom:1px solid #e9eeeb}
     .ledger-filter-actions{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap}
-    .ledger-filter-sort{display:grid;grid-template-columns:1fr;gap:2px;padding:6px 8px;border-bottom:1px solid #e9eeeb}
+     .ledger-filter-sort{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:6px 8px;border-bottom:1px solid #e9eeeb}
     #cashLedgerViewer .ledger-filter-sort button{border:none;text-align:left;padding:8px 9px;border-radius:4px;font-size:13px}
     #cashLedgerViewer .ledger-filter-sort button:hover{background:#eff5f1}
+    #cashLedgerViewer .ledger-filter-sort .ledger-hide-action{grid-column:1/-1;border-top:1px solid #e9eeeb}
+    #cashLedgerViewer .ledger-filter-sort button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #cashLedgerShowColumns[hidden]{display:none!important}
+    .ledger-hidden-list{max-height:40dvh;overflow:auto;padding:6px 8px;display:grid;gap:3px}
+    #cashLedgerViewer .ledger-hidden-list button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #cashLedgerViewer .ledger-filter>input[type="search"]{box-sizing:border-box;width:calc(100% - 24px);max-width:none;min-width:0;flex:none;margin:10px 12px 5px;padding:8px 10px}
     .ledger-filter-all{display:flex;align-items:center;gap:9px;padding:8px 14px;border-bottom:1px solid #e9eeeb;font-weight:600}
     .ledger-filter-list{max-height:32dvh;overflow:auto;padding:4px 8px;min-height:48px}
@@ -262,7 +267,7 @@
         </div>
       </section>
       <section id="cashLedgerViewer" hidden aria-labelledby="cashLedgerViewerTitle">
-        <div class="ledger-top"><button id="cashLedgerBack" type="button" data-i18n="ledgerBack">← Quay lại</button><div id="cashLedgerViewerTitle" class="ledger-brand" data-i18n="ledgerTitle">Sổ dòng tiền</div><div class="ledger-tools"><select id="cashLedgerProject" aria-label="Project"></select><button id="cashLedgerLoad" type="button" data-i18n="ledgerServerRefresh">Làm mới</button><button id="cashLedgerGoogleFallback" type="button" hidden data-i18n="ledgerRead">Đọc bằng Google cá nhân</button><input id="cashLedgerSearch" type="search" data-i18n-placeholder="ledgerSearch" autocomplete="off" disabled placeholder="Tìm nội dung..."><select id="cashLedgerMonth" aria-label="Month" disabled></select><div class="ledger-zoom"><button id="cashLedgerZoomOut" type="button" aria-label="Zoom out">−</button><select id="cashLedgerZoom" aria-label="Zoom"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option><option value="140">140%</option><option value="150">150%</option><option value="160">160%</option><option value="170">170%</option><option value="180">180%</option><option value="190">190%</option><option value="200">200%</option></select><button id="cashLedgerZoomIn" type="button" aria-label="Zoom in">+</button></div><button id="cashLedgerClear" type="button" disabled data-i18n="ledgerClear">Xóa lọc</button><a id="cashLedgerOriginal" hidden target="_blank" rel="noopener noreferrer" data-i18n="ledgerOriginal">Google gốc ↗</a></div><div class="ledger-end"><span id="cashLedgerStatus" class="ledger-status" role="status"></span><button id="cashLedgerDownload" type="button" class="ledger-primary" disabled data-i18n="ledgerDownload">Tải Excel</button></div></div>
+        <div class="ledger-top"><button id="cashLedgerBack" type="button" data-i18n="ledgerBack">← Quay lại</button><div id="cashLedgerViewerTitle" class="ledger-brand" data-i18n="ledgerTitle">Sổ dòng tiền</div><div class="ledger-tools"><select id="cashLedgerProject" aria-label="Project"></select><button id="cashLedgerLoad" type="button" data-i18n="ledgerServerRefresh">Làm mới</button><button id="cashLedgerGoogleFallback" type="button" hidden data-i18n="ledgerRead">Đọc bằng Google cá nhân</button><input id="cashLedgerSearch" type="search" data-i18n-placeholder="ledgerSearch" autocomplete="off" disabled placeholder="Tìm nội dung..."><select id="cashLedgerMonth" aria-label="Month" disabled></select><div class="ledger-zoom"><button id="cashLedgerZoomOut" type="button" aria-label="Zoom out">−</button><select id="cashLedgerZoom" aria-label="Zoom"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option><option value="140">140%</option><option value="150">150%</option><option value="160">160%</option><option value="170">170%</option><option value="180">180%</option><option value="190">190%</option><option value="200">200%</option></select><button id="cashLedgerZoomIn" type="button" aria-label="Zoom in">+</button></div><button id="cashLedgerClear" type="button" disabled data-i18n="ledgerClear">Xóa lọc</button><button id="cashLedgerShowColumns" type="button" hidden data-i18n="ledgerShowColumns">Hiện cột</button><a id="cashLedgerOriginal" hidden target="_blank" rel="noopener noreferrer" data-i18n="ledgerOriginal">Google gốc ↗</a></div><div class="ledger-end"><span id="cashLedgerStatus" class="ledger-status" role="status"></span><button id="cashLedgerDownload" type="button" class="ledger-primary" disabled data-i18n="ledgerDownload">Tải Excel</button></div></div>
         <div class="ledger-filter" id="cashLedgerFilter" hidden></div><div class="ledger-grid" id="cashLedgerGrid" tabindex="0"></div>
         <div class="ledger-bottom"><span id="cashLedgerTab" class="ledger-tab">—</span><div class="ledger-cell-preview"><span id="cashLedgerCellAddress" class="ledger-cell-address">—</span><input id="cashLedgerCellValue" type="text" readonly spellcheck="false" autocomplete="off" data-i18n-placeholder="ledgerCellPreview" placeholder="Nội dung ô đang chọn"></div><span id="cashLedgerStats" role="status"></span><button id="cashLedgerCopy" type="button" disabled data-i18n="ledgerCopy">Sao chép ô</button></div>
       </section>
@@ -340,7 +345,7 @@
     })();
   </script>
   <script type="module">
-    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth,ledgerActiveCell,ledgerAxisRange,ledgerResizeTargets,ledgerRowOffsets,ledgerRowAt} from "./assets/js/cash-ledger-owner-viewer.mjs";
+    import {parseLedgerGrid,buildLedgerXlsx,ledgerMonth,ledgerViewRows,ledgerSelection,ledgerCellDisplay,ledgerAutoWidth,ledgerActiveCell,ledgerAxisRange,ledgerResizeTargets,ledgerRowOffsets,ledgerRowAt,ledgerVisibleColumns,ledgerHideColumns,ledgerProjectedCells,ledgerNextVisibleColumn} from "./assets/js/cash-ledger-owner-viewer.mjs";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
     import { getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,getDoc,doc,getDocs,where } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
@@ -388,9 +393,9 @@
       en:{ledgerServerRefresh:"Refresh",ledgerRead:"Read with personal Google account",ledgerServerMissing:"Google service account is not configured. Owner may use personal Google access as before.",ledgerServerDenied:"Service account is not authorized for this ledger or authentication failed.",ledgerServerInvalid:"Unverified standard ledger or data limit exceeded."}
     };
     const ledgerGridLabels={
-      vi:{ledgerCellPreview:"Nội dung ô đang chọn",ledgerClear:"Xóa lọc",ledgerOriginal:"Google gốc ↗",ledgerCopy:"Sao chép ô",ledgerAllMonths:"Tất cả tháng",ledgerAsc:"Tăng dần ↑",ledgerDesc:"Giảm dần ↓",ledgerApply:"Áp dụng",ledgerCancel:"Hủy",ledgerAllValues:"Chọn tất cả kết quả",ledgerBlank:"(Trống)",ledgerFilterSearch:"Tìm giá trị...",ledgerOriginalTotal:"Tổng gốc (không đổi theo lọc)",ledgerCount:"Đếm",ledgerSum:"Tổng",ledgerAverage:"TB",ledgerFilter:"Lọc cột",ledgerCopied:"Đã sao chép",ledgerHint:"Chọn dự án để đọc sổ.",ledgerDirect:"Mở sổ Excel"},
-      zh:{ledgerCellPreview:"所选单元格内容",ledgerClear:"清除筛选",ledgerOriginal:"Google 原表 ↗",ledgerCopy:"复制单元格",ledgerAllMonths:"全部月份",ledgerAsc:"升序 ↑",ledgerDesc:"降序 ↓",ledgerApply:"应用",ledgerCancel:"取消",ledgerAllValues:"全选搜索结果",ledgerBlank:"(空白)",ledgerFilterSearch:"搜索值...",ledgerOriginalTotal:"原表合计（不随筛选变化）",ledgerCount:"计数",ledgerSum:"求和",ledgerAverage:"平均",ledgerFilter:"列筛选",ledgerCopied:"已复制",ledgerHint:"选择项目读取台账。",ledgerDirect:"查看 Excel 台账"},
-      en:{ledgerCellPreview:"Selected cell contents",ledgerClear:"Clear filters",ledgerOriginal:"Original Google ↗",ledgerCopy:"Copy cells",ledgerAllMonths:"All months",ledgerAsc:"Ascending ↑",ledgerDesc:"Descending ↓",ledgerApply:"Apply",ledgerCancel:"Cancel",ledgerAllValues:"Select all results",ledgerBlank:"(Blank)",ledgerFilterSearch:"Find values...",ledgerOriginalTotal:"Original total (unchanged by filters)",ledgerCount:"Count",ledgerSum:"Sum",ledgerAverage:"Average",ledgerFilter:"Filter column",ledgerCopied:"Copied",ledgerHint:"Select a project to read its ledger.",ledgerDirect:"Open Excel ledger"}
+      vi:{ledgerHideColumn:"Ẩn cột",ledgerHideSelected:"Ẩn cột đã chọn",ledgerShowColumns:"Hiện cột",ledgerShowAllColumns:"Hiện tất cả cột",ledgerCellPreview:"Nội dung ô đang chọn",ledgerClear:"Xóa lọc",ledgerOriginal:"Google gốc ↗",ledgerCopy:"Sao chép ô",ledgerAllMonths:"Tất cả tháng",ledgerAsc:"Tăng dần ↑",ledgerDesc:"Giảm dần ↓",ledgerApply:"Áp dụng",ledgerCancel:"Hủy",ledgerAllValues:"Chọn tất cả kết quả",ledgerBlank:"(Trống)",ledgerFilterSearch:"Tìm giá trị...",ledgerOriginalTotal:"Tổng gốc (không đổi theo lọc)",ledgerCount:"Đếm",ledgerSum:"Tổng",ledgerAverage:"TB",ledgerFilter:"Lọc cột",ledgerCopied:"Đã sao chép",ledgerHint:"Chọn dự án để đọc sổ.",ledgerDirect:"Mở sổ Excel"},
+      zh:{ledgerHideColumn:"隐藏列",ledgerHideSelected:"隐藏所选列",ledgerShowColumns:"取消隐藏列",ledgerShowAllColumns:"显示所有列",ledgerCellPreview:"所选单元格内容",ledgerClear:"清除筛选",ledgerOriginal:"Google 原表 ↗",ledgerCopy:"复制单元格",ledgerAllMonths:"全部月份",ledgerAsc:"升序 ↑",ledgerDesc:"降序 ↓",ledgerApply:"应用",ledgerCancel:"取消",ledgerAllValues:"全选搜索结果",ledgerBlank:"(空白)",ledgerFilterSearch:"搜索值...",ledgerOriginalTotal:"原表合计（不随筛选变化）",ledgerCount:"计数",ledgerSum:"求和",ledgerAverage:"平均",ledgerFilter:"列筛选",ledgerCopied:"已复制",ledgerHint:"选择项目读取台账。",ledgerDirect:"查看 Excel 台账"},
+      en:{ledgerHideColumn:"Hide column",ledgerHideSelected:"Hide selected columns",ledgerShowColumns:"Unhide columns",ledgerShowAllColumns:"Show all columns",ledgerCellPreview:"Selected cell contents",ledgerClear:"Clear filters",ledgerOriginal:"Original Google ↗",ledgerCopy:"Copy cells",ledgerAllMonths:"All months",ledgerAsc:"Ascending ↑",ledgerDesc:"Descending ↓",ledgerApply:"Apply",ledgerCancel:"Cancel",ledgerAllValues:"Select all results",ledgerBlank:"(Blank)",ledgerFilterSearch:"Find values...",ledgerOriginalTotal:"Original total (unchanged by filters)",ledgerCount:"Count",ledgerSum:"Sum",ledgerAverage:"Average",ledgerFilter:"Filter column",ledgerCopied:"Copied",ledgerHint:"Select a project to read its ledger.",ledgerDirect:"Open Excel ledger"}
     };
     Object.keys(ledgerLabels).forEach(lang=>Object.assign(I18N[lang],ledgerLabels[lang],ledgerServerLabels[lang],ledgerGridLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
@@ -736,6 +741,8 @@
     const ledgerViewer=document.getElementById("cashLedgerViewer"),ledgerEntry=document.getElementById("cashLedgerPreviewEntry"),ledgerOpen=document.getElementById("cashLedgerPreviewOpen"),ledgerBack=document.getElementById("cashLedgerBack"),ledgerProject=document.getElementById("cashLedgerProject"),ledgerLoad=document.getElementById("cashLedgerLoad"),ledgerFallback=document.getElementById("cashLedgerGoogleFallback"),ledgerDownload=document.getElementById("cashLedgerDownload"),ledgerSearch=document.getElementById("cashLedgerSearch"),ledgerGrid=document.getElementById("cashLedgerGrid"),ledgerStatus=document.getElementById("cashLedgerStatus"),ledgerTab=document.getElementById("cashLedgerTab");
     const ledgerCellAddress=document.getElementById("cashLedgerCellAddress"),ledgerCellValue=document.getElementById("cashLedgerCellValue");
     const ledgerMonthSelect=document.getElementById("cashLedgerMonth"),ledgerZoom=document.getElementById("cashLedgerZoom"),ledgerClear=document.getElementById("cashLedgerClear"),ledgerFilterPanel=document.getElementById("cashLedgerFilter"),ledgerStats=document.getElementById("cashLedgerStats"),ledgerCopy=document.getElementById("cashLedgerCopy"),ledgerOriginal=document.getElementById("cashLedgerOriginal");
+    const ledgerShowColumns=document.getElementById("cashLedgerShowColumns");
+    let ledgerHiddenColumns=new Set();
     let ledgerModel=null,ledgerGeneration=0,ledgerBusy=false,ledgerMessage="ledgerHint",ledgerFallbackAllowed=false;
     let ledgerFilters=new Map(),ledgerSort=null,ledgerMonthValue="",ledgerWidths=[],ledgerRows=[],ledgerRange=null,ledgerDrag=false,ledgerBody=null,ledgerTable=null,ledgerHeader=null,ledgerWindow="",ledgerFocus=null,ledgerRAF=0;
     const ledgerRowHeight=30,ledgerHeaderHeights=[32,26,34,34];
@@ -743,7 +750,7 @@
     function ledgerOwner(){return cashDirectoryOwner&&auth.currentUser?.uid==="HTx2QuATHxh8zgAawwreg88w65M2"&&!cashDirectoryModal.hidden;}
     function ledgerCanOpen(project){return !!(cashDirectoryAllowed&&auth.currentUser&&!cashDirectoryModal.hidden&&cashDirectoryRows?.some(x=>x.project===project&&(ledgerOwner()||x.mode==="sheet")));}
     function closeLedgerFilter(){ledgerFilterPanel.hidden=true;ledgerFilterPanel.replaceChildren();}
-    function resetLedger(){++ledgerGeneration;ledgerModel=null;ledgerBusy=false;ledgerFallbackAllowed=false;ledgerMessage="ledgerHint";ledgerSearch.value="";ledgerFilters.clear();ledgerSort=null;ledgerMonthValue="";ledgerWidths=[];ledgerRows=[];ledgerRange=null;ledgerDrag=false;ledgerHeights.clear();ledgerOffsets=[0];ledgerColumns.clear();ledgerSelectedRows.clear();ledgerAxisAnchor=null;ledgerAxisDrag=null;ledgerSizing=null;ledgerGrid.classList.remove("ledger-resizing-cols","ledger-resizing-rows");ledgerBody=ledgerTable=ledgerHeader=null;ledgerWindow="";cancelAnimationFrame(ledgerRAF);ledgerRAF=0;closeLedgerFilter();ledgerGrid.replaceChildren();ledgerStatus.textContent="";ledgerTab.textContent="—";ledgerStats.textContent="";ledgerCellAddress.textContent="—";ledgerCellValue.value="";ledgerCellValue.removeAttribute("title");ledgerCopy.disabled=true;ledgerGrid.scrollTop=0;ledgerGrid.scrollLeft=0;}
+    function resetLedger(){++ledgerGeneration;ledgerModel=null;ledgerBusy=false;ledgerFallbackAllowed=false;ledgerMessage="ledgerHint";ledgerSearch.value="";ledgerFilters.clear();ledgerSort=null;ledgerMonthValue="";ledgerWidths=[];ledgerRows=[];ledgerRange=null;ledgerHiddenColumns.clear();ledgerShowColumns.hidden=true;ledgerDrag=false;ledgerHeights.clear();ledgerOffsets=[0];ledgerColumns.clear();ledgerSelectedRows.clear();ledgerAxisAnchor=null;ledgerAxisDrag=null;ledgerSizing=null;ledgerGrid.classList.remove("ledger-resizing-cols","ledger-resizing-rows");ledgerBody=ledgerTable=ledgerHeader=null;ledgerWindow="";cancelAnimationFrame(ledgerRAF);ledgerRAF=0;closeLedgerFilter();ledgerGrid.replaceChildren();ledgerStatus.textContent="";ledgerTab.textContent="—";ledgerStats.textContent="";ledgerCellAddress.textContent="—";ledgerCellValue.value="";ledgerCellValue.removeAttribute("title");ledgerCopy.disabled=true;ledgerGrid.scrollTop=0;ledgerGrid.scrollLeft=0;}
     function setLedgerFullscreen(open){
       cashDirectoryModal.classList.toggle("ledger-fullscreen",open);
       document.documentElement.classList.toggle("cash-ledger-fullscreen",open);
@@ -752,14 +759,14 @@
     function backFromLedger(){const focus=ledgerFocus;closeLedger();if(focus?.isConnected)focus.focus();else cashDirectorySearch.focus();}
     function zoomValue(){return Number(ledgerZoom.value)/100;}
     function renderLedgerStats(){
-      const s=ledgerSelection(ledgerRows,ledgerRange),fmt=v=>new Intl.NumberFormat(currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN",{maximumFractionDigits:6}).format(v);
+      const s=ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns),fmt=v=>new Intl.NumberFormat(currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN",{maximumFractionDigits:6}).format(v);
       ledgerCopy.disabled=!ledgerRange;
       ledgerStats.textContent=ledgerRange&&s.numeric?t("ledgerSum")+": "+fmt(s.sum):"";
       const cell=ledgerActiveCell(ledgerModel,ledgerRows,ledgerRange);ledgerCellAddress.textContent=cell.address||"—";
       if(ledgerCellValue.value!==cell.text){ledgerCellValue.value=cell.text;ledgerCellValue.scrollLeft=0;ledgerCellValue.setSelectionRange(0,0);}
       ledgerCellValue.title=cell.text;ledgerCellValue.setAttribute("aria-label",t("ledgerCellPreview")+(cell.address?" "+cell.address:""));
     }
-    function ledgerAxisOrder(axis){return axis==="col"?Array.from({length:ledgerModel?.n||0},(_,i)=>i):[0,1,2,3,...ledgerRows.map(r=>r.i)];}
+    function ledgerAxisOrder(axis){return axis==="col"?ledgerVisibleColumns(ledgerModel?.n||0,ledgerHiddenColumns):[0,1,2,3,...ledgerRows.map(r=>r.i)];}
     function axisSelected(axis){return axis==="col"?ledgerColumns:ledgerSelectedRows;}
     function setAxisSelected(axis,values){if(axis==="col")ledgerColumns=new Set(values);else ledgerSelectedRows=new Set(values);}
     function clearLedgerAxes(){ledgerColumns.clear();ledgerSelectedRows.clear();ledgerAxisAnchor=null;ledgerAxisDrag=null;}
@@ -804,14 +811,11 @@
       const num=document.createElement("th");num.className="ledger-rownum";num.textContent=i+1;num.dataset.axis="row";num.dataset.index=i;num.setAttribute("aria-label",String(i+1));
       const resize=document.createElement("span");resize.className="ledger-row-resize";bindLedgerResize(resize,"row",i,(targets,height,auto)=>{for(const index of targets){if(auto)ledgerHeights.delete(index);else ledgerHeights.set(index,Math.round(Math.max(ledgerMinHeight(index),Math.min(240,height))));}refreshLedgerHeights();});num.append(resize);tr.append(num);
       if(i===m.rows.length-1)tr.title=t("ledgerOriginalTotal");
-      for(let c=0;c<m.n;c++){
-        const merge=m.merges.find(x=>i>=x.r&&i<x.re&&c>=x.c&&c<x.ce);
-        // Row 4 is a dedicated per-column filter row; split vertical header merges only in the viewer.
-        if(i!==3&&merge&&(merge.r!==i||merge.c!==c))continue;
-        const td=document.createElement("td"),display=ledgerCellDisplay(m,row[c],i,c);
+      for(const {c,source,colSpan,rowSpan} of ledgerProjectedCells(m,i,ledgerAxisOrder("col"))){
+        const td=document.createElement("td"),display=ledgerCellDisplay(m,row[source],i,source);
         td.textContent=display;td.title=display;
         if(position>=0){td.dataset.r=position;td.dataset.c=c;}
-        if(i!==3&&merge){td.colSpan=merge.ce-merge.c;td.rowSpan=Math.min(merge.re,3)-merge.r;}
+        if(colSpan>1)td.colSpan=colSpan;if(rowSpan>1)td.rowSpan=rowSpan;
         if(i===3){
           const content=document.createElement("div");content.className="ledger-sub-content";
           const name=document.createElement("span");name.textContent=display;content.append(name);
@@ -828,7 +832,7 @@
       const first=Math.max(0,ledgerRowAt(ledgerOffsets,y)-12);
       const last=Math.min(ledgerRows.length,ledgerRowAt(ledgerOffsets,y+Math.max(0,ledgerGrid.clientHeight/zoom-headerHeight))+25);
       const key=first+":"+last;if(!force&&key===ledgerWindow)return;ledgerWindow=key;
-      const fragment=document.createDocumentFragment(),spacer=(start,end)=>{if(end<=start)return;const tr=document.createElement("tr");tr.className="ledger-spacer";tr.dataset.start=start;tr.dataset.end=end;tr.setAttribute("aria-hidden","true");const td=document.createElement("td");td.colSpan=ledgerModel.n+1;td.style.height=(ledgerOffsets[end]-ledgerOffsets[start])+"px";tr.append(td);fragment.append(tr);};
+      const fragment=document.createDocumentFragment(),spacer=(start,end)=>{if(end<=start)return;const tr=document.createElement("tr");tr.className="ledger-spacer";tr.dataset.start=start;tr.dataset.end=end;tr.setAttribute("aria-hidden","true");const td=document.createElement("td");td.colSpan=ledgerAxisOrder("col").length+1;td.style.height=(ledgerOffsets[end]-ledgerOffsets[start])+"px";tr.append(td);fragment.append(tr);};
       spacer(0,first);for(let p=first;p<last;p++)appendLedgerRow(fragment,ledgerRows[p].row,ledgerRows[p].i,p);spacer(last,ledgerRows.length);
       ledgerBody.replaceChildren(fragment);paintLedgerRange();
     }
@@ -838,7 +842,7 @@
       if(!ledgerCanOpen(ledgerProject.value)||ledgerViewer.hidden)return;
       ledgerStatus.textContent=ledgerMessage?t(ledgerMessage):"";ledgerStatus.dataset.error=String(!!ledgerMessage&&!["ledgerHint","ledgerReading","ledgerGoogleWait"].includes(ledgerMessage));ledgerStatus.removeAttribute("title");
       ledgerLoad.disabled=ledgerBusy;ledgerProject.disabled=ledgerBusy;ledgerFallback.hidden=!ledgerOwner()||!ledgerFallbackAllowed;ledgerFallback.disabled=ledgerBusy;
-      ledgerDownload.disabled=!ledgerModel||ledgerBusy;ledgerSearch.disabled=!ledgerModel;ledgerMonthSelect.disabled=!ledgerModel;ledgerClear.disabled=!ledgerModel;
+      ledgerDownload.disabled=!ledgerModel||ledgerBusy;ledgerSearch.disabled=!ledgerModel;ledgerMonthSelect.disabled=!ledgerModel;ledgerClear.disabled=!ledgerModel;ledgerShowColumns.hidden=!ledgerModel||!ledgerHiddenColumns.size;ledgerShowColumns.textContent=t("ledgerShowColumns")+" ("+ledgerHiddenColumns.size+")";
       const original=ledgerOwner()?cashDirectoryRows?.find(x=>x.project===ledgerProject.value)?.url:null;ledgerOriginal.hidden=!original;if(original)ledgerOriginal.href=original;else ledgerOriginal.removeAttribute("href");
       ledgerGrid.replaceChildren();ledgerTable=ledgerBody=ledgerHeader=null;ledgerWindow="";ledgerGrid.style.setProperty("--ledger-zoom",zoomValue());
       ledgerTab.textContent=ledgerModel?.project||"—";ledgerRange=null;renderLedgerStats();
@@ -849,25 +853,46 @@
       monthOptions.push(...months.map(v=>new Option(v,v)));ledgerMonthSelect.replaceChildren(...monthOptions);ledgerMonthSelect.value=ledgerMonthValue;
       ledgerRows=ledgerViewRows(m,{search:ledgerSearch.value,filters:ledgerFilters,month:ledgerMonthValue,sort:ledgerSort});ledgerOffsets=ledgerRowOffsets(ledgerRows,ledgerHeights,ledgerRowHeight);const visibleRows=new Set(ledgerAxisOrder("row"));ledgerSelectedRows=new Set([...ledgerSelectedRows].filter(i=>visibleRows.has(i)));if(ledgerAxisAnchor?.axis==="row"&&!visibleRows.has(ledgerAxisAnchor.index))ledgerAxisAnchor=null;
       if(!ledgerMessage){const stamp=new Date(m.at),locale=currentLang==="zh"?"zh-CN":currentLang==="en"?"en-US":"vi-VN";ledgerStatus.textContent=stamp.toLocaleTimeString(locale,{hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit"});ledgerStatus.title=stamp.toLocaleString(locale);}
-      const table=document.createElement("table"),cg=document.createElement("colgroup"),fixed=document.createElement("col");const syncWidth=()=>{table.style.width=(44+ledgerWidths.reduce((a,b)=>a+b,0))+"px";};syncWidth();fixed.style.width="44px";cg.append(fixed);
-      ledgerWidths.forEach(w=>{const c=document.createElement("col");c.style.width=w+"px";cg.append(c);});table.append(cg);
+      const visibleCols=ledgerAxisOrder("col"),table=document.createElement("table"),cg=document.createElement("colgroup"),fixed=document.createElement("col");const syncWidth=()=>{table.style.width=(44+visibleCols.reduce((a,c)=>a+ledgerWidths[c],0))+"px";};syncWidth();fixed.style.width="44px";cg.append(fixed);
+      visibleCols.forEach(i=>{const c=document.createElement("col");c.style.width=ledgerWidths[i]+"px";cg.append(c);});table.append(cg);
       const head=document.createElement("thead"),letters=document.createElement("tr");letters.className="ledger-letter";
-      for(let i=-1;i<m.n;i++){
+      for(const i of [-1,...visibleCols]){
         const th=document.createElement("th");if(i>=0){th.textContent=String.fromCharCode(65+i);th.dataset.axis="col";th.dataset.index=i;th.setAttribute("aria-label",th.textContent);
-          const resize=document.createElement("span");resize.className="ledger-resize";bindLedgerResize(resize,"col",i,(targets,width,auto)=>{const ctx=auto?document.createElement("canvas").getContext("2d"):null,measure=(text,bold)=>{if(!ctx)return Array.from(text).length*8;ctx.font=(bold?"bold ":"")+"12px Arial";return ctx.measureText(text).width;};for(const c of targets){ledgerWidths[c]=auto?ledgerAutoWidth(m,c,measure):Math.round(Math.max(36,Math.min(900,width)));cg.children[c+1].style.width=ledgerWidths[c]+"px";}syncWidth();});th.append(resize);
+          const resize=document.createElement("span");resize.className="ledger-resize";bindLedgerResize(resize,"col",i,(targets,width,auto)=>{const ctx=auto?document.createElement("canvas").getContext("2d"):null,measure=(text,bold)=>{if(!ctx)return Array.from(text).length*8;ctx.font=(bold?"bold ":"")+"12px Arial";return ctx.measureText(text).width;};for(const c of targets){ledgerWidths[c]=auto?ledgerAutoWidth(m,c,measure):Math.round(Math.max(36,Math.min(900,width)));cg.children[visibleCols.indexOf(c)+1].style.width=ledgerWidths[c]+"px";}syncWidth();});th.append(resize);
         }letters.append(th);
       }head.append(letters);
       m.rows.slice(0,4).forEach((row,i)=>appendLedgerRow(head,row,i));table.append(head);
       const body=document.createElement("tbody");table.append(body);ledgerGrid.append(table);ledgerTable=table;ledgerHeader=head;ledgerBody=body;renderLedgerWindow(true);
     }
     function applyLedgerView(){closeLedgerFilter();ledgerGrid.scrollTop=0;renderLedgerViewer();}
+    function hideLedgerColumns(targets){
+      if(!ledgerModel||!ledgerCanOpen(ledgerProject.value))return;
+      ledgerHiddenColumns=ledgerHideColumns(ledgerModel.n,ledgerHiddenColumns,targets);
+      clearLedgerAxes();applyLedgerView();
+    }
+    function positionLedgerPanel(panel,anchor){
+      const v=ledgerViewer.getBoundingClientRect(),a=anchor.getBoundingClientRect();
+      panel.style.left=Math.max(8,Math.min(a.left-v.left,v.width-panel.offsetWidth-8))+"px";
+      panel.style.top=Math.max(8,Math.min(a.bottom-v.top+4,v.height-panel.offsetHeight-8))+"px";
+    }
+    function openLedgerHiddenColumns(){
+      if(!ledgerModel||!ledgerCanOpen(ledgerProject.value)||!ledgerHiddenColumns.size)return;
+      closeLedgerFilter();const panel=ledgerFilterPanel;panel.hidden=false;
+      const title=document.createElement("strong");title.textContent=t("ledgerShowColumns");panel.append(title);
+      const list=document.createElement("div");list.className="ledger-hidden-list";
+      const add=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.title=label;b.onclick=fn;list.append(b);};
+      add(t("ledgerShowAllColumns"),()=>{ledgerHiddenColumns.clear();applyLedgerView();});
+      for(const c of [...ledgerHiddenColumns].sort((a,b)=>a-b))add(String.fromCharCode(65+c)+" · "+(ledgerModel.rows[3][c].display||ledgerModel.rows[2][c].display),()=>{ledgerHiddenColumns.delete(c);applyLedgerView();});
+      panel.append(list);positionLedgerPanel(panel,ledgerShowColumns);list.firstElementChild?.focus({preventScroll:true});
+    }
+    ledgerShowColumns.addEventListener("click",openLedgerHiddenColumns);
     function openLedgerFilter(c,anchor){
       if(!ledgerCanOpen(ledgerProject.value)||!ledgerModel)return;closeLedgerFilter();const panel=ledgerFilterPanel;panel.hidden=false;
       const values=[...new Set(ledgerModel.rows.slice(4,-1).map((r,i)=>ledgerCellDisplay(ledgerModel,r[c],i+4,c)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),chosen=new Set(ledgerFilters.get(c)||values);
       const title=document.createElement("strong");title.textContent=t("ledgerFilter")+" "+String.fromCharCode(65+c)+" · "+(ledgerModel.rows[3][c].display||ledgerModel.rows[2][c].display);panel.append(title);
       const buttons=document.createElement("div");buttons.className="ledger-filter-sort";
       const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=t(label);b.onclick=fn;parent.append(b);return b;};
-      button(buttons,"ledgerAsc",()=>{ledgerSort={col:c,dir:1};applyLedgerView();});button(buttons,"ledgerDesc",()=>{ledgerSort={col:c,dir:-1};applyLedgerView();});panel.append(buttons);
+      button(buttons,"ledgerAsc",()=>{ledgerSort={col:c,dir:1};applyLedgerView();});button(buttons,"ledgerDesc",()=>{ledgerSort={col:c,dir:-1};applyLedgerView();});const targets=ledgerColumns.has(c)?[...ledgerColumns]:[c];const hide=button(buttons,targets.length>1?"ledgerHideSelected":"ledgerHideColumn",()=>hideLedgerColumns(targets));hide.className="ledger-hide-action";hide.disabled=targets.length>=ledgerAxisOrder("col").length;panel.append(buttons);
       const search=document.createElement("input");search.type="search";search.placeholder=t("ledgerFilterSearch");panel.append(search);
       const allLabel=document.createElement("label"),all=document.createElement("input");all.type="checkbox";allLabel.className="ledger-filter-all";allLabel.append(all,document.createTextNode(t("ledgerAllValues")));panel.append(allLabel);
       const list=document.createElement("div");list.className="ledger-filter-list";panel.append(list);
@@ -875,9 +900,9 @@
       const updateAll=()=>{all.checked=visible.length>0&&visible.every(v=>chosen.has(v));all.indeterminate=!all.checked&&visible.some(v=>chosen.has(v));};
       function draw(){const q=search.value.normalize("NFKC").toLowerCase();visible=values.filter(v=>(v||t("ledgerBlank")).normalize("NFKC").toLowerCase().includes(q));const frag=document.createDocumentFragment();for(const v of visible){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=chosen.has(v);cb.onchange=()=>{if(cb.checked)chosen.add(v);else chosen.delete(v);updateAll();};const text=document.createElement("span");text.textContent=v||t("ledgerBlank");text.title=text.textContent;label.append(cb,text);frag.append(label);}list.replaceChildren(frag);updateAll();}
       search.oninput=draw;all.onchange=()=>{for(const v of visible){if(all.checked)chosen.add(v);else chosen.delete(v);}draw();};
-      const footer=document.createElement("div");footer.className="ledger-filter-actions ledger-filter-footer";button(footer,"ledgerCancel",closeLedgerFilter);button(footer,"ledgerApply",()=>{if(chosen.size===values.length)ledgerFilters.delete(c);else ledgerFilters.set(c,new Set(chosen));applyLedgerView();}).className="ledger-apply";panel.append(footer);draw();const v=ledgerViewer.getBoundingClientRect(),a=anchor.getBoundingClientRect();panel.style.left=Math.max(8,Math.min(a.left-v.left,v.width-panel.offsetWidth-8))+"px";panel.style.top=Math.max(8,Math.min(a.bottom-v.top+4,v.height-panel.offsetHeight-8))+"px";search.focus({preventScroll:true});
+      const footer=document.createElement("div");footer.className="ledger-filter-actions ledger-filter-footer";button(footer,"ledgerCancel",closeLedgerFilter);button(footer,"ledgerApply",()=>{if(chosen.size===values.length)ledgerFilters.delete(c);else ledgerFilters.set(c,new Set(chosen));applyLedgerView();}).className="ledger-apply";panel.append(footer);draw();positionLedgerPanel(panel,anchor);search.focus({preventScroll:true});
     }
-    ledgerViewer.addEventListener("pointerdown",e=>{if(!ledgerFilterPanel.hidden&&!ledgerFilterPanel.contains(e.target)&&!e.target.closest(".ledger-col-filter"))closeLedgerFilter();});
+    ledgerViewer.addEventListener("pointerdown",e=>{if(!ledgerFilterPanel.hidden&&!ledgerFilterPanel.contains(e.target)&&!e.target.closest(".ledger-col-filter,#cashLedgerShowColumns"))closeLedgerFilter();});
     function openLedgerProject(project,focus){
       if(!ledgerCanOpen(project))return;
       resetLedger();ledgerFocus=focus;fillPermissionSelect(ledgerProject,cashDirectoryRows.filter(x=>ledgerCanOpen(x.project)).map(x=>({value:x.project,label:x.project})),project);ledgerViewer.hidden=false;setLedgerFullscreen(true);renderLedgerViewer();ledgerLoad.focus({preventScroll:true});void loadLedgerServer();
@@ -894,14 +919,15 @@
     document.getElementById("cashLedgerZoomIn").onclick=()=>{ledgerZoom.value=String(Math.min(200,+ledgerZoom.value+10));applyLedgerZoom();};
     const cellPoint=el=>{const td=el?.closest?.("td[data-r][data-c]");return td&&ledgerGrid.contains(td)?{r:+td.dataset.r,c:+td.dataset.c}:null;};
     ledgerGrid.addEventListener("pointerdown",e=>{if(e.button!==0||!ledgerCanOpen(ledgerProject.value))return;const header=e.target.closest("th[data-axis]");if(header){e.preventDefault();ledgerGrid.focus({preventScroll:true});beginLedgerAxis(e,header.dataset.axis,+header.dataset.index);return;}const p=cellPoint(e.target);if(!p)return;e.preventDefault();ledgerGrid.focus({preventScroll:true});clearLedgerAxes();ledgerDrag=true;ledgerRange={a:e.shiftKey&&ledgerRange?ledgerRange.a:p,b:p};paintLedgerRange();});
+    ledgerGrid.addEventListener("contextmenu",e=>{const th=e.target.closest("th[data-axis=col]");if(!th||!ledgerCanOpen(ledgerProject.value))return;e.preventDefault();const c=+th.dataset.index;if(!ledgerColumns.has(c)){clearLedgerAxes();ledgerColumns.add(c);paintLedgerRange();}openLedgerFilter(c,th);});
     ledgerGrid.addEventListener("pointermove",e=>{if(ledgerAxisDrag){const h=document.elementFromPoint(e.clientX,e.clientY)?.closest("th[data-axis]"),d=ledgerAxisDrag;if(h?.dataset.axis===d.axis&&+h.dataset.index!==d.last){d.last=+h.dataset.index;setAxisSelected(d.axis,new Set([...d.base,...ledgerAxisRange(ledgerAxisOrder(d.axis),d.anchor,d.last)]));paintLedgerRange();}return;}if(!ledgerDrag)return;const p=cellPoint(e.target);if(p&&ledgerRange){ledgerRange.b=p;paintLedgerRange();}});
     window.addEventListener("pointerup",()=>{ledgerDrag=false;ledgerAxisDrag=null;});window.addEventListener("pointercancel",()=>{ledgerDrag=false;ledgerAxisDrag=null;});
-    ledgerGrid.addEventListener("keydown",e=>{if(!ledgerRange||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const p={r:Math.max(0,Math.min(ledgerRows.length-1,ledgerRange.b.r+(e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0))),c:Math.max(0,Math.min(ledgerModel.n-1,ledgerRange.b.c+(e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0)))};ledgerRange={a:e.shiftKey?ledgerRange.a:p,b:p};paintLedgerRange();ledgerBody?.querySelector('td[data-r="'+p.r+'"][data-c="'+p.c+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});});
-    ledgerGrid.addEventListener("copy",e=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;e.clipboardData.setData("text/plain",ledgerSelection(ledgerRows,ledgerRange).tsv);e.preventDefault();});
-    ledgerCopy.addEventListener("click",async()=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;try{await navigator.clipboard.writeText(ledgerSelection(ledgerRows,ledgerRange).tsv);ledgerCopy.title=t("ledgerCopied");renderLedgerStats();}catch{ledgerGrid.focus();}});
+    ledgerGrid.addEventListener("keydown",e=>{if(!ledgerRange||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const p={r:Math.max(0,Math.min(ledgerRows.length-1,ledgerRange.b.r+(e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0))),c:ledgerNextVisibleColumn(ledgerModel.n,ledgerHiddenColumns,ledgerRange.b.c,e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0)};ledgerRange={a:e.shiftKey?ledgerRange.a:p,b:p};paintLedgerRange();ledgerBody?.querySelector('td[data-r="'+p.r+'"][data-c="'+p.c+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});});
+    ledgerGrid.addEventListener("copy",e=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;e.clipboardData.setData("text/plain",ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns).tsv);e.preventDefault();});
+    ledgerCopy.addEventListener("click",async()=>{if(!ledgerCanOpen(ledgerProject.value)||!ledgerRange)return;try{await navigator.clipboard.writeText(ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns).tsv);ledgerCopy.title=t("ledgerCopied");renderLedgerStats();}catch{ledgerGrid.focus();}});
     ledgerDownload.addEventListener("click",()=>{
       if(!ledgerCanOpen(ledgerProject.value)||ledgerViewer.hidden||!ledgerModel)return;
-      try{const bytes=buildLedgerXlsx({...ledgerModel,widths:ledgerWidths.length?[...ledgerWidths]:ledgerModel.widths,rowHeights:ledgerHeights}),url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})),a=document.createElement("a");a.href=url;a.download=ledgerModel.project.replace(/[\\/:*?"<>|]/g,"_")+"_现金流.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      try{const bytes=buildLedgerXlsx({...ledgerModel,widths:ledgerWidths.length?[...ledgerWidths]:ledgerModel.widths,rowHeights:ledgerHeights,hiddenColumns:ledgerHiddenColumns}),url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})),a=document.createElement("a");a.href=url;a.download=ledgerModel.project.replace(/[\\/:*?"<>|]/g,"_")+"_现金流.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
       catch{ledgerMessage="ledgerDownloadError";renderLedgerViewer();}
     });
     async function loadLedgerServer(){

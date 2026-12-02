@@ -154,3 +154,18 @@ test('multi-axis ranges, equal-size targets and variable row offsets stay correc
  assert.ok(html.includes('ledgerOffsets[end]-ledgerOffsets[start]'));assert.ok(html.includes('e.ctrlKey||e.metaKey'));
  assert.ok(!html.includes('class="ledger-cell-fx"'));assert.ok(html.includes('font-weight:700;color:#174c37;font-size:13px'));
 });
+
+test('hidden column projection preserves merged title, visible coordinates, sums and Excel data',async()=>{
+ const {ledgerVisibleColumns,ledgerHideColumns,ledgerProjectedCells,ledgerNextVisibleColumn,ledgerSelection,buildLedgerXlsx,parseLedgerGrid}=await import(modulePath);
+ const model=parseLedgerGrid(sample(),'TEST','TEST'),before=JSON.stringify(model),hidden=ledgerHideColumns(14,new Set(),[0,7,8]);
+ const visible=ledgerVisibleColumns(14,hidden);assert.deepEqual(visible,[1,2,3,4,5,6,9,10,11,12,13]);
+ assert.equal(ledgerHideColumns(14,hidden,visible).size,hidden.size);
+ const merged=ledgerProjectedCells({...model,merges:[{r:0,c:0,re:1,ce:14},{r:2,c:7,re:3,ce:13}]},0,visible);
+ assert.deepEqual(merged,[{c:1,source:0,colSpan:11,rowSpan:1}]);
+ assert.equal(ledgerProjectedCells(model,3,visible).length,11);
+ assert.equal(ledgerNextVisibleColumn(14,hidden,6,1),9);assert.equal(ledgerNextVisibleColumn(14,hidden,9,-1),6);
+ const rows=[{row:[{value:10,display:'10'},{value:20,display:'20'},{value:30,display:'30'}]}];
+ const stats=ledgerSelection(rows,{a:{r:0,c:0},b:{r:0,c:2}},new Set([1]));assert.equal(stats.sum,40);assert.equal(stats.tsv,'10\\t30');
+ const zip=Buffer.from(buildLedgerXlsx({...model,hiddenColumns:hidden})).toString('utf8');assert.match(zip,/<col min="8" max="8"[^>]*hidden="1"/);assert.ok(zip.includes('<c r="H5"'));assert.equal(JSON.stringify(model),before);
+ const html=fs.readFileSync(path.resolve(__dirname,'../../site/index.html'),'utf8');assert.ok(html.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));assert.ok(html.includes('id="cashLedgerShowColumns"'));assert.ok(html.includes('ledgerHiddenColumns.clear();applyLedgerView()'));assert.ok(html.includes('ledgerSelection(ledgerRows,ledgerRange,ledgerHiddenColumns)'));
+});
