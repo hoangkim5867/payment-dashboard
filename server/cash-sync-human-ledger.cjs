@@ -6,7 +6,7 @@
  * verification by the API. There is no background synchronization.
  */
 const {normalizeMirror,MIRROR_HEADER}=require('./cash-sync-multi-project-adapter.cjs');
-const {net,isElysianMixedRepayment}=require('./cash-sync-multi-project-core.cjs');
+const {net,isElysianMixedRepayment,isCn82MixedReceipt}=require('./cash-sync-multi-project-core.cjs');
 const {presentationValues,labPresentationValues}=require('./cash-sync-design-fee.cjs');
 const die=s=>{throw Object.assign(new Error(s),{statusCode:409})};
 const round=n=>Math.round(n*1e6)/1e6;
@@ -91,30 +91,47 @@ function requireHumanMetadata(meta,{project,historySheetId}){
 // recorded in one original ELYSIAN row. Preserve the immutable raw row,
 // its source identity and all amounts. Split only this exact signature in
 // the human ledger, never a generic transaction or another project.
-function projectedHumanBody(plan,project,foxconn=false){
- const raw=plan.viewRows||[];
- if(foxconn||canonicalProject(project)!=='ELYSIAN')return raw;
- return raw.flatMap(record=>{
-  const v=record.values;
-  if(record.origin!=='HISTORY'||record.googleRow!==745||
-     !isElysianMixedRepayment(v,project))return [record];
-  const income=v.slice();income[10]=0;
-  const tax=['2026-10-26','个人所得税','','2026年第3季度个人所得税','','职工薪酬',
-   0,0,0,0,337680598,0,0,0];
-  return [{...record,values:income},
-   {...record,values:tax,sourceId:record.sourceId+':PIT-Q3-2026'}];
- });
+function projectedHumanBody(plan,project,foxconn=false,legacySplit=false){
+ const raw=plan.viewRows||[],key=canonicalProject(project);
+ if(foxconn)return raw;
+ if(key==='CN8-2'){
+  const fee=raw.find(r=>r.origin==='HISTORY'&&r.googleRow===9),receipt=raw.find(r=>r.origin==='HISTORY'&&r.googleRow===10);
+  if(!fee||!receipt||!isCn82MixedReceipt(fee.values,receipt.values,project))return raw;
+  return raw.map(r=>{
+   if(r!==fee&&r!==receipt)return r;
+   const v=r.values.slice();v[6]=r===fee?0:13028162680;
+   return {...r,values:v};
+  });
+ }
+ if(key!=='ELYSIAN')return raw;
+ const mixed=raw.find(r=>r.origin==='HISTORY'&&r.googleRow===745&&isElysianMixedRepayment(r.values,project));
+ if(!mixed)return raw;
+ const income=mixed.values.slice();income[10]=0;
+ const tax=[legacySplit?'2026-10-26':'2026-10-20','个人所得税','','2026年第3季度个人所得税','','职工薪酬',0,0,0,0,337680598,0,0,0];
+ const receipt={...mixed,values:income},pit={...mixed,values:tax,sourceId:mixed.sourceId+':PIT-Q3-2026'};
+ const out=raw.map(r=>r===mixed?receipt:r);
+ const ix=legacySplit?out.indexOf(receipt)+1:out.findIndex(r=>r.values[0]>tax[0]);
+ out.splice(ix<0?out.length:ix,0,pit);
+ return out;
 }
-function humanBodyForExisting(plan,project,foxconn,rowCount){
+function humanBodyForExisting(plan,project,foxconn,matrix){
  const raw=plan.viewRows||[],projected=projectedHumanBody(plan,project,foxconn);
- // Accept the original unsplit view for a one-time migration. Both shapes
- // still undergo the full row, date, amount, formula and balance verifier.
- return projected.length!==raw.length&&rowCount===projected.length+5?projected:raw;
+ if(!Array.isArray(matrix))return raw;
+ if(projected.length!==raw.length&&matrix.length===projected.length+5){
+  const tax=projected.findIndex(r=>r.sourceId.endsWith(':PIT-Q3-2026'));
+  // Only recognize the exact previous split shape, never arbitrary date edits.
+  return tax>=0&&String(matrix[tax+4]?.[0])==='2026-10-20'?projected:projectedHumanBody(plan,project,foxconn,true);
+ }
+ if(canonicalProject(project)==='CN8-2'&&projected!==raw&&matrix.length===raw.length+5){
+  const fee=raw.findIndex(r=>r.googleRow===9&&r.origin==='HISTORY');
+  return fee>=0&&num(matrix[fee+4]?.[6])===0?projected:raw;
+ }
+ return raw;
 }
 function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
  if(plan?.status!=='CANDIDATES_ONLY')die('Không có kế hoạch đồng bộ hợp lệ.');
  const c=columns(foxconn),balanceIndex=balanceColumn(foxconn);
- const body=humanBodyForExisting(plan,project,foxconn,matrix?.length);
+ const body=humanBodyForExisting(plan,project,foxconn,matrix);
  const targetLength=body.length+5;
  if(!Array.isArray(matrix)||matrix.length!==targetLength||
     !Array.isArray(formulaRows)||formulaRows.length<targetLength)
@@ -172,7 +189,7 @@ function verifyHumanView(matrix,formulaRows,plan,{foxconn=false,project}={}){
 }
 function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
  const body=projectedHumanBody(plan,project,foxconn),
-  old=humanBodyForExisting(previousPlan,project,foxconn,previousRows?.length),c=columns(foxconn);
+  old=humanBodyForExisting(previousPlan,project,foxconn,previousRows),c=columns(foxconn);
  if(!Array.isArray(previousRows)||previousRows.length!==old.length+5)
   die('Sổ tổng hợp đã bị thay đổi sau kiểm tra.');
  const retained=new Map(old.map((r,i)=>[r.sourceId,previousRows[i+4]]));
@@ -187,7 +204,7 @@ function humanRows(plan,previousPlan,previousRows,{project,foxconn=false}={}){
    chinese(b.values,project).slice(0,6);
   // A correction keeps the human description but must update the displayed
   // payment date. Amount columns and all subsequent balances are regenerated.
-  if((plan.corrections||[]).some(c=>c.id===b.sourceId))fresh[0]=b.values[0];
+  if(b.sourceId.endsWith(':PIT-Q3-2026')||(plan.corrections||[]).some(c=>c.id===b.sourceId))fresh[0]=b.values[0];
   // Normalize legacy allocation labels in the visible ledger only; preserve mirror and source values.
   if(['内部转出','内部转入','内部调拨','调剂转入','调剂转出'].includes(fresh[5]))fresh[5]='内部调剂';
   const financial=b.origin==='HISTORY'?presentationValues(b.values):labPresentationValues(b.values);
