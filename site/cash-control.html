@@ -3859,6 +3859,8 @@ function normalizePayment(p){
         project:normProject(p.project),
         category:cat||'Payment',
         paymentSubtype,
+        // In-memory description for generic cost types only; no source write.
+        costClassificationText:[p.description,p.content,p.note,p.remark,p.remarks].filter(v=>typeof v==='string').join(' '),
         subCode:p.ipcNo||'',
         description:[
             p.company,
@@ -10374,6 +10376,17 @@ function excelProjectCostBucket(txn){
     const explicit=groups.find(([,labels])=>labels.some(label=>norm(label)===cat));
     if(explicit)return explicit[0];
 
+    // Generic payment stages and services are not accounting buckets.
+    // Resolve their contract family before looking at the content.
+    const genericContract=['预付款','工程款','服务费','Tạm ứng','Thanh toán công trình','Phí dịch vụ','Advance payment','Construction payment','Service fee'].some(label=>norm(label)===cat);
+    if(genericContract){
+        const code=String(txn.contractNo||'').normalize('NFKC').toUpperCase();
+        const family=[...new Set(Array.from(code.matchAll(/(?:^|[^A-Z0-9])(SUBP|SUPL|LAB|ADM|OTH)(?=$|[^A-Z0-9])/g),m=>m[1]))];
+        // Only recognize one unambiguous family; never override known categories.
+        const byFamily={SUBP:'subcontract',LAB:'subcontract',SUPL:'material',ADM:'indirect',OTH:'otherDirect'};
+        if(family.length===1)return byFamily[family[0]];
+    }
+
     // A category variant still outranks description keywords. Unknown
     // or generic categories alone can fall back to legacy text inference.
     const infer=text=>{
@@ -10386,6 +10399,23 @@ function excelProjectCostBucket(txn){
         if(/清关|进口税|进口增值税|外省增值税|thue nhap khau|thue gtgt ngoai tinh|ky quy|保证金|deposit/.test(text))return 'taxDeposit';
         return '';
     };
+    if(genericContract){
+        // For services without a recognized contract code, use the real
+        // contract name/transaction content, not the vendor name or IPC.
+        const content=norm([txn.contractName,txn.content,txn.costClassificationText,
+            source==='payment'?'':txn.description,txn.note,txn.contractType].filter(Boolean).join(' '));
+        // Specific service names are stronger signals than incidental words
+        // such as materials in a bank guarantee or transport description.
+        const specific=[
+            ['financial',/保函手续费|银行手续费|财务费用|授信|phi bao lanh|phi ngan hang|lai vay|han muc tin dung/],
+            ['otherDirect',/设计|运输|租赁|检测|测试|质检|机械|thiet ke|van chuyen|thue (may|thiet bi)|do kiem|kiem dinh|thi nghiem|bao ho lao dong/],
+            ['indirect',/行政办公|现场管理|物业管理|办公费|管理费|chi hanh chinh|van phong|quan ly|lan trai|bao hiem|工资|奖金|伙食费/],
+            ['taxDeposit',/进口税|进口增值税|外省增值税|投标保证金|履约保证金|预付款保证金|thue nhap khau|ky quy/]
+        ].filter(([,pattern])=>pattern.test(content)).map(([bucket])=>bucket);
+        if(specific.length===1)return specific[0];
+        if(specific.length>1)return 'other';
+        return infer(content)||'other';
+    }
     return infer(cat)||infer(norm(txn.description)+' '+norm(txn.contractType))||'other';
 }
 
