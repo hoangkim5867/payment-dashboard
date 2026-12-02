@@ -47,7 +47,7 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8');
  const start=html.indexOf('function ncText(key)'),end=html.indexOf('\nncBind();',start);
  assert(start>0&&end>start);
- const controls={Checked:{checked:false}};
+ const controls={};
  const docs=new Map(),pending=[],records=[];
  const ctx={currentLanguage:'en',allContracts:[],allVendors:[],document:{getElementById:id=>controls[id.replace('newPaymentContract','')]},crypto:require('node:crypto').webcrypto,TextEncoder,Uint8Array,contractsRef:{path:'contracts'},paymentsRef:{path:'payments'},db:{},currentOperatorName:'Staff',currentAuthUser:{uid:'staff'},normalize:x=>String(x||'').trim().toLowerCase(),normalizeSmartContractNo:x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),paymentContractKey:(p,c)=>String(p).toLowerCase()+'||'+String(c).toLowerCase().replace(/[^a-z0-9]/g,''),serverTimestamp:()=>1,
  doc:(collection,id)=>({id:id||'pay-'+records.length,path:collection.path+'/'+(id||'pay-'+records.length)}),
@@ -55,8 +55,10 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  };
  vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
  const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料-001',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
- assert.throws(()=>ctx.ncValidate(data),/tick the confirmation/);
- controls.Checked.checked=true;
+ assert.doesNotThrow(()=>ctx.ncValidate(data));
+ assert.doesNotMatch(html,/newPaymentContractChecked|ncEl\("Checked"\)/);
+ assert.match(html,/if\(!confirm\(summary\)\)return null;/);
+ assert.match(html,/newContractFormSignature!==ncSaveSignature\(\)/);
  assert.throws(()=>ctx.ncValidate({...data,contractNo:''}),/actual contract number/);
  ctx.ncValidate(data);
  assert.deepEqual(Array.from(ctx.ncCostTypes()),['分包款','材料款','劳务款','机械款','设计费','租赁费','其他直接费','间接费','其他 / 待分类']);
