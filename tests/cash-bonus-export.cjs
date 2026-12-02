@@ -14,9 +14,10 @@ const extract=(start,end)=>{
 const source=[
  html.split('\n').find(line=>line.startsWith('function isLabContractCode(')),
  extract('function excelLinkedPayrollRecord(x){','function excelPayrollLabel('),
+ extract('function paymentAutoClassification(p,currentCategory=\'\'){','/* A transferred Payment'),
  extract('function excelProjectCostBucket(txn){','function excelProjectDailyRows(')
 ].join('\n');
-const ctx={cashCloudState:{salaryRecords:[{id:'b1',type:'bonus'}]}};
+const ctx={cashCloudState:{salaryRecords:[{id:'b1',type:'bonus'}]},normProject:s=>s,monthOf:s=>String(s).slice(0,7),snapshotIso:x=>x};
 vm.createContext(ctx);vm.runInContext(source,ctx);
 const bucket=ctx.excelProjectCostBucket;
 assert.equal(bucket({source:'payroll',subCode:'THUONG',category:'Thưởng'}),'indirect');
@@ -217,3 +218,278 @@ for(const [row,expected] of [
  assert.equal(bucket(row),expected,JSON.stringify(row));
 }
 console.log('PASS: Explicit cost categories outrank descriptions; LAB, payroll and tax/deposit rules preserved.');
+
+// Generic advance/construction/service categories: contract code first, then actual content.
+for(const [row,expected] of [
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "预付款",
+      "contractNo": "ELYSIAN-MEP-SUBP-001",
+      "contractName": "材料"
+    },
+    "subcontract"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "预付款",
+      "contractNo": "ELYSIAN-MEP-LAB-001",
+      "contractName": "材料"
+    },
+    "subcontract"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "预付款",
+      "contractNo": "ELYSIAN-MEP-SUPL-001",
+      "contractName": "材料"
+    },
+    "material"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "预付款",
+      "contractNo": "ELYSIAN-MEP-ADM-001",
+      "contractName": "材料"
+    },
+    "indirect"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "预付款",
+      "contractNo": "ELYSIAN-MEP-OTH-001",
+      "contractName": "材料"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "工程款",
+      "contractNo": "ELYSIAN-MEP-SUBP-001",
+      "contractName": "材料"
+    },
+    "subcontract"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "工程款",
+      "contractNo": "ELYSIAN-MEP-LAB-001",
+      "contractName": "材料"
+    },
+    "subcontract"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "工程款",
+      "contractNo": "ELYSIAN-MEP-SUPL-001",
+      "contractName": "材料"
+    },
+    "material"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "工程款",
+      "contractNo": "ELYSIAN-MEP-ADM-001",
+      "contractName": "材料"
+    },
+    "indirect"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "工程款",
+      "contractNo": "ELYSIAN-MEP-OTH-001",
+      "contractName": "材料"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "服务费",
+      "contractNo": "ELYSIAN-MEP-SUBP-001",
+      "contractName": "材料"
+    },
+    "subcontract"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "服务费",
+      "contractNo": "ELYSIAN-MEP-LAB-001",
+      "contractName": "材料"
+    },
+    "subcontract"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "服务费",
+      "contractNo": "ELYSIAN-MEP-SUPL-001",
+      "contractName": "材料"
+    },
+    "material"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "服务费",
+      "contractNo": "ELYSIAN-MEP-ADM-001",
+      "contractName": "材料"
+    },
+    "indirect"
+  ],
+  [
+    {
+      "source": "payment",
+      "direction": "out",
+      "category": "服务费",
+      "contractNo": "ELYSIAN-MEP-OTH-001",
+      "contractName": "材料"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "source": "manual",
+      "category": "服务费",
+      "description": "Dịch vụ thiết kế hệ thống điện"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "source": "manual",
+      "category": "服务费",
+      "description": "Phí vận chuyển vật tư"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "source": "manual",
+      "category": "服务费",
+      "description": "Phí ngân hàng cho hợp đồng vật tư"
+    },
+    "financial"
+  ],
+  [
+    {
+      "source": "manual",
+      "category": "服务费",
+      "description": "Dịch vụ quản lý văn phòng"
+    },
+    "indirect"
+  ],
+  [
+    {
+      "source": "manual",
+      "category": "服务费",
+      "description": "Dịch vụ chưa rõ nội dung"
+    },
+    "other"
+  ],
+  [
+    {
+      "source": "payment",
+      "category": "服务费",
+      "description": "Công ty Vật tư - IPC01",
+      "contractName": "设计服务"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "source": "payment",
+      "category": "服务费",
+      "description": "Công ty Vật tư - IPC01"
+    },
+    "other"
+  ],
+  [
+    {
+      "source": "payment",
+      "category": "预付款",
+      "contractNo": "X-SUBP-SUPL-1"
+    },
+    "other"
+  ],
+  [
+    {
+      "source": "payment",
+      "category": "财务费用",
+      "contractNo": "X-SUPL-01",
+      "description": "材料"
+    },
+    "financial"
+  ],
+  [
+    {
+      "source": "payment",
+      "category": "服务费",
+      "contractNo": "X-XSUBP-01",
+      "contractName": "运输服务"
+    },
+    "otherDirect"
+  ]
+]) assert.equal(bucket(row),expected,JSON.stringify(row));
+
+for(const [row,expected] of [
+  [
+    {
+      "costType": "服务费",
+      "project": "ELYSIAN",
+      "company": "Vật tư ABC",
+      "contractName": "设计服务"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "costType": "服务费",
+      "project": "ELYSIAN",
+      "company": "Vật tư ABC",
+      "note": "Phí vận chuyển vật tư"
+    },
+    "otherDirect"
+  ],
+  [
+    {
+      "costType": "工程款",
+      "project": "ELYSIAN",
+      "contractNo": "TEST-SUPL-001"
+    },
+    "material"
+  ],
+  [
+    {
+      "costType": "预付款",
+      "project": "ELYSIAN",
+      "contractNo": "TEST-SUBP-001"
+    },
+    "subcontract"
+  ]
+]) assert.equal(bucket(ctx.normalizePayment(row)),expected,JSON.stringify(row));
+console.log('PASS: Generic payment stages/services use contract family then transaction content.');
