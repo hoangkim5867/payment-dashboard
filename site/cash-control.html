@@ -3806,27 +3806,8 @@ function isPaymentIndirectWorkspaceItem(payment){
 }
 
 
-function normalizePayment(p){
-    const actualDate=String(p.processPaymentDate||'');
-    const plannedMonth=String(p.paymentMonth||'');
-    const paid=!!actualDate;
-
-    const plannedAmount=
-        Number.isFinite(Number(p.amount))
-            ? Number(p.amount)
-            : 0;
-
-    const actualRaw=p.processActualAmount;
-    const actualAmount=
-        actualRaw!=='' &&
-        actualRaw!=null &&
-        Number.isFinite(Number(actualRaw))
-            ? Number(actualRaw)
-            : plannedAmount;
-
+function paymentCostCategory(p,paymentIndirectWorkspace){
     let cat=String(p.costType||'Payment').trim();
-    const paymentIndirectWorkspace=
-        isPaymentIndirectWorkspaceItem(p);
 
     if(/材料/.test(cat))cat='Vật tư';
     else if(/分包/.test(cat))cat='Thầu phụ';
@@ -3847,7 +3828,29 @@ function normalizePayment(p){
 
     const autoClass=paymentAutoClassification(p,cat);
     cat=autoClass.category||cat;
-    const paymentSubtype=autoClass.subtype||'';
+    return {category:cat||'Payment',subtype:autoClass.subtype||''};
+}
+
+function normalizePayment(p){
+    const actualDate=String(p.processPaymentDate||'');
+    const plannedMonth=String(p.paymentMonth||'');
+    const paid=!!actualDate;
+
+    const plannedAmount=
+        Number.isFinite(Number(p.amount))
+            ? Number(p.amount)
+            : 0;
+
+    const actualRaw=p.processActualAmount;
+    const actualAmount=
+        actualRaw!=='' &&
+        actualRaw!=null &&
+        Number.isFinite(Number(actualRaw))
+            ? Number(actualRaw)
+            : plannedAmount;
+
+    const paymentIndirectWorkspace=isPaymentIndirectWorkspaceItem(p);
+    const {category:cat,subtype:paymentSubtype}=paymentCostCategory(p,paymentIndirectWorkspace);
 
     return{
         id:'pay_'+p.id,
@@ -10349,6 +10352,7 @@ function exportLegacyCashFlowExcel(month,selectedProject){
    One project = one sheet, chronological daily cash ledger.
 ========================================================= */
 function excelProjectCostBucket(txn){
+    const strict=arguments[1]===true;
     const source=String(txn.source||'');
     // Preserve established source-specific rules. Payroll-linked expenses are
     // personnel costs, and LAB outflows retain their existing subcontract rule.
@@ -10359,6 +10363,11 @@ function excelProjectCostBucket(txn){
     const norm=v=>String(v??'').normalize('NFKC').normalize('NFD')
         .replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase().replace(/\s+/g,' ');
     const cat=norm(txn.category);
+    // Retain the established design correction for generic Payment labels.
+    // A known material/financial/subcontract category is never overridden.
+    const design=/(?:设计|設計)(?:费用|費用|费|費|服务|服務|合同)|(?:深化|深化施工)设计|(?:phí|chi phí|dịch vụ)\s*thiết\s*kế|(?:phi|chi phi|dich vu)\s*thiet\s*ke|design\s*(?:fees?|services?|consult(?:ancy|ing))/iu;
+    const genericPaymentLabel=/^(?:|payment|其他|其他应付款|其他费用|其他\/待分类|待分类|khac|chi phi khac|khoan phai tra khac|chua phan loai)$/.test(cat);
+    if(source==='payment'&&genericPaymentLabel&&design.test([txn.contractName,txn.costClassificationText,txn.contractType].filter(Boolean).join(' ')))return 'otherDirect';
 
     // Explicit accounting category takes precedence over free-text notes,
     // counterparty names and contract descriptions. Keep the existing
@@ -10367,7 +10376,7 @@ function excelProjectCostBucket(txn){
         ['material',['Vật tư','Vật tư & thiết bị chính','材料款','主要材料及设备','设备款','设备材料款','Materials','Equipment']],
         ['subcontract',['Thầu phụ','分包款','Subcontract']],
         ['labor',['Nhân công','Nhân công khoán','劳务款','劳务承包款','Labor']],
-        ['otherDirect',['Chi trực tiếp khác','其他直接费','其他直接费用','设计费','Phí thiết kế','Chi phí thiết kế','Máy móc','Máy móc & thiết bị thi công','机械款','施工机械设备','Vận chuyển & kho bãi','运输及仓储费','运输费','租赁费','QA/QC & đo kiểm','质检及测试费','Bảo hộ lao động / HSE','劳保及安全费','投标文件购买费','Other direct cost']],
+        ['otherDirect',['Chi trực tiếp khác','其他直接费','其他直接费用','设计费','设计费用','設計費','設計費用','Design fee','Design services','Phí thiết kế','Chi phí thiết kế','Máy móc','Máy móc & thiết bị thi công','机械款','施工机械设备','Vận chuyển & kho bãi','运输及仓储费','运输费','租赁费','QA/QC & đo kiểm','质检及测试费','Bảo hộ lao động / HSE','劳保及安全费','投标文件购买费','Other direct cost']],
         ['indirect',['Chi phí gián tiếp','间接费','Chi hành chính','行政办公费','Lán trại & điều hành công trường','现场临建及管理费','Lương','Lương Việt Nam','Lương Trung Quốc','Lương BCH công trường','Lương khối văn phòng phân bổ','越籍员工工资','中方员工工资','项目管理人员工资','总部人工分摊','工资','实发工资','Thưởng','奖金','Bảo hiểm','Bảo hiểm VN','Bảo hiểm TQ','Bảo hiểm Việt Nam','Bảo hiểm Trung Quốc','越籍员工社保','中方员工社保','越籍保险','中方保险','中国社保','越南社保','社保','保险','Tiền ăn','伙食费','Phí công đoàn','工会经费','Thuế TNCN','Thuế TNCN tạm nộp','个人所得税','预缴个人所得税','Indirect cost','Indirect costs']],
         ['financial',['Chi phí tài chính','Chi phí tài chính khác','Chi phí tài chính & bảo lãnh','财务费用','其他财务费用','财务费用及保函','Phí bảo lãnh','保函手续费','投标保函手续费','履约保函手续费','预付款保函手续费','Phí sử dụng hạn mức tín dụng','授信额度使用费','Phí ngân hàng','银行手续费','Lãi vay','利息','Financial cost']],
         ['taxDeposit',['Thuế nhập khẩu & VAT khâu nhập khẩu','清关税及进口增值税','Thuế GTGT ngoại tỉnh','外省增值税','进口税','进口增值税','Tiền ký quỹ','Tiền ký quỹ dự thầu','投标保证金','Ký quỹ thực hiện','履约保证金','Ký quỹ tạm ứng','预付款保证金','Ký quỹ khác','其他保证金/押金','保证金','Deposit']],
@@ -10413,10 +10422,11 @@ function excelProjectCostBucket(txn){
             ['taxDeposit',/进口税|进口增值税|外省增值税|投标保证金|履约保证金|预付款保证金|thue nhap khau|ky quy/]
         ].filter(([,pattern])=>pattern.test(content)).map(([bucket])=>bucket);
         if(specific.length===1)return specific[0];
-        if(specific.length>1)return 'other';
-        return infer(content)||'other';
+        if(specific.length>1)return strict?null:'other';
+        const inferred=infer(content);
+        return inferred||(strict?null:'other');
     }
-    return infer(cat)||infer(norm(txn.description)+' '+norm(txn.contractType))||'other';
+    return infer(cat)||(strict?null:(infer(norm(txn.description)+' '+norm(txn.contractType))||'other'));
 }
 
 function excelProjectDailyRows(month,project){
