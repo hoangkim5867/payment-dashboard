@@ -1522,7 +1522,7 @@ const formCostType =
     document.getElementById("formCostType");
 const costTypeToggle=document.getElementById("costTypeToggle");
 const costTypeMenu=document.getElementById("costTypeMenu");
-const COST_TYPE_OPTIONS=["劳务款","分包款","材料款","预付款","间接费","设计费","设备款","工程款","服务费","租赁费","运输费","其他"];
+const COST_TYPE_OPTIONS=["劳务款","分包款","材料款","机械款","设计费","租赁费","其他直接费","间接费","其他 / 待分类","预付款","设备款","工程款","服务费","运输费","其他"];
 
 function renderCostTypeOptions(filter=""){
  const key=String(filter||"").trim().toLowerCase();
@@ -4854,12 +4854,14 @@ function updateProjectFilter(){
 ===================================================== */
 
 function contractReviewText(key){
-    const labels={all:["Tất cả kiểm tra","全部核对状态","All review statuses"],pending:["Chưa kiểm tra","待核对","Pending review"],reviewed:["Đã kiểm tra","已核对","Reviewed"],action:["Xác nhận đã kiểm tra","确认已核对","Confirm reviewed"],confirm:["Đã đối chiếu thông tin hợp đồng với hồ sơ thực tế?","已按实际合同资料核对信息？","Have you checked this contract against the original documents?"],changed:["Hợp đồng vừa thay đổi. Hãy làm mới và kiểm tra lại.","合同已更改，请刷新后重新核对。","Contract changed. Refresh and review again."]};
+    const labels={all:["Tất cả kiểm tra","全部核对状态","All review statuses"],pending:["Chưa kiểm tra","待核对","Pending review"],classification:["Chờ phân loại","待分类","Pending classification"],classifyFirst:["Hãy sửa loại chi phí và loại hợp đồng trước khi xác nhận.","请先修改费用类别和合同类型，再确认核对。","Set the cost and contract type before confirming review."],reviewed:["Đã kiểm tra","已核对","Reviewed"],action:["Xác nhận đã kiểm tra","确认已核对","Confirm reviewed"],confirm:["Đã đối chiếu thông tin hợp đồng với hồ sơ thực tế?","已按实际合同资料核对信息？","Have you checked this contract against the original documents?"],changed:["Hợp đồng vừa thay đổi. Hãy làm mới và kiểm tra lại.","合同已更改，请刷新后重新核对。","Contract changed. Refresh and review again."]};
     return labels[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
 }
 function contractReviewFingerprint(item){return JSON.stringify(["project","contractNo","company","bankAccount","contractName","costType","contractType"].map(k=>String(item[k]||"")));}
+function contractNeedsClassification(item){return /^其他\s*\/\s*待分类$/.test(String(item.costType||"").trim());}
 function contractReviewState(item){
     if(!String(item.id||"").startsWith("payment-new-")||item.source!=="payment_excel_paste")return "";
+    if(contractNeedsClassification(item))return "pending";
     return item.contractReviewed===true&&item.contractReviewFingerprint===contractReviewFingerprint(item)?"reviewed":"pending";
 }
 function updateContractReviewLabels(){
@@ -4871,6 +4873,7 @@ async function confirmContractReview(id,button){
     if(!currentAdminUser||!isAdminProfile(currentAdminProfile))return;
     const item=allContracts.find(x=>x.id===id);
     if(!item||contractReviewState(item)!=="pending")return;
+    if(contractNeedsClassification(item)){alert(contractReviewText("classifyFirst"));return;}
     const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType","personInCharge"];
     if(!confirm(contractReviewText("confirm")+"\n\n"+fields.map(k=>String(item[k]||"—")).join("\n")))return;
     button.disabled=true;
@@ -5069,7 +5072,7 @@ function renderContracts(){
 
             <td>
                 ${statusBadge}
-                ${contractReviewState(item)?`<div style="font-size:11px;margin-top:4px;color:${contractReviewState(item)==="pending"?"#b7791f":"#23804d"}">${escapeHTML(contractReviewText(contractReviewState(item)))}</div>`:""}
+                ${contractReviewState(item)?`<div style="font-size:11px;margin-top:4px;color:${contractReviewState(item)==="pending"?"#b7791f":"#23804d"}">${escapeHTML(contractReviewText(contractNeedsClassification(item)?"classification":contractReviewState(item)))}</div>`:""}
             </td>
 
 
