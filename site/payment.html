@@ -19900,8 +19900,8 @@ formContractNo.addEventListener(
 ===================================================== */
 
 function closePaymentModal(){
-    ncReset();
     emergencyPaymentDrafts.resetSession();
+    ncReset();
     paymentModal.classList.remove(
         "show"
     );
