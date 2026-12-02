@@ -493,3 +493,30 @@ for(const [row,expected] of [
   ]
 ]) assert.equal(bucket(ctx.normalizePayment(row)),expected,JSON.stringify(row));
 console.log('PASS: Generic payment stages/services use contract family then transaction content.');
+
+const {category:serverCategory}=require('../server/cash-sync-project-source-attestation.cjs');
+for(const costType of ['预付款','工程款','服务费']){
+ for(const [code,col] of [['SUBP',7],['LAB',7],['SUPL',8],['ADM',10],['OTH',9]]){
+  const row={costType,contractNo:'TEST-MEP-'+code+'-001',contractName:'材料',project:'ELYSIAN'};
+  const bucketToCol={subcontract:7,material:8,labor:9,otherDirect:9,indirect:10,financial:11,other:12};
+  assert.equal(bucketToCol[bucket(ctx.normalizePayment(row))],col);
+  assert.equal(serverCategory(row,'ELYSIAN'),col);
+ }
+}
+for(const [row,col] of [
+ [{costType:'服务费',contractName:'设计服务'},9],
+ [{costType:'设计费',contractName:'材料合同'},9],
+ [{costType:'财务费用',contractName:'材料合同'},11],
+ [{costType:'分包款',contractName:'设计服务'},7],
+ [{costType:'服务费',note:'Phí vận chuyển vật tư'},9],
+ [{costType:'其他应付款',contractName:'施工深化设计服务合同'},9],
+ [{costType:'服务费',company:'材料ABC'},null],
+ [{costType:'服务费',contractName:'设计和银行手续费'},null],
+ [{costType:'Payment'},null]
+]){
+ assert.equal(serverCategory(row,'ELYSIAN'),col,JSON.stringify(row));
+ const expected={7:'subcontract',8:'material',9:'otherDirect',10:'indirect',11:'financial',12:'other'}[col]||'other';
+ assert.equal(bucket(ctx.normalizePayment({...row,project:'ELYSIAN'})),expected,JSON.stringify(row));
+}
+assert.equal(serverCategory({costType:'间接费',contractName:'进口税'},'FOXCONN'),null);
+console.log('PASS: Server independent proof and Excel use the same classification; unresolved items remain blocked.');
