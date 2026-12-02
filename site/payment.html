@@ -2561,6 +2561,20 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 </option>
 
 </select>
+<button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
+<div id="newPaymentContractPanel" hidden style="margin-top:8px;padding:10px;border:1px solid var(--theme-border,#ccd5e0);border-radius:8px">
+    <div style="font-size:12px;margin-bottom:8px" data-nc="intro">Nhập đúng theo hồ sơ. Hợp đồng mới sẽ được đưa vào Contract Master để Admin kiểm tra.</div>
+    <label><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
+    <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractCompanies"></datalist>
+    <label><span data-nc="bank">Số tài khoản</span><input id="newPaymentContractBank" list="newPaymentContractBanks" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractBanks"></datalist>
+    <label><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
+    <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
+    <label><span data-nc="type">Loại hợp đồng *</span><select id="newPaymentContractType"></select></label>
+    <div id="newPaymentContractHint" aria-live="polite" style="font-size:12px;color:var(--theme-text,#8a5300);margin:6px 0;white-space:pre-line"></div>
+    <label style="display:flex;align-items:flex-start;gap:6px"><input type="checkbox" id="newPaymentContractChecked" style="width:auto;flex:none"><span data-nc="checked">Đã đối chiếu thông tin theo hồ sơ hợp đồng.</span></label>
+</div>
 
 </div>
 
@@ -5366,6 +5380,7 @@ function setStatusFilter(select, labelKey){
 }
 
 function applyLanguage(){
+    ncRefreshLanguage();
     const langMap={en:'en',zh:'zh-CN',vi:'vi'};
     
     
@@ -7037,7 +7052,7 @@ function refreshContractIPCPreview(){
     if(!digits){
         ipcPreview.textContent =
             isVntSecurityIpcContract(
-                formContractNo?.value || ""
+                ncContractNo()
             )
                 ? "MEP—"
                 : "IPC—";
@@ -7046,7 +7061,7 @@ function refreshContractIPCPreview(){
 
     ipcPreview.textContent =
         formatContractIPC(
-            formContractNo?.value || "",
+            ncContractNo(),
             digits
         );
 }
@@ -8125,6 +8140,8 @@ function updateContractOptions(){
 
     formContractNo.disabled =
         !project;
+    ncEl("Toggle").disabled=!project;
+    ncEl("Toggle").hidden=Boolean(editingId);
 
 
     contractInfo.style.display =
@@ -18575,6 +18592,7 @@ function setPaymentEntryType(type){
         isMEP
     );
 
+    if(isMEP)ncReset();
     const contractGroup =
         formContractNo.closest(
             ".form-group"
@@ -19728,6 +19746,7 @@ async function openEditModal(
 function clearForm(){
 
     setPaymentEntryType("contract");
+    ncReset();
 
     formMEPVendor.value = "";
     syncVendorComboboxFromSelect(true);
@@ -19843,6 +19862,7 @@ formProject.addEventListener(
     "change",
     () => {
 
+        ncReset();
         updateContractOptions();
 
         if(mepProjectRefToggle){
@@ -19914,6 +19934,173 @@ cancelBtn.addEventListener(
    SAVE
 ===================================================== */
 
+// New contract entry shares the Excel contract identity and create permissions.
+function ncText(key){
+    const messages={
+        toggle:["＋ Hợp đồng mới","＋ 新建合同","＋ New contract"],
+        existing:["← Chọn hợp đồng có sẵn","← 选择已有合同","← Existing contract"],
+        intro:["Nhập đúng theo hồ sơ. Hợp đồng mới sẽ được đưa vào Contract Master để Admin kiểm tra.","按合同资料填写。新合同将进入合同主数据待管理员核对。","Enter the actual contract details. New contracts are added to Contract Master for Admin review."],
+        number:["Số hợp đồng *","合同编号 *","Contract No. *"],
+        company:["Tên công ty *","公司名称 *","Company *"],
+        bank:["Số tài khoản","银行账号","Bank account"],
+        name:["Nội dung hợp đồng *","合同名称 *","Contract name *"],
+        cost:["Loại chi phí *","费用类别 *","Cost type *"],
+        type:["Loại hợp đồng *","合同类型 *","Contract type *"],
+        checked:["Đã đối chiếu thông tin theo hồ sơ hợp đồng.","已按合同资料核对信息。","I checked these details against the contract."],
+        choose:["— Chọn —","— 请选择 —","— Select —"],
+        required:["Nhập đầy đủ số hợp đồng, công ty, nội dung, loại chi phí và loại hợp đồng. Không tự đặt mã hợp đồng.","请填写真实合同编号、公司、合同名称、费用类别和合同类型。","Enter the actual contract number, company, name, cost type and contract type."],
+        check:["Vui lòng đối chiếu hồ sơ và tick xác nhận trước khi lưu.","请核对合同资料并勾选确认。","Check the contract and tick the confirmation before saving."],
+        duplicate:["Hợp đồng này đã có hoặc vừa được tạo. Hãy làm mới/chọn hợp đồng có sẵn; không tạo bản trùng.","合同已存在或刚被创建。请刷新并选择已有合同，勿重复创建。","This contract already exists or was just created. Refresh and select it instead of creating a duplicate."],
+        bankMismatch:["Cảnh báo: số tài khoản khác với dữ liệu đã lưu của công ty.","注意：银行账号与已有公司资料不一致。","Warning: account differs from saved accounts for this company."],
+        noBank:["Chưa có số tài khoản. Admin cần bổ sung/kiểm tra.","银行账号为空，需管理员补充核对。","Bank account missing; Admin should review."],
+        confirm:["Xác nhận tạo hợp đồng mới và lưu khoản thanh toán?","确认新建合同并保存付款？","Create this new contract and save the payment?"],
+        unavailable:["Không kiểm tra được lịch sử IPC an toàn. Chưa lưu hợp đồng hoặc thanh toán.","无法安全核对 IPC 历史，未保存合同或付款。","Could not safely check IPC history. Neither contract nor payment was saved."],
+        confirmChanged:["Thông tin đã thay đổi; vui lòng kiểm tra lại.","信息已更改，请重新核对。","Details changed; please review again."]
+    };
+    return messages[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
+}
+function ncEl(name){return document.getElementById("newPaymentContract"+name);}
+function ncActive(){return Boolean(ncEl("Panel") && !ncEl("Panel").hidden && !editingId && currentPaymentEntryType==="contract");}
+function ncContractNo(){return ncActive()?ncEl("No").value.trim().replace(/\s*([-/_])\s*/g,"$1"):formContractNo.value.trim();}
+function ncSelectValues(el,values){
+    const prior=el.value;
+    el.replaceChildren(new Option(ncText("choose"),""));
+    [...new Set(values.map(x=>String(x||"").trim()).filter(Boolean))].sort().forEach(v=>el.add(new Option(v,v)));
+    if([...el.options].some(o=>o.value===prior))el.value=prior;
+}
+function ncVendorAccounts(){
+    const company=normalizeSmartText(ncEl("Company").value);
+    if(!company)return [];
+    return [...new Set([...allContracts,...allVendors].filter(x=>normalizeSmartText(x.company)===company).flatMap(x=>[x.bankAccount,...(Array.isArray(x.bankAccounts)?x.bankAccounts:[])].map(a=>typeof a==="string"?a:String(a?.bankAccount||a?.account||""))).map(x=>x.trim()).filter(Boolean))];
+}
+function ncOptions(){
+    ncSelectValues(ncEl("Cost"),["劳务款","分包款","材料款","预付款","间接费","设计费","设备款","工程款","服务费","租赁费","运输费","其他",...allContracts.map(x=>x.costType)]);
+    ncSelectValues(ncEl("Type"),["劳务","材料","分包","设备","服务","设计","租赁","其他",...allContracts.map(x=>x.contractType)]);
+    ncEl("Companies").replaceChildren(...[...new Set([...allContracts,...allVendors].map(x=>String(x.company||"").trim()).filter(Boolean))].sort().map(x=>new Option(x,x)));
+}
+function ncExactMatches(data,contracts=allContracts){
+    const key=paymentContractKey(data.project,data.contractNo);
+    return contracts.filter(x=>paymentContractKey(x.project,x.contractNo)===key);
+}
+function ncDetails(){
+    return {project:formProject.value.trim(),contractNo:ncContractNo(),company:ncEl("Company").value.trim(),bankAccount:ncEl("Bank").value.trim(),contractName:ncEl("Name").value.trim(),costType:ncEl("Cost").value,contractType:ncEl("Type").value,personInCharge:formPerson.value.trim(),paymentType:"contract"};
+}
+function ncWarnings(data){
+    const notes=[];
+    if(ncExactMatches(data).length)notes.push(ncText("duplicate"));
+    else if(data.contractNo){
+        const near=findPossibleContractMasterMatch(data);
+        if(near)notes.push(smartContractReviewMessage(near));
+        const number=normalizeSmartContractNo(data.contractNo);
+        const other=allContracts.find(x=>normalizeSmartProject(x.project)===normalizeSmartProject(data.project)&&normalizeSmartText(x.company)===normalizeSmartText(data.company)&&number.length>=8&&editDistance(number,normalizeSmartContractNo(x.contractNo))===1);
+        if(other&&!near)notes.push(smartContractReviewMessage({contract:other}));
+    }
+    const accounts=ncVendorAccounts();
+    if(data.bankAccount&&accounts.length&&!accounts.some(x=>importBankAccountDigits(x)===importBankAccountDigits(data.bankAccount)&&importBankAccountDigits(x)))notes.push(ncText("bankMismatch"));
+    if(!data.bankAccount)notes.push(ncText("noBank"));
+    return notes;
+}
+function ncRefreshHint(){
+    if(!ncActive())return;
+    ncEl("Banks").replaceChildren(...ncVendorAccounts().map(x=>new Option(x,x)));
+    ncEl("Hint").textContent=ncWarnings(ncDetails()).join("\n");
+}
+function ncRefreshLanguage(){
+    if(!ncEl("Toggle"))return;
+    document.querySelectorAll("[data-nc]").forEach(el=>el.textContent=ncText(el.dataset.nc));
+    ncEl("Toggle").textContent=ncText(ncActive()?"existing":"toggle");
+    if(ncActive()){ncOptions();ncRefreshHint();}
+}
+function ncSetMode(active){
+    active=Boolean(active&&!editingId&&currentPaymentEntryType==="contract"&&formProject.value);
+    ncEl("Panel").hidden=!active;
+    formContractNo.hidden=active;
+    ncEl("Toggle").hidden=Boolean(editingId);
+    ncEl("Toggle").disabled=!formProject.value;
+    ncEl("Checked").checked=false;
+    if(active){
+        formContractNo.value="";
+        contractInfo.style.display="none";
+        ncOptions();
+        if(!formIPC.value)formIPC.value="01";
+    }
+    ncRefreshLanguage();
+    refreshContractIPCPreview();
+}
+function ncReset(){
+    ncSetMode(false);
+    for(const k of ["No","Company","Bank","Name","Cost","Type"])ncEl(k).value="";
+    ncEl("Hint").textContent="";
+}
+function ncValidate(data){
+    if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!data.costType||!data.contractType)throw Error(ncText("required"));
+    if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
+    if(!ncEl("Checked").checked)throw Error(ncText("check"));
+}
+async function paymentCreatedContractRef(data){
+    // Deterministic identity shared by manual and Excel creators; no race
+    // between two Payment sessions creating the same canonical contract.
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(paymentContractKey(data.project,data.contractNo)));
+    const id="payment-new-"+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
+    return doc(contractsRef,id);
+}
+function buildPaymentCreatedContract(data){
+    // Staff rules currently allow this existing Payment sync provenance and
+    // field set only. Manual payment itself retains source:web.
+    return {personInCharge:normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")?data.personInCharge:"",project:data.project||"",company:data.company||"",bankAccount:data.bankAccount||"",contractNo:data.contractNo||"",contractName:data.contractName||"",costType:data.costType||"",contractType:data.contractType||"",status:"Active",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),source:"payment_excel_paste",createdBy:currentOperatorName||"",createdByUid:currentAuthUser?.uid||""};
+}
+async function ncPrepare(data){
+    // Server refresh only at Save, scoped to project spellings already known
+    // locally. A deterministic document transaction protects new Payment paths.
+    const projects=[...new Set([data.project,...allContracts.filter(x=>normalizeSmartProject(x.project)===normalizeSmartProject(data.project)).map(x=>x.project)])];
+    const fresh=[];
+    for(let i=0;i<projects.length;i+=20){
+        const snap=await getDocsFromServer(query(contractsRef,where("project","in",projects.slice(i,i+20))));
+        snap.forEach(x=>fresh.push({id:x.id,...x.data()}));
+    }
+    if(ncExactMatches(data,fresh).length){
+        const ids=new Set(fresh.map(x=>x.id));
+        allContracts=[...allContracts.filter(x=>!ids.has(x.id)),...fresh];
+        throw Error(ncText("duplicate"));
+    }
+    const warnings=ncWarnings(data);
+    const summary=[ncText("confirm"),data.project,ncText("number")+": "+data.contractNo,ncText("company")+": "+data.company,ncText("bank")+": "+(data.bankAccount||"—"),ncText("name")+": "+data.contractName,ncText("cost")+": "+data.costType,ncText("type")+": "+data.contractType,data.ipcNo+" · "+formatMoney(data.amount),...warnings].join("\n");
+    if(!confirm(summary))return null;
+    const contractRef=await paymentCreatedContractRef(data);
+    return contractRef;
+}
+async function ncLookupPriorPayments(data){
+    if(!await paymentIndexV2Ready())throw Error(ncText("unavailable"));
+    const snapshot=await getDocsFromServer(query(paymentsRef,where("contractDigitsV2","==",contractDigitsV2ForPreview(data.contractNo))));
+    const rows=[];snapshot.forEach(x=>rows.push({id:x.id,...normalizeLoadedPaymentData(x.data())}));
+    return rows;
+}
+async function ncWritePayment(contractRef,payload){
+    const paymentRef=doc(paymentsRef);
+    const master=buildPaymentCreatedContract(payload);
+    await runTransaction(db,async tx=>{
+        const existing=await tx.get(contractRef);
+        if(existing.exists())throw Error(ncText("duplicate"));
+        tx.set(contractRef,master);
+        tx.set(paymentRef,payload);
+    });
+    allContracts.push({id:contractRef.id,...master});
+    return paymentRef;
+}
+function ncBind(){
+    ncEl("Toggle").addEventListener("click",()=>ncSetMode(!ncActive()));
+    for(const k of ["No","Company","Bank","Name","Cost","Type"]){
+        ncEl(k).addEventListener("input",()=>{ncEl("Checked").checked=false;ncRefreshHint();if(k==="No")refreshContractIPCPreview();});
+    }
+    ncEl("Company").addEventListener("change",()=>{
+        const accounts=ncVendorAccounts();
+        if(!ncEl("Bank").value&&accounts.length===1)ncEl("Bank").value=accounts[0];
+        ncEl("Checked").checked=false;ncRefreshHint();
+    });
+}
+
+ncBind();
+
 savePaymentBtn.addEventListener(
     "click",
     async () => {
@@ -19963,10 +20150,13 @@ savePaymentBtn.addEventListener(
                 internalExpenseCode;
         }
 
+        const newContractEntry=ncActive();
+        const newContractData=newContractEntry?ncDetails():null;
+        if(newContractEntry){try{ncValidate(newContractData);}catch(error){alert(error.message);return;}}
         const contractNo =
             isMEPPayment
                 ? formatMEPContractNo(mepCode)
-                : formContractNo.value.trim();
+                : ncContractNo();
 
         const ipcDigits =
             isMEPPayment
@@ -20171,7 +20361,7 @@ savePaymentBtn.addEventListener(
         const contract =
             isMEPPayment
                 ? null
-                : allContracts.find(
+                : newContractEntry?{...newContractData,id:""}:allContracts.find(
                     item =>
 
                         normalize(
@@ -20400,6 +20590,7 @@ savePaymentBtn.addEventListener(
 
         let draftWriteToken=null;
         let paymentWriteAcknowledged=false;
+        let newContractRef=null;
         try{
 
 
@@ -20542,11 +20733,16 @@ savePaymentBtn.addEventListener(
                    leaving the button stuck while still catching the common duplicate
                    case immediately.
                 ================================================= */
+                if(newContractEntry){
+                    newContractRef=await ncPrepare(data);
+                    if(!newContractRef)return;
+                    data.contractId=newContractRef.id;
+                }
                 let manualDuplicate = null;
 
                 if(!data.noMEPException){
                     const manualDuplicateCandidates =
-                        getManualDuplicateCandidates(data);
+                        newContractEntry?[...await ncLookupPriorPayments(data),...getManualDuplicateCandidates(data)]:getManualDuplicateCandidates(data);
 
                     manualDuplicate =
                         findManualDuplicatePayment(
@@ -20576,12 +20772,7 @@ savePaymentBtn.addEventListener(
                     t("saving");
 
                 draftWriteToken=emergencyPaymentDrafts.beginWrite();
-                const createdPaymentRef =
-                    await addDoc(
-
-                        paymentsRef,
-
-                        {
+                const paymentPayload = {
 
                             ...data,
 
@@ -20614,9 +20805,10 @@ savePaymentBtn.addEventListener(
                             source:
                                 "web"
 
-                        }
-
-                    );
+                        };
+                const createdPaymentRef = newContractEntry
+                    ? await ncWritePayment(newContractRef,paymentPayload)
+                    : await addDoc(paymentsRef,paymentPayload);
                 paymentWriteAcknowledged=true;
                 emergencyPaymentDrafts.notifyWriteSuccess(draftWriteToken);
                 draftWriteToken=null;
@@ -25944,70 +26136,20 @@ async function syncImportedPaymentsToContracts(validRows){
             continue;
         }
 
-        const newContract = {
-            personInCharge:
-                (
-                    normalize(data.personInCharge) &&
-                    normalize(data.personInCharge) !== normalize("Data Import")
-                )
-                    ? data.personInCharge
-                    : "",
-
-            project:
-                data.project || "",
-
-            company:
-                data.company || "",
-
-            bankAccount:
-                data.bankAccount || "",
-
-            contractNo:
-                data.contractNo || "",
-
-            contractName:
-                data.contractName || "",
-
-            costType:
-                data.costType || "",
-
-            contractType:
-                data.contractType || "",
-
-            status:
-                "Active",
-
-            createdAt:
-                serverTimestamp(),
-
-            updatedAt:
-                serverTimestamp(),
-
-            source:
-                "payment_excel_paste",
-
-            createdBy:
-                currentOperatorName || "",
-
-            createdByUid:
-                currentAuthUser?.uid || ""
-        };
-
-        const created =
-            await addDoc(
-                contractsRef,
-                newContract
-            );
-
-        existingMap.set(
-            key,
-            {
-                id:created.id,
-                data:newContract
-            }
-        );
-
-        added++;
+        const newContract=buildPaymentCreatedContract(data);
+        const created=await paymentCreatedContractRef(data);
+        const createdNow=await runTransaction(db,async tx=>{
+            const latest=await tx.get(created);
+            if(latest.exists())return false;
+            tx.set(created,newContract);
+            return true;
+        });
+        if(createdNow){
+            existingMap.set(key,{id:created.id,data:newContract});
+            added++;
+        }else{
+            unchanged++;
+        }
     }
 
     /*
