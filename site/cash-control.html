@@ -10347,30 +10347,46 @@ function exportLegacyCashFlowExcel(month,selectedProject){
    One project = one sheet, chronological daily cash ledger.
 ========================================================= */
 function excelProjectCostBucket(txn){
-    const cat=String(txn.category||'').trim();
     const source=String(txn.source||'');
-    const text=(cat+' '+String(txn.description||'')+' '+String(txn.contractType||'')).toLowerCase();
+    // Preserve established source-specific rules. Payroll-linked expenses are
+    // personnel costs, and LAB outflows retain their existing subcontract rule.
+    if(source==='legacy_salary'||source==='payroll'||txn.linkedModule==='payroll')return 'indirect';
+    if(txn.direction==='out'&&isLabContractCode(txn.contractNo)&&!txn.isAllocation)return 'subcontract';
+    if(source==='history_cash')return 'taxDeposit';
 
-    if(source==='legacy_salary') return 'indirect';
-    if(txn.direction==='out'&&isLabContractCode(txn.contractNo)&&source!=='payroll'&&txn.linkedModule!=='payroll')return 'subcontract';
-    // Keep the production bonus export fix (PR #69) when the TEST sync branch
-    // is eventually merged. Bonus is indirect personnel cost, not payable.
-    // Bonus paid through Lương & thuế is an indirect personnel expense.
-    // Never infer its bucket solely from the free-text label "Thưởng":
-    // legacy Excel rows and payroll-linked transactions need the same rule.
-    if((source==='payroll'||txn.linkedModule==='payroll')&&
-       excelPayrollTypeFromCash(txn,excelLinkedPayrollRecord(txn))==='bonus')
-        return 'indirect';
-    if(source==='history_cash') return 'taxDeposit';
+    const norm=v=>String(v??'').normalize('NFKC').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase().replace(/\s+/g,' ');
+    const cat=norm(txn.category);
 
-    if(/材料|vật tư|vat tu/.test(text)) return 'material';
-    if(/分包|thầu phụ|thau phu/.test(text)) return 'subcontract';
-    if(/劳务|nhân công|nhan cong/.test(text)) return 'labor';
-    if(/其他直接|chi trực tiếp|chi truc tiep/.test(text)) return 'otherDirect';
-    if(/间接|gián tiếp|gian tiep|bảo hiểm|bao hiem|tiền ăn|tien an|công đoàn|cong doan|lương|luong|thuế tncn|thue tncn/.test(text)) return 'indirect';
-    if(/财务|tài chính|tai chinh|bảo lãnh|bao lanh|授信|hạn mức|han muc/.test(text)) return 'financial';
-    if(/清关|进口税|外省增值税|thuế nhập khẩu|thue nhap khau|ký quỹ|ky quy|保证金|deposit/.test(text)) return 'taxDeposit';
-    return 'other';
+    // Explicit accounting category takes precedence over free-text notes,
+    // counterparty names and contract descriptions. Keep the existing
+    // canonical bucket names, including the dedicated tax/deposit projection.
+    const groups=[
+        ['material',['Vật tư','Vật tư & thiết bị chính','材料款','主要材料及设备','设备款','设备材料款','Materials','Equipment']],
+        ['subcontract',['Thầu phụ','分包款','Subcontract']],
+        ['labor',['Nhân công','Nhân công khoán','劳务款','劳务承包款','Labor']],
+        ['otherDirect',['Chi trực tiếp khác','其他直接费','其他直接费用','设计费','Phí thiết kế','Chi phí thiết kế','Máy móc','Máy móc & thiết bị thi công','机械款','施工机械设备','Vận chuyển & kho bãi','运输及仓储费','运输费','租赁费','QA/QC & đo kiểm','质检及测试费','Bảo hộ lao động / HSE','劳保及安全费','投标文件购买费','Other direct cost']],
+        ['indirect',['Chi phí gián tiếp','间接费','Chi hành chính','行政办公费','Lán trại & điều hành công trường','现场临建及管理费','Lương','Lương Việt Nam','Lương Trung Quốc','Lương BCH công trường','Lương khối văn phòng phân bổ','越籍员工工资','中方员工工资','项目管理人员工资','总部人工分摊','工资','实发工资','Thưởng','奖金','Bảo hiểm','Bảo hiểm VN','Bảo hiểm TQ','Bảo hiểm Việt Nam','Bảo hiểm Trung Quốc','越籍员工社保','中方员工社保','越籍保险','中方保险','中国社保','越南社保','社保','保险','Tiền ăn','伙食费','Phí công đoàn','工会经费','Thuế TNCN','Thuế TNCN tạm nộp','个人所得税','预缴个人所得税','Indirect cost','Indirect costs']],
+        ['financial',['Chi phí tài chính','Chi phí tài chính khác','Chi phí tài chính & bảo lãnh','财务费用','其他财务费用','财务费用及保函','Phí bảo lãnh','保函手续费','投标保函手续费','履约保函手续费','预付款保函手续费','Phí sử dụng hạn mức tín dụng','授信额度使用费','Phí ngân hàng','银行手续费','Lãi vay','利息','Financial cost']],
+        ['taxDeposit',['Thuế nhập khẩu & VAT khâu nhập khẩu','清关税及进口增值税','Thuế GTGT ngoại tỉnh','外省增值税','进口税','进口增值税','Tiền ký quỹ','Tiền ký quỹ dự thầu','投标保证金','Ký quỹ thực hiện','履约保证金','Ký quỹ tạm ứng','预付款保证金','Ký quỹ khác','其他保证金/押金','保证金','Deposit']],
+        ['other',['Khoản phải trả khác','其他应付款','Hoàn ứng / hoàn trả','还款/返还','Chi phí khác','其他费用','Khác','其他','Other payables']]
+    ];
+    const explicit=groups.find(([,labels])=>labels.some(label=>norm(label)===cat));
+    if(explicit)return explicit[0];
+
+    // A category variant still outranks description keywords. Unknown
+    // or generic categories alone can fall back to legacy text inference.
+    const infer=text=>{
+        if(/材料|vat tu/.test(text))return 'material';
+        if(/分包|thau phu/.test(text))return 'subcontract';
+        if(/劳务|nhan cong/.test(text))return 'labor';
+        if(/其他直接|chi truc tiep|设计费|phi thiet ke|chi phi thiet ke/.test(text))return 'otherDirect';
+        if(/间接|gian tiep|bao hiem|tien an|cong doan|luong|thue tncn|个人所得税|奖金|工资|伙食费|工会经费|保险|社保/.test(text))return 'indirect';
+        if(/财务|tai chinh|bao lanh|授信|han muc|phi ngan hang|银行手续费|保函手续费/.test(text))return 'financial';
+        if(/清关|进口税|进口增值税|外省增值税|thue nhap khau|thue gtgt ngoai tinh|ky quy|保证金|deposit/.test(text))return 'taxDeposit';
+        return '';
+    };
+    return infer(cat)||infer(norm(txn.description)+' '+norm(txn.contractType))||'other';
 }
 
 function excelProjectDailyRows(month,project){
