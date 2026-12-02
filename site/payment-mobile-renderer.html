@@ -3607,6 +3607,7 @@ import {
     collection,
     addDoc,
     getDocs,
+    getDocsFromServer,
     getDoc,
     getDocFromServer,
     doc,
@@ -20043,7 +20044,7 @@ async function ensureImportDuplicateHistoryForRows(localRows){
             .map(row=>contractDigitsV2ForPreview(row.data.contractNo)))];
         const matched=new Map();
         for(let i=0;i<keys.length;i+=20){
-            const snapshot=await getDocs(query(paymentsRef,
+            const snapshot=await getDocsFromServer(query(paymentsRef,
                 where("contractDigitsV2","in",keys.slice(i,i+20))));
             snapshot.forEach(item=>matched.set(item.id,{
                 id:item.id,...normalizeLoadedPaymentData(item.data())
@@ -20052,9 +20053,7 @@ async function ensureImportDuplicateHistoryForRows(localRows){
         // This deliberately OVERselects e.g. LAB-002 and SUPL-002.
         // The original same/cross-month Project+Contract+IPC comparisons
         // below are unchanged. The returned rows are NOT final duplicates.
-        importDuplicateHistoryPayments=[...matched.values()];
-        importDuplicateHistoryLoaded=false;
-        return importDuplicateHistoryPayments;
+        return [...matched.values()];
     }
 
     if(!PAYMENT_INDEX_QUERY_CODE_ENABLED || !await paymentIndexV1Ready()){
@@ -20066,9 +20065,7 @@ async function ensureImportDuplicateHistoryForRows(localRows){
         .filter(row=>!!row?.data)
         .map(row=>importPaymentLookupKey(row.data)))];
     if(keys.length===0){
-        importDuplicateHistoryPayments=[];
-        importDuplicateHistoryLoaded=false;
-        return importDuplicateHistoryPayments;
+        return [];
     }
     if(keys.some(key=>!key || new TextEncoder().encode(key).length>1000)){
         // Firestore indexes truncate unusually long field values.
@@ -20077,20 +20074,18 @@ async function ensureImportDuplicateHistoryForRows(localRows){
     const fetched=new Map();
     // Firestore IN queries max 30 disjunctions; use 20 for headroom.
     for(let i=0;i<keys.length;i+=20){
-        const snap=await getDocs(query(paymentsRef,
+        const snap=await getDocsFromServer(query(paymentsRef,
             where("duplicateKeyV1","in",keys.slice(i,i+20))));
         snap.forEach(item=>fetched.set(item.id,{
             id:item.id,...normalizeLoadedPaymentData(item.data())
         }));
     }
     // Important: replace results each preview, not append stale matches.
-    importDuplicateHistoryPayments=[...fetched.values()];
-    importDuplicateHistoryLoaded=false;
     console.info("[Payment Read Audit] Indexed IPC check",{
         requestedKeys:keys.length,matchingDocuments:fetched.size,
         queries:Math.ceil(keys.length/20),fullCollectionRead:false
     });
-    return importDuplicateHistoryPayments;
+    return [...fetched.values()];
 }
 
 async function ensureImportDuplicateHistory(){
@@ -22692,6 +22687,21 @@ const EXCEL_PREVIEW_HISTORY_REUSE_MS = 60 * 1000;
 let excelPreviewHistoryCacheKey = "";
 let excelPreviewHistoryCacheExpiresAt = 0;
 let excelPreviewReusedDuplicateHistory = false;
+let excelImportConfirmInProgress = false;
+
+function excelImportInputSignature(){
+    return JSON.stringify([excelPasteArea.value,importDefaultMonth.value,importDefaultPerson.value,excelImportMode,excelManualMapping]);
+}
+
+// Compare the resolved incoming data and blocking issues, not entire historical
+// Firestore documents (whose metadata may change without changing the IPC).
+function excelImportReviewSignature(rows){
+    return JSON.stringify(rows.map(row=>({
+        rowNumber:row.rowNumber,
+        data:row.data?Object.fromEntries(Object.keys(row.data).sort().map(k=>[k,row.data[k]])):null,
+        errors:row.errors,warnings:row.warnings
+    })));
+}
 function excelPreviewDuplicateKey(rows){
     return JSON.stringify((rows||[]).filter(row=>!!row?.data).map(row=>[
         importPaymentLookupKey(row.data),String(row.data.paymentMonth||"")
@@ -22710,6 +22720,7 @@ function cancelPendingImportPersonPreview(){
 }
 
 async function renderExcelImportPreview({forceFreshHistory=false}={}){
+    if(excelImportConfirmInProgress && !forceFreshHistory) return false;
     cancelPendingImportPersonPreview();
     const previewGeneration = excelImportPreviewGeneration;
     confirmExcelImportBtn.disabled = true;
@@ -22738,7 +22749,10 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                     // On Confirm, run a fresh server check before ANY write.
                     excelPreviewReusedDuplicateHistory=true;
                 }else{
-                    await ensureImportDuplicateHistoryForRows(localRows);
+                    const checkedPayments=await ensureImportDuplicateHistoryForRows(localRows);
+                    if(previewGeneration !== excelImportPreviewGeneration) return false;
+                    importDuplicateHistoryPayments=checkedPayments;
+                    importDuplicateHistoryLoaded=false;
                     // Indexed lookups are already small. Cache only the
                     // complete legacy snapshot, never a partial indexed result.
                     if(importDuplicateHistoryLoaded===true){
@@ -22750,7 +22764,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                     }
                     excelPreviewReusedDuplicateHistory=false;
                 }
-                if(previewGeneration !== excelImportPreviewGeneration) return;
+                if(previewGeneration !== excelImportPreviewGeneration) return false;
                 // Pass 2: original warnings and cross-month IPC comparisons,
                 // now backed by the complete cached payment history.
                 rows = buildExcelImportRows();
@@ -22764,7 +22778,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         }
 
     }catch(error){
-        if(previewGeneration !== excelImportPreviewGeneration) return;
+        if(previewGeneration !== excelImportPreviewGeneration) return false;
 
         excelImportRows = [];
 
@@ -22783,7 +22797,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
 
         previewExcelPasteBtn.disabled = false;
 
-        return;
+        return false;
     }
 
     previewExcelPasteBtn.disabled = false;
@@ -22946,6 +22960,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         !rows.length ||
         errorCount > 0 ||
         reviewCount > 0;
+    return true;
 }
 
 
@@ -24073,6 +24088,9 @@ function requestCrossMonthImportDecision(rows){
         riskyRows.map(item => {
             const incoming = item.data;
             const existing = item.crossMonthDuplicate;
+            const previousAmount=Number(isPaymentPaid(existing)?existing.processActualAmount:existing.amount)||0;
+            const sameAmount=Math.abs(previousAmount-(Number(incoming.amount)||0))<0.5;
+            const sameAmountWarning=sameAmount ? (currentLanguage==="zh" ? "⚠ 金额相同，请确认不是重复付款。" : currentLanguage==="en" ? "⚠ Same amount: confirm this is not a duplicate payment." : "⚠ Trùng số tiền: xác nhận đây không phải thanh toán trùng.") : "";
             const identity = [
                 incoming.project,
                 incoming.contractNo,
@@ -24085,6 +24103,7 @@ function requestCrossMonthImportDecision(rows){
                     <div class="cross-month-import-existing">
                         ${escapeHTML(crossMonthDuplicateImportDetail(existing))}
                     </div>
+                    ${sameAmountWarning?`<div class="cross-month-import-existing">${escapeHTML(sameAmountWarning)}</div>`:""}
                     <div class="cross-month-import-incoming">
                         ${escapeHTML(t("importDuplicateIncoming",{
                             month:incoming.paymentMonth || "—",
@@ -24142,9 +24161,12 @@ confirmExcelImportBtn.addEventListener(
     "click",
     async () => {
 
-        if(!ensureOperator()){
+        if(!ensureOperator() || excelImportConfirmInProgress || confirmExcelImportBtn.disabled){
             return;
         }
+        excelImportConfirmInProgress=true;
+        const inputBefore=excelImportInputSignature();
+        try{
 
         if(excelPreviewReusedDuplicateHistory ||
            (typeof PAYMENT_INDEX_V2_QUERY_CODE_ENABLED!=='undefined' && PAYMENT_INDEX_V2_QUERY_CODE_ENABLED && importDuplicateHistoryLoaded!==true)){
@@ -24155,16 +24177,17 @@ confirmExcelImportBtn.addEventListener(
             // the original validation and any write. Keep one-click import
             // when nothing changed, but require review if new conflicts
             // appear or the server request fails.
-            const beforeWarnings=JSON.stringify(excelImportRows.map(row=>({
-                rowNumber:row.rowNumber,errors:row.errors,warnings:row.warnings,
-                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate
-            })));
-            await renderExcelImportPreview({forceFreshHistory:true});
-            const afterWarnings=JSON.stringify(excelImportRows.map(row=>({
-                rowNumber:row.rowNumber,errors:row.errors,warnings:row.warnings,
-                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate
-            })));
-            if(confirmExcelImportBtn.disabled||beforeWarnings!==afterWarnings){
+            const beforeReview=excelImportReviewSignature(excelImportRows);
+            const priorRiskRows=new Set(excelImportRows.filter(row=>row.crossMonthDuplicate).map(row=>row.rowNumber));
+            const refreshed=await renderExcelImportPreview({forceFreshHistory:true});
+            const afterReview=excelImportReviewSignature(excelImportRows);
+            const latestRiskRows=new Set(excelImportRows.filter(row=>row.crossMonthDuplicate).map(row=>row.rowNumber));
+            const riskDisappeared=[...priorRiskRows].some(n=>!latestRiskRows.has(n));
+            // New or changed IPC warnings are shown in the supplemental dialog
+            // below, on this same click. Only block actual validation changes,
+            // failed/superseded checks, changed inputs or a disappeared risk.
+            if(!refreshed || confirmExcelImportBtn.disabled || inputBefore!==excelImportInputSignature() ||
+               beforeReview!==afterReview || riskDisappeared){
                 alert(currentLanguage==="zh"
                     ? "已重新核对 IPC。请检查最新预览和提示后再确认导入。"
                     : currentLanguage==="en"
@@ -24218,10 +24241,15 @@ confirmExcelImportBtn.addEventListener(
             return;
         }
 
+        const approvedPreviewGeneration=excelImportPreviewGeneration;
         const supplementalApproved =
             await requestCrossMonthImportDecision(validRows);
 
         if(!supplementalApproved){
+            return;
+        }
+        if(!pasteExcelModal.classList.contains("show") || approvedPreviewGeneration!==excelImportPreviewGeneration ||
+           inputBefore!==excelImportInputSignature()){
             return;
         }
 
@@ -24432,6 +24460,12 @@ confirmExcelImportBtn.addEventListener(
 
             confirmExcelImportBtn.textContent =
                 originalText;
+        }
+        }finally{
+            excelImportConfirmInProgress=false;
+            if(pasteExcelModal.classList.contains("show") && inputBefore!==excelImportInputSignature()){
+                void renderExcelImportPreview();
+            }
         }
     }
 );
