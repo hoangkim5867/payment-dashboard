@@ -742,6 +742,7 @@
             </option>
 
         </select>
+        <select id="contractReviewFilter" aria-label="Contract review"><option value="">Tất cả kiểm tra</option><option value="pending">Chưa kiểm tra</option><option value="reviewed">Đã kiểm tra</option></select>
 
         <button
             class="btn-gray"
@@ -1239,6 +1240,7 @@ import {
     updateDoc,
     deleteDoc,
     writeBatch,
+    runTransaction,
     serverTimestamp
 }
 from
@@ -4851,7 +4853,45 @@ function updateProjectFilter(){
    RENDER CONTRACTS
 ===================================================== */
 
+function contractReviewText(key){
+    const labels={all:["Tất cả kiểm tra","全部核对状态","All review statuses"],pending:["Chưa kiểm tra","待核对","Pending review"],reviewed:["Đã kiểm tra","已核对","Reviewed"],action:["Xác nhận đã kiểm tra","确认已核对","Confirm reviewed"],confirm:["Đã đối chiếu thông tin hợp đồng với hồ sơ thực tế?","已按实际合同资料核对信息？","Have you checked this contract against the original documents?"],changed:["Hợp đồng vừa thay đổi. Hãy làm mới và kiểm tra lại.","合同已更改，请刷新后重新核对。","Contract changed. Refresh and review again."]};
+    return labels[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
+}
+function contractReviewFingerprint(item){return JSON.stringify(["project","contractNo","company","bankAccount","contractName","costType","contractType"].map(k=>String(item[k]||"")));}
+function contractReviewState(item){
+    if(!String(item.id||"").startsWith("payment-new-")||item.source!=="payment_excel_paste")return "";
+    return item.contractReviewed===true&&item.contractReviewFingerprint===contractReviewFingerprint(item)?"reviewed":"pending";
+}
+function updateContractReviewLabels(){
+    const filter=document.getElementById("contractReviewFilter");
+    ["all","pending","reviewed"].forEach((key,i)=>filter.options[i].textContent=contractReviewText(key));
+    filter.options[1].textContent+=" ("+allContracts.filter(x=>contractReviewState(x)==="pending").length+")";
+}
+async function confirmContractReview(id,button){
+    if(!currentAdminUser||!isAdminProfile(currentAdminProfile))return;
+    const item=allContracts.find(x=>x.id===id);
+    if(!item||contractReviewState(item)!=="pending")return;
+    const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType","personInCharge"];
+    if(!confirm(contractReviewText("confirm")+"\n\n"+fields.map(k=>String(item[k]||"—")).join("\n")))return;
+    button.disabled=true;
+    try{
+        await runTransaction(db,async tx=>{
+            const ref=doc(db,"contracts",id),snap=await tx.get(ref);
+            if(!snap.exists())throw Error(contractReviewText("changed"));
+            const live=snap.data();
+            if(fields.some(k=>String(live[k]||"")!==String(item[k]||"")))throw Error(contractReviewText("changed"));
+            if(contractReviewState({id,...live})!=="reviewed")tx.update(ref,{contractReviewed:true,contractReviewFingerprint:contractReviewFingerprint(live),contractReviewedAt:serverTimestamp(),contractReviewedByUid:currentAdminUser.uid,updatedAt:serverTimestamp()});
+        });
+        item.contractReviewed=true;
+        item.contractReviewFingerprint=contractReviewFingerprint(item);
+        renderContracts();
+    }catch(error){alert(error.message);}
+    finally{button.disabled=false;}
+}
+document.getElementById("contractReviewFilter").addEventListener("change",renderContracts);
+
 function renderContracts(){
+    updateContractReviewLabels();
 
     const search =
         normalize(
@@ -4913,6 +4953,7 @@ function renderContracts(){
                 matchSearch &&
                 matchProject &&
                 matchStatus &&
+                (!document.getElementById("contractReviewFilter").value || contractReviewState(item)===document.getElementById("contractReviewFilter").value) &&
                 matchColumnValues
             );
 
@@ -5028,6 +5069,7 @@ function renderContracts(){
 
             <td>
                 ${statusBadge}
+                ${contractReviewState(item)?`<div style="font-size:11px;margin-top:4px;color:${contractReviewState(item)==="pending"?"#b7791f":"#23804d"}">${escapeHTML(contractReviewText(contractReviewState(item)))}</div>`:""}
             </td>
 
 
@@ -5102,6 +5144,7 @@ function renderContracts(){
                 >
                     Edit
                 </button>
+                ${contractReviewState(item)==="pending"?`<button type="button" class="btn-gray contract-review-btn" data-id="${escapeHTML(item.id)}">${escapeHTML(contractReviewText("action"))}</button>`:""}
 
                 <button
                     class="btn-gray toggle-btn"
@@ -5143,6 +5186,8 @@ function renderContracts(){
 
     });
 
+
+    contractBody.querySelectorAll(".contract-review-btn").forEach(button=>button.addEventListener("click",()=>confirmContractReview(button.dataset.id,button)));
 
     /*
        EDIT BUTTONS
@@ -6192,6 +6237,7 @@ resetColumnsBtn.addEventListener(
 clearFiltersBtn.addEventListener(
     "click",
     () => {
+        document.getElementById("contractReviewFilter").value="";
         Object.keys(contractValueFilters).forEach(
             key => delete contractValueFilters[key]
         );
@@ -6452,6 +6498,7 @@ const UI_TEXT = {
 };
 
 function applyLanguage(){
+    updateContractReviewLabels();
     const L=UI_TEXT[currentLanguage] || UI_TEXT.vi;
     document.documentElement.lang=currentLanguage;
     document.querySelector(".header h1").textContent=L.title;

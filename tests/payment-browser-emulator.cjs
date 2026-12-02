@@ -85,6 +85,35 @@ const server=http.createServer((req,res)=>{
    assert.equal(row.amount,15203);
    assert.equal(row.company,'SYNTHETIC COMPANY');
    for(const key of ['duplicateKeyV1','mepLookupV1','paymentLookupSchemaV1'])assert.equal(row[key],undefined);
+   // New contract UI: actual desktop/mobile DOM, supplier options, review checkbox,
+   // cancellation is side-effect free and existing-contract selection works afterwards.
+   const freshContract='TEST-PR11-MEP-SUPL-'+ipc;
+   await page.locator('#addPaymentBtn').click();
+   await page.locator('#paymentModal.show').waitFor();
+   await page.locator('#formPerson').fill('Synthetic Test User');
+   await page.locator('#formProject').selectOption('TEST PROJECT');
+   await page.locator('#newPaymentContractToggle').click();
+   await page.locator('#newPaymentContractPanel').waitFor({state:'visible'});
+   assert.equal(await page.locator('#formIPC').inputValue(),'01');
+   await page.locator('#newPaymentContractNo').fill(freshContract);
+   await page.locator('#newPaymentContractCompany').fill('SYNTHETIC COMPANY');
+   await page.locator('#newPaymentContractName').fill('Synthetic new contract');
+   await page.locator('#newPaymentContractCost').selectOption('材料款');
+   await page.locator('#newPaymentContractType').selectOption('材料款');
+   assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'12345678');
+   await page.locator('#newPaymentContractChecked').check();
+   await page.locator('#newPaymentContractBank').fill('11111111');
+   assert.equal(await page.locator('#newPaymentContractChecked').isChecked(),false);
+   await page.locator('#cancelBtn').click();
+   await page.locator('#paymentModal.show').waitFor({state:'hidden'});
+   assert.equal((await db.collection('contracts').where('contractNo','==',freshContract).get()).size,0);
+   assert.equal((await db.collection('payments').where('contractNo','==',freshContract).get()).size,0);
+   await page.locator('#addPaymentBtn').click();
+   await page.locator('#paymentModal.show').waitFor();
+   await page.locator('#formProject').selectOption('TEST PROJECT');
+   assert.equal(await page.locator('#newPaymentContractPanel').isVisible(),false);
+   assert.equal(await page.locator('#formContractNo').isVisible(),true);
+   await page.locator('#cancelBtn').click();
    const excelIpc=ipc+'9';
    const clipboard='Project\tContract No\tIPC No\tAmount\tCompany\tContract Name\nTEST PROJECT\tTEST-PR11-MEP-SUPL-001\t'+excelIpc+'\t500\tSYNTHETIC COMPANY\tSynthetic test contract';
    async function preview(){

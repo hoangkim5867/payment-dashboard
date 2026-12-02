@@ -42,3 +42,35 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])for(const scen
  assert.equal(dialogs,['different amount','same amount','new warning','cancel','closed dialog'].includes(scenario)?1:0);
  assert.equal(ctx.excelImportConfirmInProgress,false);
 });
+
+for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' manual new contract validation, canonical identity and atomic creation',async()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8');
+ const start=html.indexOf('function ncText(key)'),end=html.indexOf('\nncBind();',start);
+ assert(start>0&&end>start);
+ const controls={Checked:{checked:false}};
+ const docs=new Map(),pending=[],records=[];
+ const ctx={currentLanguage:'en',allContracts:[],allVendors:[],document:{getElementById:id=>controls[id.replace('newPaymentContract','')]},crypto:require('node:crypto').webcrypto,TextEncoder,Uint8Array,contractsRef:{path:'contracts'},paymentsRef:{path:'payments'},db:{},currentOperatorName:'Staff',currentAuthUser:{uid:'staff'},normalize:x=>String(x||'').trim().toLowerCase(),normalizeSmartContractNo:x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),paymentContractKey:(p,c)=>String(p).toLowerCase()+'||'+String(c).toLowerCase().replace(/[^a-z0-9]/g,''),serverTimestamp:()=>1,
+ doc:(collection,id)=>({id:id||'pay-'+records.length,path:collection.path+'/'+(id||'pay-'+records.length)}),
+ runTransaction:async(db,callback)=>{const ops=[];await callback({get:async ref=>({exists:()=>docs.has(ref.path)}),set:(ref,data)=>ops.push([ref,data])});for(const [ref,data]of ops){docs.set(ref.path,data);records.push(ref.path)}}
+ };
+ vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+ const data={project:'EATON',contractNo:'C-NEW-001',company:'Supplier',bankAccount:'12345678',contractName:'Work',costType:'材料款',contractType:'材料',personInCharge:'Staff',ipcNo:'IPC001',amount:500};
+ assert.throws(()=>ctx.ncValidate(data),/tick the confirmation/);
+ controls.Checked.checked=true;
+ assert.throws(()=>ctx.ncValidate({...data,contractNo:''}),/actual contract number/);
+ ctx.ncValidate(data);
+ const ref=await ctx.paymentCreatedContractRef(data),alias=await ctx.paymentCreatedContractRef({...data,contractNo:'c new 001'});
+ assert.equal(ref.id,alias.id);assert.match(ref.id,/^payment-new-[0-9a-f]{64}$/);
+ const master=ctx.buildPaymentCreatedContract(data);assert.equal(master.source,'payment_excel_paste');assert.equal(master.createdByUid,'staff');assert.equal(master.contractReviewed,undefined);
+ const pay=await ctx.ncWritePayment(ref,{...data,contractId:ref.id});assert.equal(docs.get(pay.path).contractId,ref.id);assert.equal(docs.get(ref.path).company,'Supplier');assert.equal(records.length,2);
+ await assert.rejects(()=>ctx.ncWritePayment(ref,{...data,contractId:ref.id}),/already exists/);assert.equal(records.length,2);
+ assert.throws(()=>ctx.ncValidate({...data,contractNo:'c new 001'}),/already exists/);
+});
+test('Contract Master pending review fingerprint changes only when material information changes',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../site/contract-master.html'),'utf8'),start=html.indexOf('function contractReviewFingerprint('),end=html.indexOf('function updateContractReviewLabels()',start);
+ const ctx={};vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+ const row={id:'payment-new-a',source:'payment_excel_paste',project:'EATON',contractNo:'C1',bankAccount:'123',personInCharge:'Staff'};
+ assert.equal(ctx.contractReviewState(row),'pending');assert.equal(ctx.contractReviewState({...row,id:'old'}),'');
+ const checked={...row,contractReviewed:true,contractReviewFingerprint:ctx.contractReviewFingerprint(row)};
+ assert.equal(ctx.contractReviewState(checked),'reviewed');assert.equal(ctx.contractReviewState({...checked,bankAccount:'456'}),'pending');assert.equal(ctx.contractReviewState({...checked,personInCharge:'Someone'}),'reviewed');
+});
