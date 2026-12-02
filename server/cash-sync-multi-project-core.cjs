@@ -68,6 +68,12 @@ function isElysianMixedRepayment(v,project){
   [7,8,9,11,12,13].every(i=>v[i]===0);
 }
 
+function isCn82MixedReceipt(fee,receipt,project){
+ return name(project)==='CN8-2'&&Array.isArray(fee)&&Array.isArray(receipt)&&
+  fee[0]==='2026-07-10'&&name(fee[1])==='授信额度使用费'&&name(fee[3])==='授信额度使用费'&&
+  fee[6]===13028162680&&fee[11]===263195206&&[7,8,9,10,12,13].every(i=>fee[i]===0)&&
+  receipt[0]==='2026-07-21'&&name(receipt[1])==='内部结算 IPC01'&&name(receipt[3])==='内部结算'&&name(receipt[5])==='收款'&&receipt.slice(6).every(n=>n===0);
+}
 const idSignature=v=>JSON.stringify([v[0],...v.slice(1,6).map(name),...labPresentationValues(v).slice(6)]);
 // A backdated Oct/Nov posting may be missing from the ORIGINAL Google ledger.
 // Append it ONLY to machine-owned VIEW/MIRROR if there is no plausible
@@ -227,12 +233,14 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
       changes.push({id:item.id,action:'bind-history',status:item.status});
       continue;
     }
+    if(current.values[6]!==0&&current.values.slice(7).some(n=>n!==0)){
+      reviews.push({id:current.id,reason:'MIXED_INCOME_EXPENSE_ROW'});continue;
+    }
     const backdated=current.values[0]<=historical.maxDate;
     // Never append either component of the owner-confirmed mixed history row.
     if(backdated&&historical.entries.some(r=>r.sheetRow===745&&isElysianMixedRepayment(r.values,projectKey))&&
-       current.values[0]==='2026-10-26'&&(
-        (current.values[6]===5700000000&&current.values.slice(7).every(n=>n===0))||
-        (current.values[10]===337680598&&[6,7,8,9,11,12,13].every(i=>current.values[i]===0)))){
+       ((current.values[0]==='2026-10-26'&&current.values[6]===5700000000&&current.values.slice(7).every(n=>n===0))||
+        (['2026-10-20','2026-10-26'].includes(current.values[0])&&current.values[10]===337680598&&[6,7,8,9,11,12,13].every(i=>current.values[i]===0)))){
       reviews.push({id:current.id,reason:'ELYSIAN_CONFIRMED_HISTORIC_SPLIT_ALREADY_PRESENT'});continue;
     }
     // Backfill applies from the approved start month into every later paid
@@ -291,4 +299,4 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
     mirrorFingerprint:stored.fingerprint,
     requiresOtherProjects:false,canWrite:false,approvedWrites:0});
 }
-module.exports={startMonthFromGoogle,planMonth,auditHistory,parseValues,net,idSignature,sha,isElysianMixedRepayment};
+module.exports={startMonthFromGoogle,planMonth,auditHistory,parseValues,net,idSignature,sha,isElysianMixedRepayment,isCn82MixedReceipt};
