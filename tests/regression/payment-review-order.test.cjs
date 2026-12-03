@@ -39,3 +39,22 @@ test('both Payment pages use shared default ordering and a bounded Admin-only no
  assert.match(s,/contractReviewFilter"\)\.value="pending"/);
  assert.match(s,/contractReviewFingerprint:contractReviewFingerprint\(live\)/);
 });
+
+test('review notice is mounted in visible actions and hides only known zero or non-Admin',()=>{
+ for(const file of ['payment.html','payment-mobile-renderer.html']){
+  const s=fs.readFileSync(path.join(__dirname,'../../site',file),'utf8');
+  assert.match(s,/<div style="display:flex;gap:8px;flex-wrap:wrap;">\s*<button id="paymentContractReviewNotice"/);
+  assert.match(s,/document\.getElementById\("paymentContractReviewNotice"\),\s*\/\* Primary \*\/\s*addBtn,/);
+  const source=s.slice(s.indexOf('function renderPaymentContractReviewNotice(){'),s.indexOf('function resetPaymentContractReviewSession(uid){'));
+  for(const [admin,uid,count,truncated,expected] of [[false,'a',3,false,false],[true,'b',3,false,false],[true,'a',0,false,false],[true,'a',3,false,true],[true,'a',null,false,true],[true,'a',0,true,true]]){
+   const style={setProperty(key,val){this[key]=val;},removeProperty(key){delete this[key];}};
+   const button={style,hidden:true,textContent:''};
+   const run=new Function('document','isAdmin','paymentReviewSessionUid','currentAuthUser','paymentReviewCount','paymentReviewTruncated','currentLanguage',source+'\nrenderPaymentContractReviewNotice();');
+   run({getElementById:()=>button},()=>admin,'a',{uid},count,truncated,'vi');
+   assert.equal(button.hidden,!expected);
+   assert.equal(style.display,expected?'inline-flex':'none');
+   if(expected&&count>0)assert.match(button.textContent,/Hợp đồng chờ kiểm tra \(3\)/);
+   if(expected&&count===0)assert.doesNotMatch(button.textContent,/\(0\)/);
+  }
+ }
+});
