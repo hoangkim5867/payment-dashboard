@@ -6574,6 +6574,16 @@ async function ccSyncMultiProjectManual(){
           row.project===project&&row.serverTargetEnabled===true),
         confirmBatch:async review=>{
           requireFresh();
+          const corrections=review.corrections||[];
+          if(corrections.length){
+            const amount=x=>Number((x?.amounts||[]).slice(1).reduce((a,b)=>a+Number(b||0),0)).toLocaleString('vi-VN');
+            const lines=corrections.map(c=>{
+              const source=targets.find(t=>t.project===c.project)?.source.find(r=>r.id===c.id);
+              return c.project+' · '+(source?.values[2]||'')+' · '+(source?.values[4]||'')+'\n'+
+                c.before.date+' → '+c.after.date+' · '+amount(c.before)+' → '+amount(c.after)+' VND (chi)';
+            });
+            if(!confirm('Xác nhận cập nhật các khoản đã đồng bộ theo ID gốc, không tạo dòng trùng?\n\n'+lines.join('\n\n')))return false;
+          }
           return confirm('Đồng bộ '+review.readyProjects.length+
             ' dự án đã được máy chủ cấp phép tháng '+month+
             '? Chỉ cập nhật tab kỹ thuật, không sửa sổ gốc.');

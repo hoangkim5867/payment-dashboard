@@ -145,7 +145,18 @@ function validateMirror(raw,projectKey){
   }
   return {entries,index,fingerprint:sha(raw)};
 }
-function planMonth({project,month,source,history,mirror=[],foxconn=false,openingBalance=null,allowCorrections=false}){
+// Only canonical Payment member IDs can authorize a cross-month correction.
+// Group changes (one member split from/added to a grouped row) require review,
+// not a new posting. Never derive a Payment identity from dates or amounts.
+function paymentMembers(id,projectKey){
+  const raw=String(id||''),marker=raw.indexOf(':expense:pay_');
+  if(marker<0||name(raw.slice(0,marker))!==projectKey)return [];
+  const parts=raw.slice(marker+1).split('+');
+  if(!parts.length||parts.some((p,i)=>!/^expense:pay_[A-Za-z0-9_-]{1,180}$/.test(p)||
+      (i>0&&parts[i-1]>=p)))return [];
+  return parts;
+}
+function planMonth({project,month,source,history,mirror=[],foxconn=false,openingBalance=null,allowCorrections=false,allowCrossMonthPaymentCorrections=false}){
   const projectKey=name(project);
   if(!projectKey||projectKey.length>180||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||
      month<'2026-10'||!Array.isArray(source)||source.length>20000)
@@ -153,7 +164,7 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
   const historical=auditHistory(history,{foxconn,openingBalance});
   const stored=validateMirror(mirror,projectKey);
   const monthlyOld=stored.entries.filter(r=>r.values[0].startsWith(month+'-'));
-  const ids=new Set(),sourceSignatures=new Set(),sourceById=new Map();
+  const ids=new Set(),sourceSignatures=new Set(),sourceById=new Map(),paymentMembersById=new Map();
   for(const rec of source){
     const id=String(rec?.id??'');
     if(id.length<3||id.length>500||ids.has(id)||name(rec.project)!==projectKey||
@@ -165,9 +176,12 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
     if(sourceSignatures.has(sig))fail('Hai ID nguồn có cùng chữ ký giao dịch.');
     sourceSignatures.add(sig);
     sourceById.set(id,{id,values,hash:sha(values)});
+    const members=paymentMembers(id,projectKey);
+    if(rec.sourceClass==='PAYMENT'&&members.length&&Array.isArray(rec.members)&&
+       JSON.stringify(rec.members)===JSON.stringify(members))paymentMembersById.set(id,members);
   }
   for(const prev of monthlyOld)if(!sourceById.has(prev.id))
-    fail('Mirror có ID không còn trong nguồn tháng này; không tự xóa.');
+    fail('Mirror có ID không còn trong nguồn tháng này; không tự xóa. Nếu đổi ngày sang tháng khác, hãy đồng bộ tháng có ngày thanh toán mới trước.');
   const historySignatures=new Map(),usedHistorical=new Set();
   for(const item of historical.entries){
     const sig=idSignature(item.values);
@@ -206,12 +220,30 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
         combinedMirror.push({...before,project:projectKey});
         continue;
       }
-      // Corrections may only replace an ORIGINAL machine-posted ID inside
-      // this SAME accounting month. Never rewrite historic-bound transactions,
-      // backdated months or a missing ID, even with Admin confirmation.
+      // Same-month corrections retain their existing behavior. A cross-month
+      // correction is narrower: a machine-posted, single Payment document,
+      // same company/contract/IPC and identical monetary columns. The server
+      // separately re-attests that document in its new paid month before write.
+      const crossMonth=!before.values[0].startsWith(month+'-');
+      const members=paymentMembersById.get(current.id)||[];
+      const dateOnlyMove=crossMonth&&allowCrossMonthPaymentCorrections&&members.length===1&&
+        paymentMembers(before.id,projectKey)[0]===members[0]&&
+        [1,2,4].every(i=>name(before.values[i])&&name(before.values[i])===name(current.values[i]))&&
+        before.values[6]===0&&net(before.values)<0&&
+        before.values.slice(6).every((n,i)=>Math.abs(n-current.values[i+6])<0.000001);
+      const conflicts=dateOnlyMove&&[...historical.entries,...stored.entries.filter(x=>x.id!==current.id)]
+        .some(r=>contractIpcKey(r.values)===contractIpcKey(current.values)&&
+          r.values[0]===current.values[0]&&
+          r.values.slice(6).every((n,i)=>Math.abs(n-current.values[i+6])<0.000001));
       if(allowCorrections&&before.status==='synced'&&
-         before.values[0].startsWith(month+'-')&&
-         current.values[0].startsWith(month+'-')){
+         (!crossMonth||dateOnlyMove&&!conflicts)){
+        // For a cross-month move, the old row was retained by the initial
+        // other-month filter. Remove ONLY this same ID before replacing it.
+        if(crossMonth){
+          const oldIndex=combinedMirror.findIndex(r=>r.id===current.id);
+          if(oldIndex<0)fail('Không tìm thấy ID Payment gốc để chuyển tháng.');
+          combinedMirror.splice(oldIndex,1);
+        }
         corrections.push({id:current.id,previousHash:before.hash,
           before:{date:before.values[0],amounts:before.values.slice(6,14)},
           after:{date:current.values[0],amounts:current.values.slice(6,14)}});
@@ -221,6 +253,14 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
         reviews.push({id:current.id,reason:'EXISTING_SOURCE_ID_FINANCIAL_CHANGE'});
         combinedMirror.push({...before,project:projectKey});
       }
+      continue;
+    }
+    // A changed grouping may give a moved payment a new composite ID.
+    // Block any shared original Payment member with an existing mirror row.
+    const members=paymentMembersById.get(current.id)||[];
+    if(members.length&&stored.entries.some(old=>old.id!==current.id&&
+        paymentMembers(old.id,projectKey).some(member=>members.includes(member)))){
+      reviews.push({id:current.id,reason:'PAYMENT_MEMBER_ALREADY_SYNCED_REVIEW_GROUP'});
       continue;
     }
     const found=(historySignatures.get(idSignature(current.values))||[])

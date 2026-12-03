@@ -169,7 +169,8 @@ async function prepare(bearer,input){
  const plan=planMonth({project:input.project,month:input.month,
   source:normalized,history:snapshot.history,mirror:snapshot.mirror,
   foxconn,openingBalance:opening,
-  allowCorrections:input.project!=='S13-2'});
+  allowCorrections:input.project!=='S13-2',
+  allowCrossMonthPaymentCorrections:input.project!=='S13-2'});
  if(plan.status!=='CANDIDATES_ONLY')
   return {blocked:plan.reviews,plan,snapshot};
  let batch;
@@ -303,8 +304,9 @@ async function handler(req,res,testOnly=false){
    return res.status(200).json({mode:'unchanged',summary,writes:0});
   if(!testOnly&&input.project!=='S13-2'){
    // Original Google history is independently compared by prepare(); the
-   // source proof is required only for BRAND-NEW machine appended postings,
-   // not the 68 already-existing rows to which we merely bind source IDs.
+   // source proof is required for new machine postings and corrections,
+   // including a moved Payment ID verified in its new paid month. Historical
+   // bindings do not mutate the original worksheet.
    const missingIds=new Set(plan.changes.filter(change=>
      change.action==='append'||change.action==='append-backfill'||change.action==='correct')
      .map(change=>change.id));
