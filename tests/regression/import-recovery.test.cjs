@@ -31,3 +31,35 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' im
  }
  assert(html.includes('(isExcelExport || isPlanReviewCommit || isImportSummary)'));
 });
+
+for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' exact outstanding duplicates distinguish valid instalments',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8');
+ const start=html.indexOf('function findExactOutstandingImportDuplicate('),end=html.indexOf('function findSameMonthDuplicateImport(',start);
+ assert(start>0&&end>start);
+ const ctx={normalize:v=>String(v??'').trim().toLowerCase(),paymentContractKey:(p,c)=>[p,c].map(v=>String(v).replace(/\s/g,'').toLowerCase()).join('|'),isPaymentPaid:p=>!!p.paid,isPaymentCancelled:p=>!!p.cancelled,isPaymentCarriedForward:p=>!!p.carried,currentLanguage:'vi'};
+ vm.runInNewContext(html.slice(start,end),ctx);
+ const d={paymentMonth:'2026-12',project:'EATON PARK P1',contractNo:'SUPL-016',ipcNo:'IPC008',amount:46192000};
+ for(const [p,expected] of [[d,true],[{...d,project:'EATONPARKP1',amount:'46192000'},true],[{...d,amount:1},false],[{...d,paid:true},false],[{...d,deleted:true},false],[{...d,cancelled:true},false],[{...d,carried:true},false],[{...d,paymentMonth:'2026-11'},false],[{...d,ipcNo:'IPC009'},false],[{...d,contractNo:'SUPL-999'},false]]){
+  assert.equal(!!ctx.findExactOutstandingImportDuplicate(d,[p]),expected);
+ }
+ assert(ctx.findExactOutstandingImportDuplicate(d,[{...d,paid:true},d]));
+ assert(!ctx.findExactOutstandingImportDuplicate({...d,amount:''},[d]));
+});
+
+for(const page of ['payment.html','payment-mobile-renderer.html'])for(const scenario of ['all_blocked','mixed','cancel','other_error','contract_review','legitimate'])test(page+' exact duplicate import guard '+scenario,async()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8'),start=html.indexOf('confirmExcelImportBtn.addEventListener('),end=html.indexOf('\n);',start)+4;
+ let handler,committed=[],alerts=[],prompts=[],supplemental=[];
+ const rows=Array.from({length:15},(_,i)=>({errors:[],warnings:[],data:{amount:i+1,paymentMonth:'2026-12'},exactOutstandingDuplicate:scenario==='all_blocked'||(scenario!=='legitimate'&&i<5)?{id:'old-'+i}:null}));
+ if(scenario==='other_error')rows[10].errors.push('invalid');
+ if(scenario==='contract_review')rows[10].warnings.push('review');
+ if(scenario==='legitimate')rows[1].crossMonthDuplicate={id:'paid'};
+ const button={textContent:'Import',disabled:false,addEventListener:(event,fn)=>handler=fn};
+ const ctx={confirmExcelImportBtn:button,ensureOperator:()=>true,excelPreviewReusedDuplicateHistory:false,excelImportRows:rows,
+ requestCrossMonthImportDecision:async rows=>{supplemental.push(...rows);return true},markCrossMonthImportsAsSupplemental:()=>{},t:k=>k,currentLanguage:'en',currentAuthUser:{uid:'staff'},db:{},paymentsRef:{},doc:()=>({id:'new'}),serverTimestamp:()=>({}),lastImportBatchId:'',localStorage:{setItem:()=>{}},updateUndoImportButton:()=>{},writeBatch:()=>{const staged=[];return{set:(r,d)=>staged.push(d),commit:async()=>committed.push(...staged)}},logActivity:async()=>{},loadPayments:async()=>{},importDefaultMonth:{value:'2026-12'},CURRENT_MONTH:'2026-12',alert:m=>alerts.push(m),console:{error:()=>{},warn:()=>{}},upsertVendor:async()=>{},syncImportedPaymentsToContracts:async()=>({added:0,updated:0,unchanged:0}),contractMasterSyncDetailsText:()=>'',excelPasteArea:{value:'test'},closeExcelPasteImportModal:()=>{},exactOutstandingImportMessage:n=>n+' duplicates',window:{confirm:m=>{prompts.push(m);return scenario!=='cancel'}}};
+ vm.runInNewContext(html.slice(start,end),ctx);await handler();
+ const expected=scenario==='mixed'?10:scenario==='legitimate'?15:0;
+ assert.equal(committed.length,expected);assert.equal(supplemental.length,expected);
+ if(scenario==='mixed'){assert.equal(prompts.length,1);assert(committed.every(d=>d.amount>5));}
+ if(scenario==='cancel')assert.equal(prompts.length,1);
+ if(['all_blocked','other_error','contract_review','legitimate'].includes(scenario))assert.equal(prompts.length,0);
+});
