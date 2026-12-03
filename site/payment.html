@@ -13381,7 +13381,7 @@ onAuthStateChanged(
 
         currentAuthUser =
             user || null;
-        resetPaymentContractReviewSession(user?.uid);
+        resetPaymentContractReviewSession("");
         clearPaymentNoel();
         noelTreePreview.unmount();
         if(privateHistory2026LoadedUid && privateHistory2026LoadedUid!==user?.uid){
@@ -13478,6 +13478,7 @@ onAuthStateChanged(
                 ? ""
                 : "none";
 
+        resetPaymentContractReviewSession(user.uid);
         applyRoleUI();
         void refreshPaymentContractReviewNotice();
         syncPaymentChaletTheme();
