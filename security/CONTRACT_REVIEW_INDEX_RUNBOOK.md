@@ -12,7 +12,7 @@ Status: implementation candidate; not activated in production. Do not merge/depl
 
 ## Controlled rollout
 
-1. Export/backup currently published Firestore Rules and compare with security/firestore.rules.V2_STRICT_REVIEW_ONLY. The two CONTRACT_REVIEW_*_REVIEW_ONLY files are candidates derived from that repository baseline, not verified against the live console. If any unrelated differences exist, port only the contract-review changes onto the exact live policy and run the emulator tests against it. Do not overwrite unrelated rules.
+1. The two CONTRACT_REVIEW_*_REVIEW_ONLY files now preserve the complete Admin-supplied 3 December 2026 live Rules snapshot (including amount CAS, IPC links and Noel). Only the contract-review marker and contracts policy block changed. Verify the console has not changed since that snapshot and preserve the original rollback copy before publishing. If it changed, rebase this narrow patch onto the new live policy and rerun the emulator tests. Do not overwrite unrelated rules.
 2. After all tests pass, publish compatible CONTRACT_REVIEW_TRANSITION_REVIEW_ONLY in Firebase Console. Existing Staff clients can still save during transition. This policy denies activation marker ready=true.
 3. Merge and deploy this code release to the production branch; verify both renderers and Contract Master. Have Staff refresh every old Payment tab.
 4. Publish compatible CONTRACT_REVIEW_STRICT_REVIEW_ONLY. Old tabs attempting to create or materially change a Payment-created contract without maintaining the index are rejected, not silently missed. Confirm no unexpected production rule changes.
@@ -20,4 +20,4 @@ Status: implementation candidate; not activated in production. Do not merge/depl
 6. Refresh Payment and verify actual pending list and count with the Admin account. Compare client read audit and Firebase Usage. The browser audit is not a bill.
 7. To disable, open the same Admin maintenance page and click Tắt đếm nhanh before rolling back Rules/code. The old exact scan resumes on the next refresh. Do not remove the flag or rules while current clients still write it.
 
-No live Rules or data changes were performed by preparing this PR. A source-code check and local emulator tests do not prove what is published in the production Firebase project.
+No live Rules or data changes were performed by preparing this PR. The browser emulator retains the pre-existing V2-marker-negative fixture and overlays the new contract policy; the transition and strict Rules tests load the complete Admin-supplied-policy variants. A source-code check and emulator tests do not prove what is currently published in the production Firebase project.
