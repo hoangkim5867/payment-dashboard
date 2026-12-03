@@ -1416,7 +1416,7 @@ html body .topright .global-tools-actions .btn{height:30px !important;min-height
     </section>
     <section style="margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:12px;background:#fff">
       <strong>Kiểm tra theo tháng</strong>
-      <div style="font-size:12px;color:#45566c;background:#f3f6fa;border-radius:9px;padding:10px;margin-bottom:10px">Đồng bộ thủ công theo tháng. Chỉ ghi dự án đã đối chiếu số dư và được máy chủ cấp phép.</div>
+      <div style="font-size:12px;color:#45566c;background:#f3f6fa;border-radius:9px;padding:10px;margin-bottom:10px">Đồng bộ thủ công theo tháng. Chỉ ghi dự án đã đối chiếu số dư và được máy chủ cấp phép. Nếu sửa ngày thanh toán sang tháng khác, chọn tháng có ngày mới trước.</div>
       <details id="ccGoogleSyncProjectLinkCatalog" hidden open style="margin-top:10px;border:1px solid #dbe4f0;border-radius:10px;padding:10px;background:#f8fafc">
         <summary style="cursor:pointer;font-weight:700">Đồng bộ theo dự án</summary>
         <div style="margin:11px 0;padding:11px;border:1px solid #cad8e7;border-radius:9px;background:#fff">
@@ -6545,9 +6545,10 @@ async function ccSyncMultiProjectManual(){
         // Each authenticated server response still independently controls writes.
         const source=sourceComplete?await Promise.all(records.map(async row=>{
           const values=ccGoogleSyncPayloadCells(project==='FOXCONN'?row.values:[...row.values,0]);
-          return {id:row.id,project,month,values,hash:await ccGoogleSyncSha(values)};
+          return {id:row.id,project,month,values,hash:await ccGoogleSyncSha(values),
+            sourceClass:row.sourceClass,members:row.members};
         })):[];
-        targets.push({project,month,source,activityConfirmed:true,
+        targets.push({project,month,source,revision,activityConfirmed:true,
           sourceComplete,spreadsheetId,historySheetId,expectedMonthClosing});
         if(!sourceComplete)mark(project,'Nguồn chưa đủ điều kiện, sẽ bỏ qua.');
       }
@@ -6574,6 +6575,16 @@ async function ccSyncMultiProjectManual(){
           row.project===project&&row.serverTargetEnabled===true),
         confirmBatch:async review=>{
           requireFresh();
+          const corrections=review.corrections||[];
+          if(corrections.length){
+            const amount=x=>Number((x?.amounts||[]).slice(1).reduce((a,b)=>a+Number(b||0),0)).toLocaleString('vi-VN');
+            const lines=corrections.map(c=>{
+              const source=targets.find(t=>t.project===c.project)?.source.find(r=>r.id===c.id);
+              return c.project+' · '+(source?.values[2]||'')+' · '+(source?.values[4]||'')+'\n'+
+                c.before.date+' → '+c.after.date+' · '+amount(c.before)+' → '+amount(c.after)+' VND (chi)';
+            });
+            if(!confirm('Xác nhận cập nhật các khoản đã đồng bộ theo ID gốc, không tạo dòng trùng?\n\n'+lines.join('\n\n')))return false;
+          }
           return confirm('Đồng bộ '+review.readyProjects.length+
             ' dự án đã được máy chủ cấp phép tháng '+month+
             '? Chỉ cập nhật tab kỹ thuật, không sửa sổ gốc.');
