@@ -1124,6 +1124,38 @@ html[data-theme="ivorybunny"] .process-inline-input{
 .theme-preview.electricslate::after{content:"";position:absolute;left:8px;right:8px;top:15px;height:15px;background:linear-gradient(#2a2029 0 0) 0 0/70% 5px no-repeat,linear-gradient(#f5f2f4 0 0) 0 10px/88% 5px no-repeat!important;}
 </style>
 
+<style id="new-payment-contract-layout">
+#newPaymentContractPanel {
+    grid-column:1 / -1;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px 14px;
+    min-width:0;
+    padding:12px;
+    border:1px solid var(--theme-border,#ccd5e0);
+    border-radius:8px;
+}
+#newPaymentContractPanel > label {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:0;
+    margin:0;
+}
+#newPaymentContractPanel > .new-contract-wide,
+#newPaymentContractHint {grid-column:1 / -1;}
+#newPaymentContractPanel input,
+#newPaymentContractPanel select {min-width:0;max-width:100%;box-sizing:border-box;}
+#newPaymentContractHint {
+    font-size:12px;
+    color:var(--theme-text,#8a5300);
+    white-space:pre-line;
+}
+#newPaymentContractHint:empty {display:none;}
+@media (max-width:640px) {
+    #newPaymentContractPanel {grid-template-columns:minmax(0,1fr);gap:8px;padding:10px;}
+}
+</style>
+
 </head>
 
 
@@ -2181,17 +2213,6 @@ html[data-theme="ivorybunny"] .process-inline-input{
 
 </select>
 <button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
-<div id="newPaymentContractPanel" hidden style="display:none;margin-top:8px;padding:10px;border:1px solid var(--theme-border,#ccd5e0);border-radius:8px">
-    <label><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
-    <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
-    <datalist id="newPaymentContractCompanies"></datalist>
-    <label><span data-nc="bank">Số tài khoản</span><input id="newPaymentContractBank" list="newPaymentContractBanks" maxlength="500" autocomplete="off"></label>
-    <datalist id="newPaymentContractBanks"></datalist>
-    <label><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
-    <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
-    <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" maxlength="200" autocomplete="off"></label>
-    <div id="newPaymentContractHint" aria-live="polite" style="font-size:12px;color:var(--theme-text,#8a5300);margin:6px 0;white-space:pre-line"></div>
-</div>
 
 </div>
 
@@ -2226,6 +2247,18 @@ html[data-theme="ivorybunny"] .process-inline-input{
 
 </div>
 
+
+<div id="newPaymentContractPanel" class="form-group full" hidden style="display:none">
+    <label class="new-contract-wide"><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
+    <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractCompanies"></datalist>
+    <label><span data-nc="bank">Số tài khoản</span><input id="newPaymentContractBank" list="newPaymentContractBanks" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractBanks"></datalist>
+    <label class="new-contract-wide"><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
+    <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
+    <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" maxlength="200" autocomplete="off"></label>
+    <div id="newPaymentContractHint" aria-live="polite"></div>
+</div>
 
 <!-- =====================================================
      AMOUNT
@@ -18465,7 +18498,6 @@ function ncText(key){
         pendingCost:["Chờ Admin phân loại chi phí.","待管理员分类。","Pending Admin classification."],
         duplicate:["Hợp đồng này đã có hoặc vừa được tạo. Hãy làm mới/chọn hợp đồng có sẵn; không tạo bản trùng.","合同已存在或刚被创建。请刷新并选择已有合同，勿重复创建。","This contract already exists or was just created. Refresh and select it instead of creating a duplicate."],
         bankMismatch:["Cảnh báo: số tài khoản khác với dữ liệu đã lưu của công ty.","注意：银行账号与已有公司资料不一致。","Warning: account differs from saved accounts for this company."],
-        noBank:["Chưa có số tài khoản. Admin cần bổ sung/kiểm tra.","银行账号为空，需管理员补充核对。","Bank account missing; Admin should review."],
         confirm:["Xác nhận tạo hợp đồng mới và lưu khoản thanh toán?","确认新建合同并保存付款？","Create this new contract and save the payment?"],
         unavailable:["Không kiểm tra được lịch sử IPC an toàn. Chưa lưu hợp đồng hoặc thanh toán.","无法安全核对 IPC 历史，未保存合同或付款。","Could not safely check IPC history. Neither contract nor payment was saved."],
         confirmChanged:["Thông tin đã thay đổi; vui lòng kiểm tra lại.","信息已更改，请重新核对。","Details changed; please review again."]
@@ -18475,6 +18507,30 @@ function ncText(key){
 function ncEl(name){return document.getElementById("newPaymentContract"+name);}
 function ncActive(){return Boolean(ncEl("Panel") && !ncEl("Panel").hidden && !editingId && currentPaymentEntryType==="contract");}
 function ncContractNo(){return ncActive()?ncEl("No").value.trim().replace(/\s*([-/_])\s*/g,"$1"):formContractNo.value.trim();}
+function ncProjectContractPrefix(project,contracts=allContracts){
+    const key=normalizeSmartText(project);
+    if(!key)return "";
+    // Use only observed project-specific MEP prefixes; never guess project
+    // abbreviations or copy a historical contract sequence.
+    const exact=contracts.filter(x=>normalizeSmartText(x.project)===key);
+    const matching=exact.length?exact:contracts.filter(x=>normalizeSmartProject(x.project)===normalizeSmartProject(project));
+    const prefixes=new Map();
+    for(const item of matching){
+        const number=String(item.contractNo||"").trim().replace(/\s*([-/_])\s*/g,"$1");
+        const match=number.match(/^(CSCEC(?:VN)?-[A-Z0-9._/-]+?-MEP-)[A-Z]{2,8}[-_ ]*\d{1,6}$/i);
+        if(match)prefixes.set(match[1].toUpperCase(),match[1].toUpperCase());
+    }
+    return prefixes.size===1?[...prefixes.values()][0]:"";
+}
+function ncIncompleteProjectContractNo(number){
+    return /^CSCEC(?:VN)?-[A-Z0-9._/-]+?-MEP(?:-[A-Z]{0,8}[-_ ]*)?$/i.test(String(number||"").trim());
+}
+function ncPrefillContractNo(){
+    const field=ncEl("No");
+    if(field.value.trim())return;
+    const prefix=ncProjectContractPrefix(formProject.value);
+    if(prefix)field.value=prefix;
+}
 function ncSelectValues(el,values){
     const prior=el.value;
     el.replaceChildren(new Option(ncText("choose"),""));
@@ -18529,7 +18585,6 @@ function ncWarnings(data){
     }
     const accounts=ncVendorAccounts();
     if(data.bankAccount&&accounts.length&&!accounts.some(x=>importBankAccountDigits(x)===importBankAccountDigits(data.bankAccount)&&importBankAccountDigits(x)))notes.push(ncText("bankMismatch"));
-    if(!data.bankAccount)notes.push(ncText("noBank"));
     return notes;
 }
 function ncRefreshHint(){
@@ -18546,7 +18601,7 @@ function ncRefreshLanguage(){
 function ncSetMode(active){
     active=Boolean(active&&!editingId&&currentPaymentEntryType==="contract"&&formProject.value);
     ncEl("Panel").hidden=!active;
-    ncEl("Panel").style.display=active?"block":"none";
+    ncEl("Panel").style.display=active?"grid":"none";
     formContractNo.hidden=active;
     formContractNo.style.display=active?"none":"";
     ncEl("Toggle").hidden=Boolean(editingId);
@@ -18555,6 +18610,7 @@ function ncSetMode(active){
     if(active){
         formContractNo.value="";
         contractInfo.style.display="none";
+        ncPrefillContractNo();
         ncOptions();
         if(!formIPC.value)formIPC.value="01";
     }
@@ -18569,7 +18625,7 @@ function ncReset(){
 }
 function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value]);}
 function ncValidate(data){
-    if(!data.project||!normalizeSmartContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
+    if(!data.project||!normalizeSmartContractNo(data.contractNo)||ncIncompleteProjectContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
     if(data.costType!=="其他 / 待分类"&&!String(data.contractType||"").trim())throw Error(ncText("typeMissing"));
     if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
 }
@@ -30202,11 +30258,6 @@ function mountAllModalsAtBodyRoot(){
         }
     );
 
-    window.addEventListener("resize",() => {
-        if(panel.classList.contains("show")){
-            positionViewportPopover(panel,button,8);
-        }
-    });
 }
 
 mountAllModalsAtBodyRoot();
