@@ -1632,6 +1632,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
         <div id="paymentCount" class="count">
             Đang tải dữ liệu...
         </div>
+        <button id="paymentContractReviewNotice" type="button" class="btn-gray" hidden style="display:none;margin-top:6px;font-size:12px;max-width:100%;white-space:normal" aria-live="polite"></button>
 
     </div>
 
@@ -4092,6 +4093,7 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
+import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder} from "./assets/js/payment-review-order.mjs";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
@@ -4255,6 +4257,8 @@ const staffDirectoryConfigRef =
 let allContracts = [];
 
 let contractsLoaded = false;
+let paymentReviewSessionUid = "", paymentReviewCount = null, paymentReviewTruncated = false, paymentReviewGeneration = 0;
+let paymentReviewRequest = null, contractsReviewCacheUid = "";
 
 let contractsLoadPromise = null;
 
@@ -5411,6 +5415,7 @@ function setStatusFilter(select, labelKey){
 }
 
 function applyLanguage(){
+    renderPaymentContractReviewNotice();
     ncRefreshLanguage();
     const langMap={en:'en',zh:'zh-CN',vi:'vi'};
     
@@ -7347,6 +7352,66 @@ function matchProcessFilter(
    LOAD CONTRACTS
 ===================================================== */
 
+function renderPaymentContractReviewNotice(){
+    const button=document.getElementById("paymentContractReviewNotice");
+    if(!button)return;
+    const allowed=isAdmin()&&paymentReviewSessionUid===currentAuthUser?.uid;
+    button.hidden=!allowed;
+    button.style.display=allowed?"inline-flex":"none";
+    if(!allowed){button.textContent="";return;}
+    const labels=currentLanguage==="zh"?["合同待核对","核对新合同"]:currentLanguage==="en"?["Contracts pending review","Review new contracts"]:["Hợp đồng chờ kiểm tra","Kiểm tra hợp đồng mới"];
+    const known=paymentReviewCount!==null;
+    button.textContent=(known?labels[0]+" ("+paymentReviewCount+(paymentReviewTruncated?"+":"")+")":labels[1])+" ›";
+    button.style.color=known&&paymentReviewCount>0?"#92400e":"";
+    button.style.background=known&&paymentReviewCount>0?"#fff4dc":"";
+    button.style.borderColor=known&&paymentReviewCount>0?"#e7bd76":"";
+}
+function resetPaymentContractReviewSession(uid){
+    paymentReviewGeneration++;
+    paymentReviewSessionUid=uid||"";
+    paymentReviewCount=null;
+    paymentReviewTruncated=false;
+    paymentReviewRequest=null;
+    renderPaymentContractReviewNotice();
+}
+function updatePaymentReviewFromContractCache(){
+    if(!isAdmin()||paymentReviewSessionUid!==currentAuthUser?.uid||contractsReviewCacheUid!==currentAuthUser.uid)return;
+    paymentReviewGeneration++;
+    paymentReviewCount=countPendingContracts(allContracts);
+    paymentReviewTruncated=false;
+    renderPaymentContractReviewNotice();
+}
+async function refreshPaymentContractReviewNotice(){
+    if(!isAdmin()||paymentReviewSessionUid!==currentAuthUser?.uid)return;
+    if(contractsLoaded&&contractsReviewCacheUid===currentAuthUser.uid){
+        updatePaymentReviewFromContractCache();return;
+    }
+    if(paymentReviewRequest)return paymentReviewRequest;
+    const uid=currentAuthUser.uid,generation=++paymentReviewGeneration;
+    const stillCurrent=()=>isAdmin()&&currentAuthUser?.uid===uid&&paymentReviewSessionUid===uid&&generation===paymentReviewGeneration;
+    // One scoped, bounded read at Admin sign-in or explicit refresh only.
+    // A capped result is never presented as the exact count.
+    const request=(async()=>{
+        try{
+            const snapshot=await getDocsFromServer(query(contractsRef,where("source","==","payment_excel_paste"),limit(101)));
+            if(!stillCurrent())return;
+            const rows=[];snapshot.forEach(doc=>rows.push({id:doc.id,...doc.data()}));
+            paymentReviewTruncated=rows.length>100;
+            paymentReviewCount=countPendingContracts(rows.slice(0,100));
+        }catch(error){
+            if(!stillCurrent())return;
+            paymentReviewCount=null;paymentReviewTruncated=false;
+            console.warn("Contract review notification unavailable",error);
+        }
+        if(stillCurrent())renderPaymentContractReviewNotice();
+    })();
+    paymentReviewRequest=request;
+    try{await request;}finally{if(paymentReviewRequest===request)paymentReviewRequest=null;}
+}
+document.getElementById("paymentContractReviewNotice").addEventListener("click",()=>{
+    if(isAdmin())location.assign("contract-master.html?review=pending");
+});
+
 async function loadContracts({force = false} = {}){
 
     if(contractsLoaded && !force){
@@ -7357,6 +7422,7 @@ async function loadContracts({force = false} = {}){
         return contractsLoadPromise;
     }
 
+    const contractCacheOwner=currentAuthUser?.uid;
     contractsLoadPromise = (async () => {
 
         try{
@@ -7412,6 +7478,8 @@ async function loadContracts({force = false} = {}){
 
 
             contractsLoaded = true;
+            contractsReviewCacheUid=contractCacheOwner||"";
+            updatePaymentReviewFromContractCache();
 
             updateProjectFilter();
 
@@ -8398,29 +8466,7 @@ function normalizeLoadedPaymentData(data){
 
 
 function sortAllPaymentsInPlace(){
-
-    allPayments.sort(
-        (a,b) => {
-
-            const monthA =
-                String(a.paymentMonth || "");
-
-            const monthB =
-                String(b.paymentMonth || "");
-
-            if(monthA !== monthB){
-                return monthB.localeCompare(monthA);
-            }
-
-            const dateA =
-                String(a.processPaymentDate || "");
-
-            const dateB =
-                String(b.processPaymentDate || "");
-
-            return dateB.localeCompare(dateA);
-        }
-    );
+    allPayments.sort(comparePaymentCreation);
 }
 
 
@@ -9558,6 +9604,7 @@ function applyPaymentResultRoleUI(){
 
 
 function applyRoleUI(){
+    renderPaymentContractReviewNotice();
 
     const loggedIn =
         !!currentAuthUser &&
@@ -13334,6 +13381,7 @@ onAuthStateChanged(
 
         currentAuthUser =
             user || null;
+        resetPaymentContractReviewSession(user?.uid);
         clearPaymentNoel();
         noelTreePreview.unmount();
         if(privateHistory2026LoadedUid && privateHistory2026LoadedUid!==user?.uid){
@@ -13431,6 +13479,7 @@ onAuthStateChanged(
                 : "none";
 
         applyRoleUI();
+        void refreshPaymentContractReviewNotice();
         syncPaymentChaletTheme();
         // Seasonal storage is separate from payments; no background reads on sign-in.
         // Christmas tree release: approved Admin and Staff, independent of payment permissions.
@@ -14552,7 +14601,7 @@ function sortPayments(rows){
         getActivePaymentSorts();
 
     if(!sorts.length){
-        return rows;
+        return defaultPaymentOrder(rows);
     }
 
     return [...rows].sort(
@@ -14574,7 +14623,7 @@ function sortPayments(rows){
                 }
             }
 
-            return 0;
+            return comparePaymentCreation(a,b);
         }
     );
 }
@@ -15758,7 +15807,7 @@ function renderPayments(){
                         }
                     }
 
-                    return 0;
+                    return comparePaymentCreation(a,b);
                 }
             );
 
@@ -20166,6 +20215,7 @@ async function ncWritePayment(contractRef,payload){
         tx.set(paymentRef,payload);
     });
     allContracts.push({id:contractRef.id,...master});
+    updatePaymentReviewFromContractCache();
     return paymentRef;
 }
 function ncBind(){
@@ -27755,6 +27805,8 @@ refreshBtn.addEventListener(
                 optionalReloads.push(
                     loadContracts({force:true})
                 );
+            }else if(isAdmin()){
+                optionalReloads.push(refreshPaymentContractReviewNotice());
             }
 
             if(vendorsLoaded){
