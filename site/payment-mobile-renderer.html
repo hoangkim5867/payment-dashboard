@@ -20154,6 +20154,33 @@ async function ensureImportDuplicateHistory(){
 }
 
 
+// Exact outstanding duplicates are not instalments. Reuse the existing
+// candidate snapshot (no additional Firestore query).
+function findExactOutstandingImportDuplicate(data,candidates){
+    if(!data || !normalize(data.paymentMonth) || !normalize(data.project) ||
+       !normalize(data.contractNo) || !normalize(data.ipcNo) ||
+       data.amount == null || data.amount === "" || !Number.isFinite(Number(data.amount))) return null;
+    const key = paymentContractKey(data.project,data.contractNo);
+    return candidates.find(payment =>
+        payment && payment.deleted !== true &&
+        !isPaymentPaid(payment) && !isPaymentCancelled(payment) && !isPaymentCarriedForward(payment) &&
+        normalize(payment.paymentMonth) === normalize(data.paymentMonth) &&
+        paymentContractKey(payment.project,payment.contractNo) === key &&
+        normalize(payment.ipcNo) === normalize(data.ipcNo) &&
+        payment.amount != null && payment.amount !== "" &&
+        Number.isFinite(Number(payment.amount)) &&
+        Number(payment.amount) === Number(data.amount)
+    ) || null;
+}
+
+function exactOutstandingImportMessage(n){
+    return currentLanguage === "zh"
+        ? "已存在 "+n+" 笔完全相同且未付款的记录，不允许重复导入。"
+        : currentLanguage === "en"
+            ? n+" identical unpaid payment row(s) already exist; duplicate import is blocked."
+            : "Có "+n+" hồ sơ trùng hoàn toàn và chưa thanh toán. Không được nhập trùng.";
+}
+
 function findSameMonthDuplicateImport(data,candidates = getImportDuplicateCandidates()){
 
     return candidates.find(
@@ -22468,6 +22495,7 @@ function buildExcelImportRows({skipHistoryDuplicateCheck = false} = {}){
 
                 const notices = [];
                 let crossMonthDuplicate = null;
+                let exactOutstandingDuplicate = null;
 
                 if(data){
 
@@ -22505,9 +22533,12 @@ function buildExcelImportRows({skipHistoryDuplicateCheck = false} = {}){
                             importCandidateRowsForPreview =
                                 getImportDuplicateCandidates();
                         }
-                        crossMonthDuplicate =
-                            findCrossMonthDuplicateImport(data,importCandidateRowsForPreview) ||
-                            findSameMonthDuplicateImport(data,importCandidateRowsForPreview);
+                        exactOutstandingDuplicate = findExactOutstandingImportDuplicate(data,importCandidateRowsForPreview);
+                        if(!exactOutstandingDuplicate){
+                            crossMonthDuplicate =
+                                findCrossMonthDuplicateImport(data,importCandidateRowsForPreview) ||
+                                findSameMonthDuplicateImport(data,importCandidateRowsForPreview);
+                        }
                     }
 
                     seenInPaste.add(
@@ -22661,6 +22692,7 @@ function buildExcelImportRows({skipHistoryDuplicateCheck = false} = {}){
                     warnings:warnings,
                     notices:notices,
                     crossMonthDuplicate:crossMonthDuplicate,
+                    exactOutstandingDuplicate:exactOutstandingDuplicate,
                     autoConfidence:
                         useSmartAutoDetect
                             ? smart.confidence
@@ -22820,18 +22852,13 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         rows
     );
 
-    const validCount =
-        rows.filter(
-            item =>
-                item.errors.length === 0
-        ).length;
-
-    const errorCount =
-        rows.length -
-        validCount;
+    const duplicateCount = rows.filter(item => !!item.exactOutstandingDuplicate).length;
+    const eligibleRows = rows.filter(item => !item.exactOutstandingDuplicate);
+    const validCount = eligibleRows.filter(item => item.errors.length === 0 && item.data).length;
+    const errorCount = eligibleRows.length - validCount;
 
     const reviewCount =
-        rows.filter(
+        eligibleRows.filter(
             item =>
                 Array.isArray(
                     item.warnings
@@ -22852,6 +22879,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         <span class="import-badge error">
             ⚠ ${escapeHTML(t("importErrors",{n:errorCount}))}
         </span>
+        ${duplicateCount ? `<span class="import-badge error">⛔ ${escapeHTML(exactOutstandingImportMessage(duplicateCount))}</span>` : ""}
         ${
             reviewCount
                 ?
@@ -22905,7 +22933,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                                 item.data || {};
 
                             const hasError =
-                                item.errors.length > 0;
+                                item.errors.length > 0 || !!item.exactOutstandingDuplicate;
 
                             const hasReviewWarning =
                                 !hasError &&
@@ -22937,6 +22965,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                                     <td>${escapeHTML(data.remark || "")}</td>
                                     <td class="import-error-text">
                                         ${escapeHTML(item.errors.join("; "))}
+                                        ${item.exactOutstandingDuplicate ? `<div class="import-duplicate-risk">⛔ ${escapeHTML(exactOutstandingImportMessage(1))}</div>` : ""}
                                         ${
                                             item.crossMonthDuplicate
                                                 ? `<div class="import-duplicate-risk">⚠ ${escapeHTML(crossMonthDuplicateImportDetail(item.crossMonthDuplicate))}</div>`
@@ -22968,7 +22997,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         "block";
 
     confirmExcelImportBtn.disabled =
-        !rows.length ||
+        !validCount ||
         errorCount > 0 ||
         reviewCount > 0;
 }
@@ -24182,12 +24211,12 @@ confirmExcelImportBtn.addEventListener(
             // appear or the server request fails.
             const beforeWarnings=JSON.stringify(excelImportRows.map(row=>({
                 rowNumber:row.rowNumber,errors:row.errors,warnings:row.warnings,
-                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate
+                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate,exactOutstandingDuplicate:row.exactOutstandingDuplicate
             })));
             await renderExcelImportPreview({forceFreshHistory:true});
             const afterWarnings=JSON.stringify(excelImportRows.map(row=>({
                 rowNumber:row.rowNumber,errors:row.errors,warnings:row.warnings,
-                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate
+                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate,exactOutstandingDuplicate:row.exactOutstandingDuplicate
             })));
             if(confirmExcelImportBtn.disabled||beforeWarnings!==afterWarnings){
                 alert(currentLanguage==="zh"
@@ -24199,8 +24228,15 @@ confirmExcelImportBtn.addEventListener(
             }
         }
 
+        // Skip only the exact unpaid duplicates, never other validation errors.
+        const blockedRows = excelImportRows.filter(item => !!item.exactOutstandingDuplicate);
+        const eligibleRows = excelImportRows.filter(item => !item.exactOutstandingDuplicate);
+        if(blockedRows.length && !eligibleRows.length){
+            alert("⛔ " + exactOutstandingImportMessage(blockedRows.length));
+            return;
+        }
         const validRows =
-            excelImportRows.filter(
+            eligibleRows.filter(
                 item =>
                     item.errors.length === 0 &&
                     item.data
@@ -24215,7 +24251,7 @@ confirmExcelImportBtn.addEventListener(
 
         if(
             validRows.length !==
-            excelImportRows.length
+            eligibleRows.length
         ){
             alert(
                 "⚠ " + t("importFixErrors")
@@ -24224,7 +24260,7 @@ confirmExcelImportBtn.addEventListener(
         }
 
         const rowsNeedContractReview =
-            excelImportRows.filter(
+            eligibleRows.filter(
                 item =>
                     Array.isArray(
                         item.warnings
@@ -24241,6 +24277,14 @@ confirmExcelImportBtn.addEventListener(
                         : "⚠ Please review possible duplicate contracts in Preview before importing."
             );
             return;
+        }
+
+        if(blockedRows.length){
+            const message = exactOutstandingImportMessage(blockedRows.length) + "\n\n" +
+                (currentLanguage === "zh" ? "跳过重复记录，仅导入剩余 "+validRows.length+" 笔？"
+                    : currentLanguage === "en" ? "Skip duplicates and import only the remaining "+validRows.length+" rows?"
+                    : "Bỏ qua hồ sơ trùng và chỉ nhập "+validRows.length+" hồ sơ còn lại?");
+            if(!window.confirm(message)) return;
         }
 
         const supplementalApproved =
