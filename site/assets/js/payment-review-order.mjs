@@ -6,7 +6,7 @@ export function isPaymentReviewCandidate(item){return String(item?.id||"").start
 export function contractReviewIndexReady(marker){return marker?.ready===true&&marker?.version===CONTRACT_REVIEW_INDEX_VERSION;}
 export function contractReviewPatch(item,patch){
  if(!isPaymentReviewCandidate(item))return {};
- return CONTRACT_REVIEW_FIELDS.some(k=>Object.hasOwn(patch,k)&&String(patch[k]||"")!==String(item[k]||""))?{contractReviewPending:true}:{};
+ return CONTRACT_REVIEW_FIELDS.some(k=>Object.hasOwn(patch,k)&&patch[k]!==item[k])?{contractReviewPending:true}:{};
 }
 export function contractReviewFingerprint(item){
  return JSON.stringify(CONTRACT_REVIEW_FIELDS.map(k=>String(item?.[k]||"")));
