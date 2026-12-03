@@ -62,36 +62,54 @@ test('toolbar only shows verified positive count; errors go into Admin tools',()
  }
 });
 
-test('review read counts past 101, shares concurrent requests, fails without fake zero, and retries on refresh',async()=>{
- const {countPendingContracts,contractReviewFingerprint}=await shared();
+test('pending count uses aggregate only after verified marker, falls back safely, deduplicates, and skips Staff',async()=>{
+ const {countPendingContracts,contractReviewFingerprint,contractReviewIndexReady,CONTRACT_REVIEW_INDEX_MARKER}=await shared();
  const fresh={source:'payment_excel_paste',project:'A',contractNo:'LAB-001',company:'Vendor',costType:'劳务款',contractType:'LAB'};
  const docs=Array.from({length:125},(_,i)=>{const id='payment-new-'+i;const data={...fresh};if(i<124){data.contractReviewed=true;data.contractReviewFingerprint=contractReviewFingerprint(data);}return {id,data:()=>data};});
  for(const file of ['payment.html','payment-mobile-renderer.html']){
   const s=fs.readFileSync(path.join(__dirname,'../../site',file),'utf8');
+  assert.match(s,/getCountFromServer\(query\(contractsRef,where\("contractReviewPending","==",true\)\)\)/);
   const source=s.slice(s.indexOf('async function refreshPaymentContractReviewNotice(){'),s.indexOf('document.getElementById("paymentContractReviewNotice").addEventListener'));
-  const run=new Function('countPendingContracts','docs',`
+  const run=new Function('countPendingContracts','docs','contractReviewIndexReady','CONTRACT_REVIEW_INDEX_MARKER',`
    return (async()=>{
     let paymentReviewSessionUid='a',currentAuthUser={uid:'a'},paymentReviewCount=null,paymentReviewError=false,paymentReviewGeneration=0,paymentReviewRequest=null,contractsLoaded=false,contractsReviewCacheUid='';
-    let calls=0,fail=false,admin=true;const contractsRef={};
+    let scans=0,markers=0,aggregates=0,fail=false,admin=true,ready=false;const contractsRef={},db={};
     const isAdmin=()=>admin,renderPaymentContractReviewNotice=()=>{},updatePaymentReviewFromContractCache=()=>{paymentReviewCount=7;};
     const where=(...a)=>a;
-    const query=(ref,...filters)=>{if(filters.length!==1||filters[0].join('|')!=='source|==|payment_excel_paste')throw Error('wrong scope');return ref;};
-    const getDocsFromServer=async()=>{calls++;if(fail)throw Error('offline');return {forEach:cb=>docs.forEach(cb)};};
+    const query=(ref,...filters)=>filters[0].join('|');
+    const doc=(...a)=>a;
+    const getDocFromServer=async()=>{markers++;return {exists:()=>true,data:()=>({ready,version:1})};};
+    const getDocsFromServer=async q=>{if(q!=='source|==|payment_excel_paste')throw Error('wrong scope');scans++;if(fail)throw Error('offline');return {forEach:cb=>docs.forEach(cb)};};
+    const getCountFromServer=async q=>{if(q!=='contractReviewPending|==|true')throw Error('wrong index');aggregates++;if(fail)throw Error('offline');return {data:()=>({count:2})};};
     const console={warn:()=>{}};
     ${source}
     await Promise.all([refreshPaymentContractReviewNotice(),refreshPaymentContractReviewNotice()]);
-    const first=[paymentReviewCount,paymentReviewError,calls];
+    const legacy=[paymentReviewCount,paymentReviewError,scans,markers,aggregates];
+    ready=true;await refreshPaymentContractReviewNotice();
+    const fast=[paymentReviewCount,paymentReviewError,scans,markers,aggregates];
     fail=true;await refreshPaymentContractReviewNotice();
-    const failed=[paymentReviewCount,paymentReviewError,calls];
-    fail=false;await refreshPaymentContractReviewNotice();
-    const retried=[paymentReviewCount,paymentReviewError,calls];
-    admin=false;await refreshPaymentContractReviewNotice();
-    const staffCalls=calls;
+    const failed=[paymentReviewCount,paymentReviewError,scans,markers,aggregates];
+    fail=false;admin=false;await refreshPaymentContractReviewNotice();
+    const staff=[scans,markers,aggregates];
     admin=true;contractsLoaded=true;contractsReviewCacheUid='a';await refreshPaymentContractReviewNotice();
-    return {first,failed,retried,staffCalls,cache:[paymentReviewCount,calls]};
+    return {legacy,fast,failed,staff,cache:[paymentReviewCount,scans,markers,aggregates]};
    })();
   `);
-  const results=await run(countPendingContracts,docs);
-  assert.deepEqual(results,{first:[1,false,1],failed:[null,true,2],retried:[1,false,3],staffCalls:3,cache:[7,3]});
+  const results=await run(countPendingContracts,docs,contractReviewIndexReady,CONTRACT_REVIEW_INDEX_MARKER);
+  assert.deepEqual(results,{legacy:[1,false,1,1,0],fast:[2,false,1,2,1],failed:[null,true,1,3,2],staff:[1,3,2],cache:[7,1,3,2]});
  }
+});
+test('material changes reopen reviewed contracts and backfill preserves existing review state',async()=>{
+ const {contractReviewFingerprint,contractReviewState,contractReviewPatch,expectedContractReviewPending,contractReviewIndexReady}=await shared();
+ const fresh={id:'payment-new-1',source:'payment_excel_paste',project:'A',contractNo:'LAB-001',company:'Vendor',costType:'劳务款',contractType:'LAB'};
+ const reviewed={...fresh,contractReviewed:true,contractReviewFingerprint:contractReviewFingerprint(fresh)};
+ assert.equal(expectedContractReviewPending(fresh),true);
+ assert.equal(expectedContractReviewPending(reviewed),false);
+ assert.deepEqual(contractReviewPatch(reviewed,{company:'Changed'}),{contractReviewPending:true});
+ assert.deepEqual(contractReviewPatch(reviewed,{personInCharge:'New PIC'}),{});
+ assert.deepEqual(contractReviewPatch({...reviewed,id:'manual'},{company:'Changed'}),{});
+ assert.equal(contractReviewState({...reviewed,contractReviewPending:true}),'pending');
+ assert.equal(contractReviewState({...reviewed,contractReviewPending:false}),'reviewed');
+ assert.equal(contractReviewIndexReady({ready:true,version:1}),true);
+ assert.equal(contractReviewIndexReady({ready:true,version:2}),false);
 });

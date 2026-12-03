@@ -1,15 +1,25 @@
-// Shared presentation-only rules. No database writes or listeners.
+// Shared review and presentation rules. This module performs no database I/O.
+export const CONTRACT_REVIEW_INDEX_MARKER="contractReviewIndexV1";
+export const CONTRACT_REVIEW_INDEX_VERSION=1;
+export const CONTRACT_REVIEW_FIELDS=["project","contractNo","company","bankAccount","contractName","costType","contractType"];
+export function isPaymentReviewCandidate(item){return String(item?.id||"").startsWith("payment-new-")&&item?.source==="payment_excel_paste";}
+export function contractReviewIndexReady(marker){return marker?.ready===true&&marker?.version===CONTRACT_REVIEW_INDEX_VERSION;}
+export function contractReviewPatch(item,patch){
+ if(!isPaymentReviewCandidate(item))return {};
+ return CONTRACT_REVIEW_FIELDS.some(k=>Object.hasOwn(patch,k)&&patch[k]!==item[k])?{contractReviewPending:true}:{};
+}
 export function contractReviewFingerprint(item){
- return JSON.stringify(["project","contractNo","company","bankAccount","contractName","costType","contractType"].map(k=>String(item?.[k]||"")));
+ return JSON.stringify(CONTRACT_REVIEW_FIELDS.map(k=>String(item?.[k]||"")));
 }
 export function contractNeedsClassification(item){
  return /^其他\s*\/\s*待分类$/.test(String(item?.costType||"").trim());
 }
 export function contractReviewState(item){
- if(!String(item?.id||"").startsWith("payment-new-")||item?.source!=="payment_excel_paste")return "";
- if(contractNeedsClassification(item))return "pending";
+ if(!isPaymentReviewCandidate(item))return "";
+ if(item.contractReviewPending===true||contractNeedsClassification(item))return "pending";
  return item.contractReviewed===true&&item.contractReviewFingerprint===contractReviewFingerprint(item)?"reviewed":"pending";
 }
+export function expectedContractReviewPending(item){return isPaymentReviewCandidate(item)?contractReviewState(item)==="pending":false;}
 export function countPendingContracts(rows){
  return (rows||[]).reduce((n,item)=>n+(contractReviewState(item)==="pending"?1:0),0);
 }
