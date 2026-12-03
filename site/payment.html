@@ -1702,6 +1702,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
                 <button type="button" data-tools-action="recycle">🗑 Thùng rác</button>
                 <button type="button" data-tools-action="activity">🧾 Lịch sử thao tác</button>
                 <div class="tools-menu-section-title" id="adminPaymentToolsLabel" style="display:none;">Admin · Payment</div>
+                <button type="button" data-tools-action="contract-review" id="toolsContractReviewErrorBtn" hidden style="display:none!important;"></button>
                 <button type="button" data-tools-action="bulk-unc" id="toolsBulkUncBtn" style="display:none;">📎 Up UNC hàng loạt</button>
                 <button type="button" data-tools-action="ipc-bulk" id="toolsPaymentIpcBulkBtn" style="display:none;">📁 Quét & gắn hồ sơ IPC hàng loạt</button>
                 <button type="button" data-tools-action="archive-month" id="toolsArchiveMonthBtn" style="display:none;">🗃 Đưa mục đã chọn vào Kho chứng từ</button>
@@ -4258,7 +4259,7 @@ const staffDirectoryConfigRef =
 let allContracts = [];
 
 let contractsLoaded = false;
-let paymentReviewSessionUid = "", paymentReviewCount = null, paymentReviewTruncated = false, paymentReviewGeneration = 0;
+let paymentReviewSessionUid = "", paymentReviewCount = null, paymentReviewError = false, paymentReviewGeneration = 0;
 let paymentReviewRequest = null, contractsReviewCacheUid = "";
 
 let contractsLoadPromise = null;
@@ -7355,34 +7356,39 @@ function matchProcessFilter(
 
 function renderPaymentContractReviewNotice(){
     const button=document.getElementById("paymentContractReviewNotice");
+    const fallback=document.getElementById("toolsContractReviewErrorBtn");
     if(!button)return;
-    const allowed=isAdmin()&&paymentReviewSessionUid===currentAuthUser?.uid;
-    const known=paymentReviewCount!==null;
-    const visible=allowed&&(!known||paymentReviewTruncated||paymentReviewCount>0);
+    const allowed=isAdmin()&&!!currentAuthUser?.uid&&paymentReviewSessionUid===currentAuthUser.uid;
+    const visible=allowed&&Number.isInteger(paymentReviewCount)&&paymentReviewCount>0;
+    const labels=currentLanguage==="zh"?["合同待核对","无法获取待核对数量 · 打开合同清单"]:currentLanguage==="en"?["Contracts pending review","Review count unavailable · Open contracts"]:["Hợp đồng chờ kiểm tra","Chưa lấy được số hợp đồng chờ kiểm tra · Mở danh sách"];
     button.hidden=!visible;
     button.style.setProperty("display",visible?"inline-flex":"none","important");
-    if(!visible){button.textContent="";return;}
-    const labels=currentLanguage==="zh"?["合同待核对","核对新合同"]:currentLanguage==="en"?["Contracts pending review","Review new contracts"]:["Hợp đồng chờ kiểm tra","Kiểm tra hợp đồng mới"];
-    const positive=known&&paymentReviewCount>0;
-    button.textContent=(positive?labels[0]+" ("+paymentReviewCount+(paymentReviewTruncated?"+":"")+")":labels[1])+" ›";
+    button.textContent=visible?labels[0]+" ("+paymentReviewCount+") ›":"";
     for(const [prop,value] of [["color","#92400e"],["background","#fff4dc"],["border-color","#e7bd76"]]){
-        if(positive)button.style.setProperty(prop,value,"important");
+        if(visible)button.style.setProperty(prop,value,"important");
         else button.style.removeProperty(prop);
+    }
+    if(fallback){
+        const unavailable=allowed&&paymentReviewError;
+        fallback.hidden=!unavailable;
+        fallback.style.setProperty("display",unavailable?"block":"none","important");
+        fallback.textContent=unavailable?labels[1]:"";
     }
 }
 function resetPaymentContractReviewSession(uid){
     paymentReviewGeneration++;
     paymentReviewSessionUid=uid||"";
     paymentReviewCount=null;
-    paymentReviewTruncated=false;
+    paymentReviewError=false;
     paymentReviewRequest=null;
+    contractsReviewCacheUid="";
     renderPaymentContractReviewNotice();
 }
 function updatePaymentReviewFromContractCache(){
     if(!isAdmin()||paymentReviewSessionUid!==currentAuthUser?.uid||contractsReviewCacheUid!==currentAuthUser.uid)return;
     paymentReviewGeneration++;
     paymentReviewCount=countPendingContracts(allContracts);
-    paymentReviewTruncated=false;
+    paymentReviewError=false;
     renderPaymentContractReviewNotice();
 }
 async function refreshPaymentContractReviewNotice(){
@@ -7393,18 +7399,19 @@ async function refreshPaymentContractReviewNotice(){
     if(paymentReviewRequest)return paymentReviewRequest;
     const uid=currentAuthUser.uid,generation=++paymentReviewGeneration;
     const stillCurrent=()=>isAdmin()&&currentAuthUser?.uid===uid&&paymentReviewSessionUid===uid&&generation===paymentReviewGeneration;
-    // One scoped, bounded read at Admin sign-in or explicit refresh only.
-    // A capped result is never presented as the exact count.
+    // Count the complete Payment-created candidate set, never a truncated prefix.
+    // One scoped server query at Admin sign-in or manual refresh; no listener or polling.
     const request=(async()=>{
         try{
-            const snapshot=await getDocsFromServer(query(contractsRef,where("source","==","payment_excel_paste"),limit(101)));
+            const snapshot=await getDocsFromServer(query(contractsRef,where("source","==","payment_excel_paste")));
             if(!stillCurrent())return;
-            const rows=[];snapshot.forEach(doc=>rows.push({id:doc.id,...doc.data()}));
-            paymentReviewTruncated=rows.length>100;
-            paymentReviewCount=countPendingContracts(rows.slice(0,100));
+            const rows=[];snapshot.forEach(doc=>rows.push({...doc.data(),id:doc.id}));
+            paymentReviewCount=countPendingContracts(rows);
+            paymentReviewError=false;
         }catch(error){
             if(!stillCurrent())return;
-            paymentReviewCount=null;paymentReviewTruncated=false;
+            paymentReviewCount=null;
+            paymentReviewError=true;
             console.warn("Contract review notification unavailable",error);
         }
         if(stillCurrent())renderPaymentContractReviewNotice();
@@ -7482,8 +7489,13 @@ async function loadContracts({force = false} = {}){
 
 
             contractsLoaded = true;
-            contractsReviewCacheUid=contractCacheOwner||"";
+            contractsReviewCacheUid=snapshot.metadata?.fromCache===true?"":(contractCacheOwner||"");
             updatePaymentReviewFromContractCache();
+            if(force&&snapshot.metadata?.fromCache===true&&isAdmin()&&paymentReviewSessionUid===currentAuthUser?.uid){
+                // A stale offline snapshot must not establish a verified zero.
+                paymentReviewGeneration++;
+                paymentReviewCount=null;paymentReviewError=true;renderPaymentContractReviewNotice();
+            }
 
             updateProjectFilter();
 
@@ -13021,6 +13033,11 @@ toolsMenu.addEventListener("click",async event=>{
 
     const action=button.dataset.toolsAction;
     toolsMenu.classList.remove("show");
+
+    if(action==="contract-review"){
+        if(isAdmin())location.assign("contract-master.html?review=pending");
+        return;
+    }
 
     if(action==="undo"){
         undoLastImportBtn.click();
