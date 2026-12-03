@@ -1,6 +1,7 @@
 /* Index Christmas card ornaments – visual-only, zero Firebase or navigation changes. */
 (() => {
   'use strict';
+  if (window.cscecTet2027?.active) return; // Mutually exclusive seasonal presentation.
   const cards=[...document.querySelectorAll('.workspace .grid > .card')];
   const common=(body)=>'<svg xmlns="http://www.w3.org/2000/svg" class="noel-card-art" viewBox="0 0 240 205" fill="none" aria-hidden="true" focusable="false"><defs><radialGradient id="warm" cx=".5" cy=".5" r=".5"><stop stop-color="#FFF9D6"/><stop offset="1" stop-color="#FFCA6E"/></radialGradient><linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#41845F"/><stop offset="1" stop-color="#174A36"/></linearGradient><linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#EA5541"/><stop offset="1" stop-color="#B41D26"/></linearGradient></defs>'+body+'</svg>';
   const pine='<path d="M118 30 84 83h18L68 123h24l-40 46h136l-40-46h25l-34-40h18Z" fill="url(#green)" stroke="#8EB99E" stroke-width="2"/><path d="M118 32 96 69l22-9 20 9-20-37ZM91 87l27 13 27-13M77 129l39 15 45-15" stroke="#EEF8EB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M117 167v23" stroke="#7A4E37" stroke-width="12"/>';
