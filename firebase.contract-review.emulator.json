@@ -1,5 +1,5 @@
 {
-  "firestore": {"rules": "security/firestore.rules.CONTRACT_REVIEW_STRICT_REVIEW_ONLY"},
+  "firestore": {"rules": "security/firestore.rules.CONTRACT_REVIEW_BROWSER_STAGING_ONLY"},
   "emulators": {
     "firestore": {"host": "127.0.0.1", "port": 8080},
     "auth": {"host": "127.0.0.1", "port": 9099},
