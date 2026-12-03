@@ -1,5 +1,3 @@
-// CONTRACT REVIEW INDEX TRANSITION CANDIDATE — compare against deployed Rules before publishing.
-// Existing V2 strict Payment policy retained. Do not publish if live Rules contain other changes.
 // V2 STRICT RELEASE CANDIDATE — PUBLISH ONLY AFTER FINAL ADMIN V2 AUDIT.
 // All browser Payment writers must already maintain contractDigitsV2.
 // Any Staff browser tab running the old code must refresh before changing Payment.
@@ -116,11 +114,28 @@ service cloud.firestore {
           && !changed.hasAny(['contractNo','contractDigitsV2']));
     }
 
+    // Amount-only edits: compare expected amount to server value without client pre-read.
+    function safeAmountEditGuard(){
+      let changed=request.resource.data.diff(resource.data).affectedKeys();
+      return !changed.hasAny(['amountEditGuard'])
+        || (changed.hasOnly(['amount','amountEditGuard','updatedAt','updatedBy','updatedByUid','updatedByEmail'])
+          && changed.hasAll(['amount','amountEditGuard'])
+          && pendingPayment(resource.data)
+          && request.resource.data.get('amountEditGuard',null) is map
+          && request.resource.data.amountEditGuard.keys().hasAll(['baseAmount','nonce'])
+          && request.resource.data.amountEditGuard.keys().hasOnly(['baseAmount','nonce'])
+          && request.resource.data.amountEditGuard.baseAmount == resource.data.amount
+          && request.resource.data.amountEditGuard.nonce is string
+          && request.resource.data.amountEditGuard.nonce.matches('^[0-9a-fA-F-]{36}$')
+          && request.resource.data.get('amount',null) != resource.data.get('amount',null)
+          && request.resource.data.get('updatedAt',null) == request.time
+          && request.resource.data.get('updatedByUid','') == request.auth.uid);
+    }
     function staffEditableFields(){
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         'paymentMonth','paymentType','noMEPException','internalExpenseCode','contractKey','contractId',
         'personInCharge','project','company','bankAccount','contractNo','contractName','ipcNo','budgetNo',
-        'costType','contractType','contractDigitsV2','amount','remark','processPlatformPlan','processPaper',
+        'costType','contractType','contractDigitsV2','amount','amountEditGuard','remark','processPlatformPlan','processPaper',
         'processSettlement','processPaymentNo','processPlatformPayment',
         'updatedAt','updatedBy','updatedByUid','updatedByEmail'
       ]);
@@ -146,7 +161,7 @@ service cloud.firestore {
           && pendingPayment(request.resource.data) && blankAdminFields(request.resource.data)
           && safeStaffLookupCreate()))
         && (!request.resource.data.keys().hasAny(planFields()) || reviewOwner());
-      allow update: if approvedUser() && validPayment(request.resource.data) && safeIpcDocumentUpdate() && validContractDigitsV2Update()
+      allow update: if approvedUser() && validPayment(request.resource.data) && safeIpcDocumentUpdate() && validContractDigitsV2Update() && safeAmountEditGuard()
         && (adminUser()
           || (resource.data.paymentMonth == currentPaymentMonth()
               && pendingPayment(resource.data) && staffEditableFields())
@@ -352,5 +367,95 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if adminUser();
     }
+    // INSERT these match blocks and functions INSIDE the existing
+// match /databases/{database}/documents { ... } in CURRENT LIVE Rules.
+// Do NOT replace any existing Payment Rules. Requires existing approvedUser() and adminUser().
+// This file is a fragment, not a complete ruleset.
+// INSERT these match blocks and functions INSIDE the existing
+// match /databases/{database}/documents { ... } in CURRENT LIVE Rules.
+// Do NOT replace any existing Payment Rules. Requires existing approvedUser() and adminUser().
+// This file is a fragment, not a complete ruleset.
+function noelEnabled2026(){
+  return approvedUser();
+}
+function noelTreeData2026(d){
+  return d.keys().hasOnly(['name','style','color','updatedAt','decorations','gardenColors','representative','gardenStyles','gardenBases','gardenSides','gardenTops','gardenBackgrounds','gardenNames','gardenLights','gardenGarlands','gardenLightMode','gardenLightStrength','gardenBackgroundLevel'])
+    && d.get('decorations',[]) is list && d.get('decorations',[]).size() <= 300
+    && d.get('gardenColors',[]) is list && d.get('gardenColors',[]).size() <= 100
+    && d.get('gardenColors',[]).hasOnly(['pink','green','snow','cream','berry','lavender','mint','peach','pearl','navy','gold','matcha'])
+    && d.name is string && d.name.size() > 0 && d.name.size() <= 32
+    && d.get('representative',0) is int && d.get('representative',0) >= 0 && d.get('representative',0) < 100
+    && d.get('gardenNames',[]) is list && d.get('gardenNames',[]).size() <= 100
+    && d.get('gardenLights',[]) is list && d.get('gardenLights',[]).size() <= 100
+    && d.get('gardenLights',[]).hasOnly(['original','warmclassic','royalgold','candytwinkle','crystalfrost','pearlglow','retromulti','candlelight','stardust','off'])
+    && d.get('gardenGarlands',[]) is list && d.get('gardenGarlands',[]).size() <= 100
+    && d.get('gardenGarlands',[]).hasOnly(['none','pearl','tinsel','velvet','crystaldrops','cranberry','lace'])
+    && d.get('gardenLightMode',[]) is list && d.get('gardenLightMode',[]).size() <= 100
+    && d.get('gardenLightMode',[]).hasOnly(['twinkle','static','wave','pulse','sparkle'])
+    && d.get('gardenLightStrength',[]) is list && d.get('gardenLightStrength',[]).size() <= 100
+    && d.get('gardenLightStrength',[]).hasOnly(['medium','soft','bright'])
+    && d.get('gardenStyles',[]) is list && d.get('gardenStyles',[]).size() <= 100
+    && d.get('gardenStyles',[]).hasOnly(['pastel','chalet','celestial','kawaii','forest','doodle','watercolor','knitted','crystal'])
+    && d.style in ['pastel','chalet','celestial','kawaii','forest','doodle','watercolor','knitted','crystal'] && d.color in ['pink','green','snow','cream','berry','lavender','mint','peach','pearl','navy','gold','matcha']
+    && d.get('gardenBases',[]) is list && d.get('gardenBases',[]).size() <= 100
+    && d.get('gardenBases',[]).hasOnly(['default','basket','pot','snowmat','wood','velvet','fur','burlap','tin','porcelain','goldurn'])
+    && d.get('gardenSides',[]) is list && d.get('gardenSides',[]).size() <= 100
+    && d.get('gardenSides',[]).hasOnly(['none','gifts','fence','lantern','snowman','tiger','cat','deer','train','tinyvillage','giftstack','snowpair','sleighride','hearth','deerpair'])
+    && d.get('gardenTops',[]) is list && d.get('gardenTops',[]).size() <= 100
+    && d.get('gardenTops',[]).hasOnly(['star','bow','snowflake','none','angel','crown','crystalstar','longbow','crescent','diamondflake','bethlehem','moravian','sunburst','pearlstar','filigreestar','rubystar','aurorastar','cometstar','artdecostar','rosettestar','tiara','twinbells','lotusgem'])
+    && d.get('gardenBackgrounds',[]) is list && d.get('gardenBackgrounds',[]).size() <= 100
+    && d.get('gardenBackgrounds',[]).hasOnly(['none','snowforest','cabinroom','wintervillage','pastelstudio','royal','candyland','aurora','window','market','icepalace','vintagegold','royalvictorian','midnightforest','rosechampagne','winterwindow','candleroom','snowvillage','auroranight'])
+    && d.get('gardenBackgroundLevel',[]) is list && d.get('gardenBackgroundLevel',[]).size() <= 100
+    && d.get('gardenBackgroundLevel',[]).hasOnly(['medium','soft','focus'])
+    && d.updatedAt == request.time;
+}
+match /noelTreeConfig2026/settings {
+  allow get: if approvedUser();
+  allow create, update: if adminUser()
+    && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt == request.time;
+}
+match /noelTrees2026/{uid} {
+  allow get, list: if noelEnabled2026();
+  allow create, update: if noelEnabled2026() && request.auth.uid == uid && noelTreeData2026(request.resource.data);
+  match /gifts/{giftId} {
+    allow get, list: if noelEnabled2026();
+    allow create: if noelEnabled2026() && exists(/databases/$(database)/documents/noelTrees2026/$(uid))
+      && request.resource.data.keys().hasOnly(['kind','senderUid','sender','x','y','createdAt','page','zone','scale','rotation'])
+      && request.resource.data.senderUid == request.auth.uid
+      && request.resource.data.sender is string && request.resource.data.sender.size() <= 32
+      && request.resource.data.kind in ['bear','snow','gift','bow','star','bell','candy','heart','deer','cookie','sock','moon','flake','penguin','ball','candle','ball_gold','ball_emerald','ball_blue','ball_lilac','ball_rose','ball_pearl','ball_rainbow','bow_red','bow_gold','bow_mint','bow_lilac','gift_pink','gift_blue','gift_vintage','gift_gold','star_pink','star_ice','star_glow','heart_lilac','heart_gold','gem_aqua','gem_pink','gem_violet','pearl','crown','angel','spark','candycane','cane_mint','holly','santa','sleigh','polar','ice','cloud','snow_white','rabbit','cat_santa','capybara','duck_santa','frog','mushroom','boba','croissant','pizza','earth','camera','laptop','fish','strawberry','cupcake','macaron','lollipop','cocoa','ginger','pinecone','mitten','scarf','cabin','lantern','woodstar','snowglobe','clover','music','ribbon_blue','cash_green','cash_pink','cash_blue','money_bag','money_bag_red','gold_bar','gold_coin','cash_wings','red_envelope','pink_envelope','treasure','lucky_cat','diamond_ring','gold_ring','money_tree','wallet','credit_card','chart_up','lottery','lips_red','lips_pink','lips_wine','lipstick_red','lipstick_pink','perfume_pink','perfume_blue','handbag_pink','handbag_black','heel_pink','heel_red','nail_polish','mirror','compact','sunglasses','shopping','ribbon_long','princess_ice','princess_rose','princess_gold','princess_lilac','princess_mint','princess_ruby','mermaid_red','mermaid_purple','fairy_pink','fairy_blue','castle_pink','castle_ice','wand_pink','wand_gold','glass_slipper','dress_pink','dress_blue','dress_gold','mouse_bow','mouse_red','alien_blue','alien_pink','unicorn','carriage','butterfly_blue','butterfly_pink','butterfly_violet','butterfly_mint','butterfly_gold','rose_red','rose_pink','flower_blue','flower_white','flower_lilac','sunflower','tulip','bouquet','four_leaf','bee','ladybug','kitty_white','kitty_black','kitty_orange','kitty_gray','bunny_pink','bunny_white','puppy','panda','hamster','fox','koala','otter','chick','dinosaur','whale','octopus','paw','coffee','matcha_latte','wine','champagne','beer','cocktail','cake','donut','icecream','chocolate','cherry','peach_fruit','grapes','watermelon','sushi','ramen','hotpot','dumpling','burger','fries','fried_chicken','avocado','kiss_face','heart_eyes','laugh','cool_face','cry','party','poop','ghost','rocket','ufo','gamepad','headphones','airplane','car','beach','sun','rainbow_arc','love_letter','ribbon_heart','fire','trophy','medal','party_popper','balloon','tiger','white_tiger','dachshund','red_panda','seal','snow_owl','ice_flower','winter_star','satin_bow','cherry_bow','pink_cake','pink_shell','rose_charm','ribbon_pearl','planet_ring','comet','galaxy_moon','galaxy_crystal','evil_eye','galaxy_star','silver_flake','linen_bow','ivory_star','olive_branch','nutcracker','rocking_horse','angel_gold','double_bells','noel_wreath','vintage_bauble','ginger_house','peppermint','yule_log','stocking_embro','ginger_person','noel_cupcake','crystal_drop','jewel_star','gold_pendant','pearl_garland','glass_bell','ice_icicle','tiger_noel','cat_scarf','dachshund_noel','rabbit_deer','polar_bow','penguin_scarf']
+      && request.resource.data.x is number && request.resource.data.x >= 0 && request.resource.data.x <= 100
+      && request.resource.data.y is number && request.resource.data.y >= 0
+      && request.resource.data.get('zone','tree') in ['tree','ground']
+      && (request.resource.data.get('zone','tree') == 'ground' ? request.resource.data.y >= 86 && request.resource.data.y <= 97 : request.resource.data.y <= 82)
+      && request.resource.data.get('page',0) is int && request.resource.data.get('page',0) >= 0 && request.resource.data.get('page',0) < 100
+      && request.resource.data.get('scale',1) is number && request.resource.data.get('scale',1) >= 0.55 && request.resource.data.get('scale',1) <= 1.45
+      && request.resource.data.get('rotation',0) is number && request.resource.data.get('rotation',0) >= -180 && request.resource.data.get('rotation',0) <= 180
+      && request.resource.data.createdAt == request.time
+      && getAfter(/databases/$(database)/documents/noelTrees2026/$(uid)/wishes/$(giftId)).data.senderUid == request.auth.uid;
+    // Tree owner may rearrange or hide a received gift; its wish and sender stay immutable.
+    allow update: if noelEnabled2026() && request.auth.uid == uid
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x','y','hidden','updatedAt','page','zone','scale','rotation'])
+      && request.resource.data.x is number && request.resource.data.x >= 0 && request.resource.data.x <= 100
+      && request.resource.data.y is number && request.resource.data.y >= 0
+      && request.resource.data.get('zone','tree') in ['tree','ground']
+      && (request.resource.data.get('zone','tree') == 'ground' ? request.resource.data.y >= 86 && request.resource.data.y <= 97 : request.resource.data.y <= 82)
+      && request.resource.data.get('page',0) is int && request.resource.data.get('page',0) >= 0 && request.resource.data.get('page',0) < 100
+      && request.resource.data.get('scale',1) is number && request.resource.data.get('scale',1) >= 0.55 && request.resource.data.get('scale',1) <= 1.45
+      && request.resource.data.get('rotation',0) is number && request.resource.data.get('rotation',0) >= -180 && request.resource.data.get('rotation',0) <= 180
+      && request.resource.data.get('hidden',false) is bool
+      && request.resource.data.updatedAt == request.time;
+  }
+  match /wishes/{giftId} {
+    allow get, list: if noelEnabled2026() && request.auth.uid == uid
+      && request.time >= timestamp.date(2026,12,22) + duration.value(17,'h');
+    allow create: if noelEnabled2026() && request.resource.data.keys().hasOnly(['senderUid','message','createdAt'])
+      && request.resource.data.senderUid == request.auth.uid
+      && request.resource.data.message is string && request.resource.data.message.size() <= 160
+      && request.resource.data.createdAt == request.time
+      && getAfter(/databases/$(database)/documents/noelTrees2026/$(uid)/gifts/$(giftId)).data.senderUid == request.auth.uid;
+  }
+}
   }
 }
