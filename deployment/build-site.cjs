@@ -823,9 +823,9 @@ document.getElementById("ccSyncNextProjectReadOnly")
    const oneApprovalBefore2="          const pilot=await ccGoogleSyncRunOriginalManually();";
    if(!text.includes(oneApprovalBefore2))throw Error('Single Admin confirmation anchor 2 moved');
    text=text.replace(oneApprovalBefore2,"          const pilot=await ccGoogleSyncRunOriginalManually({preApprovedByBatch:\n            result.mode==='BATCH_ATTEMPTED'&&result.approved===true});");
-   const oneApprovalBefore3="          return confirm('Đồng bộ '+review.readyProjects.length+\n            ' dự án đã được máy chủ cấp phép tháng '+month+";
-   if(!text.includes(oneApprovalBefore3))throw Error('Single Admin confirmation anchor 3 moved');
-   // Shared Admin panel replaces this confirmation with old/new correction details.
+   if(!text.includes('return confirm(formatMonthlySyncApproval({month,review,targets}));'))
+     throw Error('Single Admin shared confirmation missing');
+   // The shared formatter displays old/new correction details.
 
 
    // and a single Cash Control month JSON. Legacy technical tools remain
