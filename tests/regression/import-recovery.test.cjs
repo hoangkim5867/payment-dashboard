@@ -93,13 +93,13 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  const ref=await ctx.paymentCreatedContractRef(data),alias=await ctx.paymentCreatedContractRef({...data,contractNo:'c new 001'});
  assert.equal(ref.id,alias.id);assert.match(ref.id,/^payment-new-[0-9a-f]{64}$/);
  const master=ctx.buildPaymentCreatedContract(data);assert.equal(master.source,'payment_excel_paste');assert.equal(master.createdByUid,'staff');assert.equal(master.contractReviewed,undefined);
+ ctx.updatePaymentReviewFromContractCache=()=>{};
  const pay=await ctx.ncWritePayment(ref,{...data,contractId:ref.id});assert.equal(docs.get(pay.path).contractId,ref.id);assert.equal(docs.get(ref.path).company,'Supplier');assert.equal(records.length,2);
  await assert.rejects(()=>ctx.ncWritePayment(ref,{...data,contractId:ref.id}),/already exists/);assert.equal(records.length,2);
  assert.throws(()=>ctx.ncValidate({...data,contractNo:'c new 001'}),/already exists/);
 });
-test('Contract Master pending review fingerprint changes only when material information changes',()=>{
- const html=fs.readFileSync(path.join(__dirname,'../../site/contract-master.html'),'utf8'),start=html.indexOf('function contractReviewFingerprint('),end=html.indexOf('function updateContractReviewLabels()',start);
- const ctx={};vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+test('Contract Master pending review fingerprint changes only when material information changes',async()=>{
+ const ctx=await import('../../site/assets/js/payment-review-order.mjs');
  const row={id:'payment-new-a',source:'payment_excel_paste',project:'EATON',contractNo:'C1',bankAccount:'123',personInCharge:'Staff'};
  assert.equal(ctx.contractReviewState(row),'pending');assert.equal(ctx.contractReviewState({...row,id:'old'}),'');
  const checked={...row,contractReviewed:true,contractReviewFingerprint:ctx.contractReviewFingerprint(row)};
