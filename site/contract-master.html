@@ -743,6 +743,7 @@
 
         </select>
         <select id="contractReviewFilter" aria-label="Contract review"><option value="">Tất cả kiểm tra</option><option value="pending">Chưa kiểm tra</option><option value="reviewed">Đã kiểm tra</option></select>
+        <button id="contractReviewNotice" type="button" class="btn-gray" hidden style="display:none;font-size:12px;white-space:normal" aria-live="polite"></button>
 
         <button
             class="btn-gray"
@@ -1216,6 +1217,7 @@
 
 
 <script type="module">
+import {contractReviewFingerprint,contractNeedsClassification,contractReviewState,countPendingContracts} from "./assets/js/payment-review-order.mjs";
 
 
 /* =====================================================
@@ -4857,17 +4859,19 @@ function contractReviewText(key){
     const labels={all:["Tất cả kiểm tra","全部核对状态","All review statuses"],pending:["Chưa kiểm tra","待核对","Pending review"],classification:["Chờ phân loại","待分类","Pending classification"],classifyFirst:["Hãy sửa loại chi phí và loại hợp đồng trước khi xác nhận.","请先修改费用类别和合同类型，再确认核对。","Set the cost and contract type before confirming review."],reviewed:["Đã kiểm tra","已核对","Reviewed"],action:["Xác nhận đã kiểm tra","确认已核对","Confirm reviewed"],confirm:["Đã đối chiếu thông tin hợp đồng với hồ sơ thực tế?","已按实际合同资料核对信息？","Have you checked this contract against the original documents?"],changed:["Hợp đồng vừa thay đổi. Hãy làm mới và kiểm tra lại.","合同已更改，请刷新后重新核对。","Contract changed. Refresh and review again."]};
     return labels[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
 }
-function contractReviewFingerprint(item){return JSON.stringify(["project","contractNo","company","bankAccount","contractName","costType","contractType"].map(k=>String(item[k]||"")));}
-function contractNeedsClassification(item){return /^其他\s*\/\s*待分类$/.test(String(item.costType||"").trim());}
-function contractReviewState(item){
-    if(!String(item.id||"").startsWith("payment-new-")||item.source!=="payment_excel_paste")return "";
-    if(contractNeedsClassification(item))return "pending";
-    return item.contractReviewed===true&&item.contractReviewFingerprint===contractReviewFingerprint(item)?"reviewed":"pending";
-}
 function updateContractReviewLabels(){
     const filter=document.getElementById("contractReviewFilter");
     ["all","pending","reviewed"].forEach((key,i)=>filter.options[i].textContent=contractReviewText(key));
-    filter.options[1].textContent+=" ("+allContracts.filter(x=>contractReviewState(x)==="pending").length+")";
+    const count=countPendingContracts(allContracts);
+    filter.options[1].textContent+=" ("+count+")";
+    const notice=document.getElementById("contractReviewNotice");
+    const allowed=!!currentAdminUser&&isAdminProfile(currentAdminProfile);
+    notice.hidden=!allowed;notice.style.display=allowed?"inline-flex":"none";
+    notice.textContent=allowed?contractReviewText("pending")+" ("+count+") ›":"";
+    notice.style.color=count>0?"#92400e":"";
+    notice.style.background=count>0?"#fff4dc":"";
+    notice.style.borderColor=count>0?"#e7bd76":"";
+
 }
 async function confirmContractReview(id,button){
     if(!currentAdminUser||!isAdminProfile(currentAdminProfile))return;
@@ -4891,6 +4895,16 @@ async function confirmContractReview(id,button){
     }catch(error){alert(error.message);}
     finally{button.disabled=false;}
 }
+function showPendingContractReviews(){
+    if(!currentAdminUser||!isAdminProfile(currentAdminProfile))return;
+    switchMasterView("contracts");
+    searchInput.value="";projectFilter.value="";statusFilter.value="";
+    Object.keys(contractValueFilters).forEach(key=>delete contractValueFilters[key]);
+    closeContractFilterPopup();updateContractFilterIndicators();
+    document.getElementById("contractReviewFilter").value="pending";
+    renderContracts();
+}
+document.getElementById("contractReviewNotice").addEventListener("click",showPendingContractReviews);
 document.getElementById("contractReviewFilter").addEventListener("change",renderContracts);
 
 function renderContracts(){
@@ -5147,7 +5161,7 @@ function renderContracts(){
                 >
                     Edit
                 </button>
-                ${contractReviewState(item)==="pending"?`<button type="button" class="btn-gray contract-review-btn" data-id="${escapeHTML(item.id)}">${escapeHTML(contractReviewText("action"))}</button>`:""}
+                ${contractReviewState(item)==="pending"?`<span style="display:inline-block;font-size:11px;color:#92400e;background:#fff4dc;border:1px solid #e7bd76;border-radius:5px;padding:3px 6px;margin:2px 0">${escapeHTML(contractReviewText(contractNeedsClassification(item)?"classification":"pending"))}</span><button type="button" class="btn-gray contract-review-btn" data-id="${escapeHTML(item.id)}">${escapeHTML(contractReviewText("action"))}</button>`:contractReviewState(item)==="reviewed"?`<span style="display:inline-block;font-size:11px;color:#17613a;background:#e8f5ec;border-radius:5px;padding:3px 6px;margin:2px 0">${escapeHTML(contractReviewText("reviewed"))}</span>`:""}
 
                 <button
                     class="btn-gray toggle-btn"
@@ -6647,6 +6661,7 @@ function resetSessionData(){
     mepPaymentsLoaded = false;
     mepPaymentsLoading = false;
     authUserBox.hidden = true;
+    updateContractReviewLabels();
 }
 
 async function authorizeAdmin(user){
@@ -6683,6 +6698,7 @@ async function authorizeAdmin(user){
     authOverlay.hidden = true;
 
     await loadContracts();
+    if(new URLSearchParams(location.search).get("review")==="pending")showPendingContractReviews();
 }
 
 authForm.addEventListener("submit",async event => {
