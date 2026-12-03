@@ -1632,12 +1632,13 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
         <div id="paymentCount" class="count">
             Đang tải dữ liệu...
         </div>
-        <button id="paymentContractReviewNotice" type="button" class="btn-gray" hidden style="display:none;margin-top:6px;font-size:12px;max-width:100%;white-space:normal" aria-live="polite"></button>
 
     </div>
 
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+
+        <button id="paymentContractReviewNotice" type="button" class="btn-gray" hidden style="display:none!important;margin:0;font-size:12px;max-width:100%;white-space:normal" aria-live="polite"></button>
 
         <button
             class="btn-batch"
@@ -7356,15 +7357,18 @@ function renderPaymentContractReviewNotice(){
     const button=document.getElementById("paymentContractReviewNotice");
     if(!button)return;
     const allowed=isAdmin()&&paymentReviewSessionUid===currentAuthUser?.uid;
-    button.hidden=!allowed;
-    button.style.display=allowed?"inline-flex":"none";
-    if(!allowed){button.textContent="";return;}
-    const labels=currentLanguage==="zh"?["合同待核对","核对新合同"]:currentLanguage==="en"?["Contracts pending review","Review new contracts"]:["Hợp đồng chờ kiểm tra","Kiểm tra hợp đồng mới"];
     const known=paymentReviewCount!==null;
-    button.textContent=(known?labels[0]+" ("+paymentReviewCount+(paymentReviewTruncated?"+":"")+")":labels[1])+" ›";
-    button.style.color=known&&paymentReviewCount>0?"#92400e":"";
-    button.style.background=known&&paymentReviewCount>0?"#fff4dc":"";
-    button.style.borderColor=known&&paymentReviewCount>0?"#e7bd76":"";
+    const visible=allowed&&(!known||paymentReviewTruncated||paymentReviewCount>0);
+    button.hidden=!visible;
+    button.style.setProperty("display",visible?"inline-flex":"none","important");
+    if(!visible){button.textContent="";return;}
+    const labels=currentLanguage==="zh"?["合同待核对","核对新合同"]:currentLanguage==="en"?["Contracts pending review","Review new contracts"]:["Hợp đồng chờ kiểm tra","Kiểm tra hợp đồng mới"];
+    const positive=known&&paymentReviewCount>0;
+    button.textContent=(positive?labels[0]+" ("+paymentReviewCount+(paymentReviewTruncated?"+":"")+")":labels[1])+" ›";
+    for(const [prop,value] of [["color","#92400e"],["background","#fff4dc"],["border-color","#e7bd76"]]){
+        if(positive)button.style.setProperty(prop,value,"important");
+        else button.style.removeProperty(prop);
+    }
 }
 function resetPaymentContractReviewSession(uid){
     paymentReviewGeneration++;
@@ -33304,6 +33308,8 @@ function buildDataFirstLayout(){
 
 
     [
+        /* Admin review shortcut: outside the hidden title, before primary actions. */
+        document.getElementById("paymentContractReviewNotice"),
         /* Primary */
         addBtn,
         /* Import / export */
