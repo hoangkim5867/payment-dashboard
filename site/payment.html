@@ -4095,7 +4095,7 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
-import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder} from "./assets/js/payment-review-order.mjs";
+import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
@@ -7399,14 +7399,27 @@ async function refreshPaymentContractReviewNotice(){
     if(paymentReviewRequest)return paymentReviewRequest;
     const uid=currentAuthUser.uid,generation=++paymentReviewGeneration;
     const stillCurrent=()=>isAdmin()&&currentAuthUser?.uid===uid&&paymentReviewSessionUid===uid&&generation===paymentReviewGeneration;
-    // Count the complete Payment-created candidate set, never a truncated prefix.
-    // One scoped server query at Admin sign-in or manual refresh; no listener or polling.
+    // Fast aggregate only after Admin has verified the migration under strict Rules.
+    // Otherwise keep the exact legacy source scan. No Staff reads, polling or listeners.
     const request=(async()=>{
         try{
-            const snapshot=await getDocsFromServer(query(contractsRef,where("source","==","payment_excel_paste")));
+            let ready=false;
+            try{
+                const marker=await getDocFromServer(doc(db,"systemConfig",CONTRACT_REVIEW_INDEX_MARKER));
+                ready=marker.exists()&&contractReviewIndexReady(marker.data());
+            }catch(error){console.warn("Review index marker unavailable; using exact scan",error);}
             if(!stillCurrent())return;
-            const rows=[];snapshot.forEach(doc=>rows.push({...doc.data(),id:doc.id}));
-            paymentReviewCount=countPendingContracts(rows);
+            if(ready){
+                const aggregate=await getCountFromServer(query(contractsRef,where("contractReviewPending","==",true)));
+                if(!stillCurrent())return;
+                paymentReviewCount=aggregate.data().count;
+                if(!Number.isSafeInteger(paymentReviewCount)||paymentReviewCount<0)throw Error("Invalid contract review count");
+            }else{
+                const snapshot=await getDocsFromServer(query(contractsRef,where("source","==","payment_excel_paste")));
+                if(!stillCurrent())return;
+                const rows=[];snapshot.forEach(doc=>rows.push({...doc.data(),id:doc.id}));
+                paymentReviewCount=countPendingContracts(rows);
+            }
             paymentReviewError=false;
         }catch(error){
             if(!stillCurrent())return;
@@ -20196,9 +20209,9 @@ async function paymentCreatedContractRef(data){
     return doc(contractsRef,id);
 }
 function buildPaymentCreatedContract(data){
-    // Staff rules currently allow this existing Payment sync provenance and
-    // field set only. Manual payment itself retains source:web.
-    return {personInCharge:normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")?data.personInCharge:"",project:data.project||"",company:data.company||"",bankAccount:data.bankAccount||"",contractNo:data.contractNo||"",contractName:data.contractName||"",costType:data.costType||"",contractType:data.contractType||"",status:"Active",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),source:"payment_excel_paste",createdBy:currentOperatorName||"",createdByUid:currentAuthUser?.uid||""};
+    // Transition Rules must be published before deploying this writer.
+    // Manual payment itself retains source:web.
+    return {personInCharge:normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")?data.personInCharge:"",project:data.project||"",company:data.company||"",bankAccount:data.bankAccount||"",contractNo:data.contractNo||"",contractName:data.contractName||"",costType:data.costType||"",contractType:data.contractType||"",status:"Active",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),source:"payment_excel_paste",createdBy:currentOperatorName||"",createdByUid:currentAuthUser?.uid||"",contractReviewPending:true};
 }
 async function ncPrepare(data){
     // Server refresh only at Save, scoped to project spellings already known
@@ -26269,6 +26282,7 @@ async function syncImportedPaymentsToContracts(validRows){
                             ].includes(field)
                     );
 
+                Object.assign(patch,contractReviewPatch({...old,id:existing.id},patch));
                 await updateDoc(
                     doc(
                         db,
