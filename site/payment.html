@@ -10664,7 +10664,9 @@ function activityActionLabel(action){
             CANCEL:"Hủy khoản thanh toán",
             PASSWORD_CHANGE:"Đổi mật khẩu",
             EXPORT_EXCEL:"Xuất Excel",
-            PLAN_REVIEW_COMMIT:"Chốt kế hoạch → Payment"
+            PLAN_REVIEW_COMMIT:"Chốt kế hoạch → Payment",
+            IMPORT_PARTIAL:"Import cần kiểm tra",
+            IMPORT_POST_SAVE_WARNING:"Đã import – Cần kiểm tra"
         },
         en:{
             ADD:"Add payment",
@@ -10677,7 +10679,9 @@ function activityActionLabel(action){
             CANCEL:"Cancel payment",
             PASSWORD_CHANGE:"Change password",
             EXPORT_EXCEL:"Export Excel",
-            PLAN_REVIEW_COMMIT:"Plan Review → Payment"
+            PLAN_REVIEW_COMMIT:"Plan Review → Payment",
+            IMPORT_PARTIAL:"Import needs review",
+            IMPORT_POST_SAVE_WARNING:"Imported – Needs review"
         },
         zh:{
             ADD:"新增付款",
@@ -10690,7 +10694,9 @@ function activityActionLabel(action){
             CANCEL:"取消付款",
             PASSWORD_CHANGE:"修改密码",
             EXPORT_EXCEL:"导出 Excel",
-            PLAN_REVIEW_COMMIT:"计划审核 → Payment"
+            PLAN_REVIEW_COMMIT:"计划审核 → Payment",
+            IMPORT_PARTIAL:"导入待核查",
+            IMPORT_POST_SAVE_WARNING:"已导入 – 待核查"
         }
     };
 
@@ -10731,6 +10737,24 @@ function activityFieldLabel(field){
 function activityDetailText(item){
     const detail = String(item?.detail || "").trim();
     if(!detail) return "";
+
+    const importAction = String(item?.action || "").toUpperCase();
+    if(["IMPORT_PARTIAL","IMPORT_POST_SAVE_WARNING"].includes(importAction)){
+        const saved = detail.match(/(?:^|;\s*)committed=(\d+)/)?.[1];
+        const total = detail.match(/(?:^|;\s*)total=(\d+)/)?.[1];
+        const stage = detail.match(/(?:^|;\s*)stage=([a-z_]+)/)?.[1];
+        const lang = ["vi","zh","en"].includes(currentLanguage) ? currentLanguage : "vi";
+        const stages = {
+            vi:{payment:"Lưu Payment",local:"Cập nhật trạng thái cục bộ",audit:"Ghi lịch sử",vendor:"Đồng bộ nhà cung cấp",contract:"Đồng bộ Contract Master",refresh:"Tải lại Payment",ui:"Cập nhật giao diện"},
+            en:{payment:"Save Payment",local:"Local status",audit:"Activity log",vendor:"Vendor sync",contract:"Contract Master sync",refresh:"Refresh Payment",ui:"Update interface"},
+            zh:{payment:"保存付款",local:"更新本地状态",audit:"记录操作日志",vendor:"同步供应商",contract:"同步合同台账",refresh:"刷新付款列表",ui:"更新界面"}
+        };
+        const count = saved == null ? "" : total == null ? saved : saved + "/" + total;
+        const step = stages[lang][stage];
+        if(lang==="zh") return (count ? "已保存 "+count+" 笔付款。" : "请核查付款。") + (step ? " 待核查："+step+"。" : " 请核查导入结果。");
+        if(lang==="en") return (count ? "Saved "+count+" payment rows." : "Check payment records.") + (step ? " Review: "+step+"." : " Verify import result.");
+        return (count ? "Đã lưu "+count+" hồ sơ thanh toán." : "Cần kiểm tra hồ sơ thanh toán.") + (step ? " Cần kiểm tra: "+step+"." : " Cần đối chiếu kết quả import.");
+    }
 
     if(String(item?.action || "").toUpperCase() === "PLAN_REVIEW_COMMIT"){
         try{
@@ -11030,15 +11054,16 @@ function activityLogRowsHTML(logs){
             const actionCode=String(item.action || "").toUpperCase();
             const isExcelExport = actionCode === "EXPORT_EXCEL";
             const isPlanReviewCommit = actionCode === "PLAN_REVIEW_COMMIT";
+            const isImportSummary = ["IMPORT_PARTIAL","IMPORT_POST_SAVE_WARNING"].includes(actionCode);
 
             return `
                 <div class="audit-row">
                     <div>${escapeHTML(safeTimestampText(item.createdAt))}</div>
                     <div class="audit-action">${escapeHTML(label || "")}</div>
                     <div>${escapeHTML(item.operator || "—")}</div>
-                    <div class="audit-detail">
+                    <div class="audit-detail"${isImportSummary ? ` title="${escapeHTML(item.detail || "")}"` : ""}>
                         ${
-                            (isExcelExport || isPlanReviewCommit)
+                            (isExcelExport || isPlanReviewCommit || isImportSummary)
                                 ? ""
                                 : `
                                     <strong>${escapeHTML(item.company || "")}</strong>
@@ -26112,6 +26137,7 @@ confirmExcelImportBtn.addEventListener(
                 .slice(2,8);
 
         let committedImportRows = 0;
+        let importStage = "payment";
 
         try{
 
@@ -26178,8 +26204,10 @@ confirmExcelImportBtn.addEventListener(
                     }
                 );
 
+                importStage = "payment";
                 await batch.commit();
                 committedImportRows += chunk.length;
+                importStage = "local";
                 lastImportBatchId = importBatchId;
                 localStorage.setItem("paymentHistoryLastImportBatchId",importBatchId);
                 updateUndoImportButton();
@@ -26191,6 +26219,7 @@ confirmExcelImportBtn.addEventListener(
                inside the chunk loop, so an import over 400 rows duplicated
                audit entries.
             */
+            importStage = "audit";
             for(const entry of importAuditEntries){
                 await logActivity(
                     "ADD",
@@ -26205,6 +26234,7 @@ confirmExcelImportBtn.addEventListener(
                Auto-save Vendor Master from imported MEP rows.
                Company + Bank from Excel become reusable for manual MEP entry.
             */
+            importStage = "vendor";
             const importedMEPVendors =
                 validRows
                     .map(item => item.data)
@@ -26229,12 +26259,14 @@ confirmExcelImportBtn.addEventListener(
                Auto-sync normal contract rows into Contract Master.
                Payment-only fields are never copied.
             */
+            importStage = "contract";
             const contractSyncResult =
                 await syncImportedPaymentsToContracts(
                     validRows
                 );
 
 
+            importStage = "local";
             lastImportBatchId =
                 importBatchId;
 
@@ -26245,6 +26277,15 @@ confirmExcelImportBtn.addEventListener(
 
             updateUndoImportButton();
 
+            importStage = "ui";
+            excelPasteArea.value = "";
+            excelImportRows = [];
+            closeExcelPasteImportModal();
+
+            importStage = "refresh";
+            await loadPayments();
+
+            importStage = "ui";
             alert(
                 "✅ " +
                 t(
@@ -26265,12 +26306,6 @@ confirmExcelImportBtn.addEventListener(
                 )
             );
 
-            excelPasteArea.value = "";
-            excelImportRows = [];
-
-            closeExcelPasteImportModal();
-
-            await loadPayments();
 
         }catch(error){
 
@@ -26280,17 +26315,40 @@ confirmExcelImportBtn.addEventListener(
             );
 
             if(committedImportRows){
-                await logActivity("IMPORT_PARTIAL",{paymentMonth:importDefaultMonth.value || CURRENT_MONTH},
-                    "Batch="+importBatchId+"; committed="+committedImportRows);
-                try{ await loadPayments(); }catch(refreshError){ console.warn("PARTIAL IMPORT REFRESH",refreshError); }
-                updateUndoImportButton();
+                const allSaved = committedImportRows === validRows.length;
+                const failureStage = importStage;
+                const errorCode = String(error?.code || "unknown").replace(/[^a-zA-Z0-9_\/-]/g,"").slice(0,100);
+                // Committed rows must never be presented as a failed save or left
+                // in a retryable preview. The existing Undo Last Import remains available.
+                lastImportBatchId = importBatchId;
+                try{ localStorage.setItem("paymentHistoryLastImportBatchId",importBatchId); }catch(storageError){ console.warn("IMPORT RECOVERY STORAGE",storageError); }
+                excelPasteArea.value = "";
+                excelImportRows = [];
+                try{ closeExcelPasteImportModal(); }catch(uiError){ console.warn("IMPORT RECOVERY UI",uiError); }
+                try{ updateUndoImportButton(); }catch(uiError){ console.warn("IMPORT RECOVERY UNDO",uiError); }
+                try{
+                    await logActivity(allSaved ? "IMPORT_POST_SAVE_WARNING" : "IMPORT_PARTIAL",
+                        {paymentMonth:importDefaultMonth.value || CURRENT_MONTH},
+                        "Batch="+importBatchId+"; committed="+committedImportRows+"; total="+validRows.length+"; stage="+failureStage+"; code="+errorCode);
+                }catch(logError){ console.warn("IMPORT RECOVERY LOG",logError); }
+                if(failureStage !== "refresh"){
+                    try{ await loadPayments(); }catch(refreshError){ console.warn("IMPORT RECOVERY REFRESH",refreshError); }
+                }
+                const recovery = allSaved
+                    ? (currentLanguage === "zh"
+                        ? "已成功保存全部 "+committedImportRows+" 笔付款。后续处理有异常，请勿重复导入。请联系管理员核查。"
+                        : currentLanguage === "en"
+                            ? "All "+committedImportRows+" payment rows were saved. A follow-up step needs review. Do not import again; contact Admin."
+                            : "Đã lưu đủ "+committedImportRows+"/"+validRows.length+" hồ sơ thanh toán. Bước xử lý sau khi lưu cần kiểm tra. KHÔNG import lại. Vui lòng báo Admin.")
+                    : (currentLanguage === "zh"
+                        ? "已保存 "+committedImportRows+"/"+validRows.length+" 行。请先撤销最近导入并核查，再重试。"
+                        : currentLanguage === "en"
+                            ? "Saved "+committedImportRows+" rows out of "+validRows.length+". Undo Last Import and verify before retrying."
+                            : "Đã lưu "+committedImportRows+"/"+validRows.length+" hồ sơ. Không import lại toàn bộ. Hãy hoàn tác import gần nhất và kiểm tra trước khi thử lại.");
+                alert("⚠ " + recovery);
+            }else{
+                alert("❌ " + error.message);
             }
-            const recovery = !committedImportRows ? "" : currentLanguage === "zh"
-                ? "\n已保存 "+committedImportRows+" 行。请先撤销最近导入，再重试。"
-                : currentLanguage === "en"
-                    ? "\nSaved "+committedImportRows+" rows. Undo Last Import before retrying."
-                    : "\nĐã lưu "+committedImportRows+" dòng. Dùng Hoàn tác import gần nhất trước khi thử lại.";
-            alert("❌ " + error.message + recovery);
 
         }finally{
 
