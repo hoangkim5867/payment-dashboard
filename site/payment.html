@@ -20254,7 +20254,8 @@ function editMasterCopy(key){
         incomplete:["Thông tin hợp đồng chưa đầy đủ. Kiểm tra hồ sơ gốc và bổ sung trong Contract Master trước.","合同资料不完整，请核对原始资料并先补录合同台账。","Contract details are incomplete. Verify the original documents and add the master first."],
         ambiguous:["Có nhiều hợp đồng cùng mã. Kiểm tra Contract Master trước khi tiếp tục.","存在多个相同合同编号，请先核对合同台账。","Multiple matching contracts exist. Review Contract Master first."],
         restored:["Đã bổ sung hợp đồng chờ kiểm tra. Có thể lưu chỉnh sửa Payment hiện tại.","已补录待核对合同，可保存当前付款修改。","Contract restored for review. You can save this Payment edit."],
-        found:["Hợp đồng đã có trong Contract Master. Đã cập nhật danh sách để chọn lại.","合同台账已有该合同，已更新选项。","Contract already exists. The selection has been refreshed."]
+        found:["Hợp đồng đã có trong Contract Master. Đã cập nhật danh sách để chọn lại.","合同台账已有该合同，已更新选项。","Contract already exists. The selection has been refreshed."],
+        changed:["Contract Master đã thay đổi kể từ lúc xem trước. Hãy làm mới và xem trước lại; không nhập lại hồ sơ đã lưu.","合同台账自预览后已变更，请刷新并重新预览；不要重复导入已保存的付款。","Contract Master changed after preview. Refresh and preview again; do not re-import saved rows."]
     };
     return labels[key][currentLanguage==="zh"?1:currentLanguage==="en"?2:0];
 }
@@ -20288,13 +20289,15 @@ function setMissingEditMasterUI(saved,ambiguous=false){
     warning.hidden=!saved&&!ambiguous;
     warning.textContent=ambiguous?editMasterCopy("ambiguous"):saved?editMasterCopy("missing"):"";
     btn.hidden=!saved||ambiguous||!isAdmin();
+    warning.style.display=warning.hidden?"none":"block";
+    btn.style.display=btn.hidden?"none":"";
     btn.textContent=editMasterCopy("repair");
 }
 async function repairMissingPaymentContract(){
     if(!isAdmin()||!editingId)return;
     const saved=editSavedContract(formProject.value,formContractNo.value);
     if(!saved)return;
-    const id=saved.id,uid=currentAuthUser.uid;
+    const id=saved.id,uid=currentAuthUser.uid,baseline=editingUpdatedAtAtOpen;
     const btn=document.getElementById("repairPaymentContractBtn");
     if(btn.disabled)return;
     const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType"];
@@ -20314,7 +20317,7 @@ async function repairMissingPaymentContract(){
         const result=await runTransaction(db,async tx=>{
             const livePayment=await tx.get(doc(paymentsRef,id));
             const master=await tx.get(ref);
-            if(!livePayment.exists()||!unchanged(livePayment.data())||isPaymentWorkflowLocked(livePayment.data())||!sameTimestamp(livePayment.data().updatedAt,editingUpdatedAtAtOpen))throw Error(t("conflictEdit"));
+            if(!current()||!livePayment.exists()||!unchanged(livePayment.data())||isPaymentWorkflowLocked(livePayment.data())||!sameTimestamp(livePayment.data().updatedAt,baseline))throw Error(t("conflictEdit"));
             if(master.exists()){
                 if(paymentContractKey(master.data().project,master.data().contractNo)!==paymentContractKey(saved.project,saved.contractNo))throw Error(editMasterCopy("ambiguous"));
                 return {row:{id:ref.id,...master.data()},created:false};
@@ -20642,8 +20645,8 @@ savePaymentBtn.addEventListener(
             isMEPPayment
                 ? ""
                 : contractKey(
-                    project,
-                    contractNo
+                    contract.project,
+                    contract.contractNo
                 );
 
         const resolvedMEPVendor =
@@ -26229,6 +26232,7 @@ async function commitAtomicExcelChunk(chunk,masterMap,importBatchId){
     });
     for(const group of groups.values()){
         if(group.known?.ambiguous)throw Error(editMasterCopy("ambiguous"));
+        if(group.data.contractId&&group.known?.id!==group.data.contractId)throw Error(editMasterCopy("changed"));
         group.ref=group.known?doc(contractsRef,group.known.id):await paymentCreatedContractRef(group.data);
     }
     const writePayments=(writer,linked)=>{
@@ -26271,6 +26275,10 @@ async function commitAtomicExcelChunk(chunk,masterMap,importBatchId){
             }
             const old=snapshot.data();
             if(paymentContractKey(old.project,old.contractNo)!==key)throw Error(editMasterCopy("ambiguous"));
+            // A different supplier/account/name after preview is not a safe relink.
+            for(const field of ["company","bankAccount","contractName"]){
+                if(normalize(old[field])&&normalize(data[field])&&normalize(old[field])!==normalize(data[field]))throw Error(editMasterCopy("changed"));
+            }
             const patch={};
             if(normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")&&normalize(data.personInCharge)!==normalize(old.personInCharge))patch.personInCharge=data.personInCharge;
             for(const field of ["company","bankAccount","contractName","costType","contractType"]){
