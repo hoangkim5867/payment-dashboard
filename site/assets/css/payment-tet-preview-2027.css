@@ -16,7 +16,7 @@ html[data-theme="tet2027"]{
  --tet-head-bg:#88070f;--tet-red:#a20b20;--tet-gold:#dca44c;
  --tet-card:#fff5e2;--tet-card-edge:#e0b877;--tet-card-radius:9px;
  --tet-border-style:solid;--tet-total-bg:linear-gradient(115deg,#8d0b17,#a90e22);
- --tet-footer-bg:#a40e21;--tet-footer-h:100px;
+ --tet-footer-bg:repeating-radial-gradient(ellipse at 50% 190%,#a40e21 0 13px,#e6b85b 14px 15px,#b71c2c 16px 24px);--tet-footer-h:100px;
  --tet-header-h:clamp(86px,6.72vw,144px);
  --tet-footer-center-w:calc(var(--tet-footer-h) * 4.03);
 }
@@ -103,7 +103,7 @@ html[data-theme="tet2027"] body #paymentTable#paymentTable thead th,html[data-th
 /* Real, content-sized totals. Crop only the central art; baked empty label shapes never show. */
 html[data-theme="tet2027"] body #paymentLiveTotalBar#paymentLiveTotalBar{position:fixed!important;inset:auto 0 18px 0!important;box-sizing:border-box!important;height:var(--tet-footer-h)!important;min-height:var(--tet-footer-h)!important;display:flex;align-items:flex-end!important;justify-content:space-between!important;gap:8px!important;padding:0 14px 13px!important;margin:0!important;isolation:isolate;background:linear-gradient(180deg,transparent 0 65%,#a10c20 65% 100%)!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;transform:none!important;z-index:99998!important;pointer-events:none}
 html[data-theme="tet2027"] body #paymentLiveTotalBar[hidden]{display:none!important}
-html[data-theme="tet2027"] body #paymentLiveTotalBar::before{content:"";position:absolute;inset:auto 0 0;height:31%;z-index:-2;background:var(--tet-footer) center bottom/auto var(--tet-footer-h) repeat-x,var(--tet-footer-bg);pointer-events:none}
+html[data-theme="tet2027"] body #paymentLiveTotalBar::before{content:"";position:absolute;inset:auto 0 0;height:31%;z-index:-2;background:var(--tet-footer-bg);border-top:1px solid var(--tet-gold);pointer-events:none}
 html[data-theme="tet2027"] body #paymentLiveTotalBar::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(52%,var(--tet-footer-center-w));height:100%;z-index:-1;background:var(--tet-footer) center bottom/auto 100% no-repeat;mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent),linear-gradient(to bottom,transparent,#000 15%);mask-composite:intersect;pointer-events:none}
 html[data-theme="tet2027"] body #paymentLiveTotalBar :is(.payment-live-total-left,.payment-live-total-right){position:relative!important;inset:auto!important;transform:none!important;display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;gap:6px!important;width:max-content!important;min-width:0!important;max-width:48%!important;min-height:30px!important;height:30px!important;box-sizing:border-box!important;padding:3px 10px!important;margin:0!important;border:1px solid var(--tet-gold)!important;border-radius:999px!important;outline:1px var(--tet-border-style) #e5b667;outline-offset:-3px;background:#fff5df!important;box-shadow:0 1px 3px #77112132!important;color:#52332b!important;white-space:nowrap!important;pointer-events:auto}
 html[data-theme="tet2027"] body #paymentLiveTotalBar .payment-live-total-right{margin-left:auto!important;gap:11px!important}
@@ -131,6 +131,8 @@ html[data-theme="tet2027"] body #paymentLiveTotalBar .amount-selection-status{po
  html[data-theme="tet2027"] body .data-first-summary>.summary-card{grid-row:auto!important;--kpi-art-w:30px}
  html[data-theme="tet2027"] body .data-first-summary>.data-first-filter-panel{grid-row:3!important}
  html[data-theme="tet2027"] body #paymentLiveTotalBar .payment-live-total-item.actual{display:none!important}
- html[data-theme="tet2027"] body #paymentLiveTotalBar :is(.payment-live-total-left,.payment-live-total-right){padding:2px 6px!important;max-width:53%!important;gap:3px!important}
+ html[data-theme="tet2027"] body #paymentLiveTotalBar #paymentLivePlanValue{font-size:11px!important}
+ html[data-theme="tet2027"] body #paymentLiveTotalBar .payment-live-total-right{max-width:none!important;gap:3px!important}
+ html[data-theme="tet2027"] body #paymentLiveTotalBar :is(.payment-live-total-left,.payment-live-total-right){padding:2px 6px!important;max-width:none!important;gap:3px!important}
 }
 @media(prefers-reduced-motion:reduce){html[data-theme="tet2027"] body :is(.summary-card,.month-filter-box,#paymentMonthFilter){animation:none!important;transition:none!important}}
