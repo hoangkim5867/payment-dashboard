@@ -231,6 +231,32 @@ const server=http.createServer((req,res)=>{
     await page.locator('#cancelBtn').click();
     assert.equal((await db.collection('contracts').where('contractNo','==',orphanNo).get()).size,0);
    }
+   // Master existed when Payment loaded its cache, then disappeared on the server.
+   // An Admin must still get the on-demand check even if the cached row matches.
+   if(role==='admin'){
+    const cachedNo='CSCECVN-S.E.A-TEST-MEP-SUPL-'+(770+caseIndex);
+    const cachedId='cached-master-'+runId+'-'+caseIndex;
+    const cachedPaymentId='cached-payment-'+runId+'-'+caseIndex;
+    const cachedPayment={...orphan,contractNo:cachedNo,contractId:cachedId,contractKey:'test project||'+cachedNo.toLowerCase(),contractDigitsV2:cachedNo.replace(/\D/g,''),contractType:'材料-'+(770+caseIndex),costType:'材料款'};
+    const {project,contractNo,company,bankAccount,contractName,costType,contractType}=cachedPayment;
+    await db.doc('contracts/'+cachedId).set({project,contractNo,company,bankAccount,contractName,costType,contractType,status:'Active'});
+    await db.doc('payments/'+cachedPaymentId).set(cachedPayment);
+    // A reload establishes the stale local Master before the server deletion.
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('.edit-btn[data-id="'+cachedPaymentId+'"]').waitFor({state:'visible',timeout:30000});
+    await page.locator('.edit-btn[data-id="'+cachedPaymentId+'"]').click();
+    await page.locator('#paymentModal.show').waitFor();
+    assert.equal(await page.locator('#formContractNo').inputValue(),cachedNo);
+    assert(await page.locator('#repairPaymentContractBtn').isVisible(),'Admin check must be available even when Master is cached');
+    await db.doc('contracts/'+cachedId).delete();
+    await page.locator('#repairPaymentContractBtn').click();
+    await page.locator('#repairPaymentContractBtn').waitFor({state:'hidden',timeout:30000});
+    const restored=await db.collection('contracts').where('contractNo','==',cachedNo).get();
+    assert.equal(restored.size,1);
+    assert.equal(restored.docs[0].data().contractReviewPending,true);
+    assert.equal((await db.doc('payments/'+cachedPaymentId).get()).data().amount,cachedPayment.amount);
+    await page.locator('#cancelBtn').click();
+   }
    assert.deepEqual(blocked,[],'Test tried connecting to production backend');
    assert.deepEqual(errors,[],'Browser JavaScript error');
    const after=await page.evaluate(()=>window.__paymentReadAudit?.summary());
