@@ -1,6 +1,22 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-for(const page of ['payment.html','payment-mobile-renderer.html'])for(const failChunk of [1,2,0,'contract','vendor','refresh','local'])test(page+' actual import handler recovery, scenario '+failChunk,async()=>{
+// Handler regression tests inject the atomic commit boundary, not the old batch-only writer.
+function installAtomicHandlerMock(ctx,{prepareFail=false}={}){
+ ctx.allContracts=[];
+ ctx.updatePaymentReviewFromContractCache=()=>{};
+ ctx.prepareAtomicExcelMasters=async()=>{if(prepareFail)throw Error('Injected contract lookup failure');return new Map()};
+ ctx.commitAtomicExcelChunk=async(rows,map,importBatchId)=>{
+  const batch=ctx.writeBatch(),audit=[];
+  for(const item of rows){
+   const payment={...item.data,createdByUid:ctx.currentAuthUser.uid,importBatchId};
+   const ref=ctx.doc(ctx.paymentsRef);batch.set(ref,payment);
+   audit.push({payment:{...payment,id:ref.id},crossMonthDuplicate:item.crossMonthDuplicate});
+  }
+  await batch.commit();
+  return {audit,added:0,updated:0,unchanged:0,updateDetails:[],masters:[]};
+ };
+}
+for(const page of ['payment.html','payment-mobile-renderer.html'])for(const failChunk of [1,2,0,'contract','audit','vendor','refresh','local'])test(page+' actual import handler recovery, scenario '+failChunk,async()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8'),start=html.indexOf('confirmExcelImportBtn.addEventListener('),end=html.indexOf('\n);',start)+4;
  assert(start>0&&end>start);let handler,chunk=0,committed=[],logs=[],alerts=[],refresh=0,undo=0,closed=0;
  const n=typeof failChunk==='string'?15:850,area={value:'test'};
@@ -9,11 +25,12 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])for(const fail
  requestCrossMonthImportDecision:async()=>true,markCrossMonthImportsAsSupplemental:()=>{},t:k=>k,currentLanguage:'en',currentAuthUser:{uid:'test-staff',email:'test@example.invalid'},
  db:{},paymentsRef:{},doc:()=>({id:'test-'+Math.random()}),serverTimestamp:()=>({serverTime:true}),lastImportBatchId:'',localStorage:{setItem:(k,v)=>{if(failChunk==='local')throw Error('Injected storage failure');stored.set(k,v)}},updateUndoImportButton:()=>undo++,
  writeBatch:()=>{const staged=[];return {set:(ref,data)=>staged.push(data),commit:async()=>{chunk++;if(chunk===failChunk)throw Error('Injected chunk failure');committed.push(...staged)}}},
- logActivity:async(...args)=>logs.push(args),loadPayments:async()=>{refresh++;if(failChunk==='refresh')throw Error('Injected refresh failure')},importDefaultMonth:{value:'2026-10'},CURRENT_MONTH:'2026-10',alert:m=>alerts.push(m),console:{error:()=>{},warn:()=>{}},
+ logActivity:async(...args)=>{if(failChunk==='audit'&&args[0]==='ADD')throw Error('Injected audit failure');logs.push(args)},loadPayments:async()=>{refresh++;if(failChunk==='refresh')throw Error('Injected refresh failure')},importDefaultMonth:{value:'2026-10'},CURRENT_MONTH:'2026-10',alert:m=>alerts.push(m),console:{error:()=>{},warn:()=>{}},
  upsertVendor:async()=>{if(failChunk==='vendor')throw Error('Injected vendor failure')},syncImportedPaymentsToContracts:async()=>{if(failChunk==='contract')throw Error('Injected contract failure');return {added:0,updated:0,unchanged:0,updateDetails:[]}},contractMasterSyncDetailsText:()=>'',excelPasteArea:area,closeExcelPasteImportModal:()=>closed++};
+ installAtomicHandlerMock(ctx,{prepareFail:failChunk==='contract'});
  vm.runInNewContext(html.slice(start,end),ctx);await handler();assert.equal(button.disabled,false);assert.equal(button.textContent,'Import');
- if(failChunk===1){assert.equal(committed.length,0);assert.equal(stored.size,0);assert(!alerts[0].includes('Saved'));}
- else if(failChunk===2){assert.equal(committed.length,400);assert.equal(stored.get('paymentHistoryLastImportBatchId'),committed[0].importBatchId);assert(alerts[0].includes('Saved 400 rows'));assert(logs.some(x=>x[0]==='IMPORT_PARTIAL'));assert(refresh>0&&undo>0);assert.equal(area.value,'');assert(closed>0);}
+ if(failChunk===1||failChunk==='contract'){assert.equal(committed.length,0);assert.equal(stored.size,0);assert(!alerts[0].includes('Saved'));}
+ else if(failChunk===2){assert.equal(committed.length,150);assert.equal(stored.get('paymentHistoryLastImportBatchId'),committed[0].importBatchId);assert(alerts[0].includes('Saved 150 rows'));assert(logs.some(x=>x[0]==='IMPORT_PARTIAL'));assert(refresh>0&&undo>0);assert.equal(area.value,'');assert(closed>0);}
  else if(typeof failChunk==='string'){assert.equal(committed.length,15);assert.equal(alerts.length,1);assert(alerts[0].includes('All 15 payment rows were saved'));assert(alerts[0].includes('Do not import again'));assert(logs.some(x=>x[0]==='IMPORT_POST_SAVE_WARNING'&&x[2].includes('committed=15; total=15; stage='+failChunk)));assert(!logs.some(x=>x[0]==='IMPORT_PARTIAL'));assert.equal(area.value,'');assert(closed>0);assert(undo>0);}
  else{assert.equal(committed.length,850);assert.equal(logs.filter(x=>x[0]==='ADD').length,850);assert.equal(new Set(committed.map(x=>x.importBatchId)).size,1);}
  assert(committed.every(x=>x.createdByUid==='test-staff'));
@@ -56,6 +73,7 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])for(const scen
  const button={textContent:'Import',disabled:false,addEventListener:(event,fn)=>handler=fn};
  const ctx={confirmExcelImportBtn:button,ensureOperator:()=>true,excelPreviewReusedDuplicateHistory:false,excelImportConfirmInProgress:false,excelImportPreviewGeneration:1,excelImportInputSignature:()=> 'unchanged',pasteExcelModal:{classList:{contains:()=>true}},excelImportRows:rows,
  requestCrossMonthImportDecision:async rows=>{supplemental.push(...rows);return true},markCrossMonthImportsAsSupplemental:()=>{},t:k=>k,currentLanguage:'en',currentAuthUser:{uid:'staff'},db:{},paymentsRef:{},doc:()=>({id:'new'}),serverTimestamp:()=>({}),lastImportBatchId:'',localStorage:{setItem:()=>{}},updateUndoImportButton:()=>{},writeBatch:()=>{const staged=[];return{set:(r,d)=>staged.push(d),commit:async()=>committed.push(...staged)}},logActivity:async()=>{},loadPayments:async()=>{},importDefaultMonth:{value:'2026-12'},CURRENT_MONTH:'2026-12',alert:m=>alerts.push(m),console:{error:()=>{},warn:()=>{}},upsertVendor:async()=>{},syncImportedPaymentsToContracts:async()=>({added:0,updated:0,unchanged:0}),contractMasterSyncDetailsText:()=>'',excelPasteArea:{value:'test'},closeExcelPasteImportModal:()=>{},exactOutstandingImportMessage:n=>n+' duplicates',window:{confirm:m=>{prompts.push(m);return scenario!=='cancel'}}};
+ installAtomicHandlerMock(ctx);
  vm.runInNewContext(html.slice(start,end),ctx);await handler();
  const expected=scenario==='mixed'?10:scenario==='legitimate'?15:0;
  assert.equal(committed.length,expected);assert.equal(supplemental.length,expected);
@@ -83,6 +101,7 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])for(const scen
  requestCrossMonthImportDecision:async rows=>{dialogs++;assert.equal(rows[0].crossMonthDuplicate.amount,fresh.crossMonthDuplicate.amount);if(scenario==='closed dialog')shown=false;return scenario!=='cancel';},
  markCrossMonthImportsAsSupplemental:()=>marked++,t:k=>k,currentLanguage:'en',currentAuthUser:{uid:'test',email:''},db:{},paymentsRef:{},doc:()=>({id:'new'}),serverTimestamp:()=>({}),lastImportBatchId:'',localStorage:{setItem:()=>{}},updateUndoImportButton:()=>{},
  writeBatch:()=>({set:()=>{},commit:async()=>committed++}),logActivity:async()=>{},loadPayments:async()=>{},importDefaultMonth:{value:'2026-12'},CURRENT_MONTH:'2026-12',alert:m=>alerts.push(m),console:{error:()=>{},warn:()=>{}},upsertVendor:async()=>{},syncImportedPaymentsToContracts:async()=>({added:0,updated:0,unchanged:0,updateDetails:[]}),contractMasterSyncDetailsText:()=>'',excelPasteArea:{value:'test'},closeExcelPasteImportModal:()=>{shown=false;}};
+ installAtomicHandlerMock(ctx);
  vm.runInNewContext(html.slice(hs,he)+'\n'+html.slice(start,end),ctx);
  await handler();
  const allowed=['different amount','same amount','new warning'].includes(scenario);
@@ -95,7 +114,7 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' ma
  const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8');
  const start=html.indexOf('function ncText(key)'),end=html.indexOf('\nncBind();',start);
  assert(start>0&&end>start);
- const controls={};
+ const controls={repairPaymentContractBtn:{addEventListener:()=>{}}};
  const docs=new Map(),pending=[],records=[];
  const ctx={currentLanguage:'en',allContracts:[],allVendors:[],document:{getElementById:id=>controls[id.replace('newPaymentContract','')]},crypto:require('node:crypto').webcrypto,TextEncoder,Uint8Array,contractsRef:{path:'contracts'},paymentsRef:{path:'payments'},db:{},currentOperatorName:'Staff',currentAuthUser:{uid:'staff'},normalize:x=>String(x||'').trim().toLowerCase(),normalizeSmartContractNo:x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),paymentContractKey:(p,c)=>String(p).toLowerCase()+'||'+String(c).toLowerCase().replace(/[^a-z0-9]/g,''),serverTimestamp:()=>1,
  doc:(collection,id)=>({id:id||'pay-'+records.length,path:collection.path+'/'+(id||'pay-'+records.length)}),
@@ -152,4 +171,43 @@ test('Contract Master pending review fingerprint changes only when material info
  assert.equal(ctx.contractReviewState(row),'pending');assert.equal(ctx.contractReviewState({...row,id:'old'}),'');
  const checked={...row,contractReviewed:true,contractReviewFingerprint:ctx.contractReviewFingerprint(row)};
  assert.equal(ctx.contractReviewState(checked),'reviewed');assert.equal(ctx.contractReviewState({...checked,bankAccount:'456'}),'pending'); const pending={...checked,costType:'其他 / 待分类'}; pending.contractReviewFingerprint=ctx.contractReviewFingerprint(pending); assert.equal(ctx.contractReviewState(pending),'pending');assert.equal(ctx.contractReviewState({...checked,personInCharge:'Someone'}),'reviewed');
+});
+
+for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+' atomic import master creation, duplicate identity and rollback',async()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../site',page),'utf8');
+ const start=html.indexOf('async function prepareAtomicExcelMasters('),end=html.indexOf('async function syncImportedPaymentsToContracts(',start);
+ assert(start>0&&end>start);
+ const docs=new Map();let sequence=0,fail=false,queries=0,transactions=0,batches=0;
+ const normalize=x=>String(x||'').trim().toLowerCase();
+ const key=(p,c)=>normalize(p)+'||'+normalize(c).replace(/[^a-z0-9]/g,'');
+ const snap=(ref)=>({exists:()=>docs.has(ref.path),data:()=>docs.get(ref.path)});
+ const writer=()=>{const ops=[];return {ops,set:(ref,data)=>ops.push([ref,data]),update:(ref,data)=>ops.push([ref,{...docs.get(ref.path),...data}])};};
+ const commit=ops=>{if(fail)throw Error('Injected atomic commit failure');for(const [ref,data]of ops)docs.set(ref.path,data);};
+ const ctx={Map,Set,normalize,paymentContractKey:key,contractsRef:{path:'contracts'},paymentsRef:{path:'payments'},db:{},currentAuthUser:{uid:'staff',email:''},currentOperatorName:'Staff',serverTimestamp:()=>1,t:k=>k,editMasterCopy:k=>k,
+ doc:(col,id)=>({id:id||'p'+(++sequence),path:col.path+'/'+(id||'p'+sequence)}),
+ paymentCreatedContractRef:async d=>({id:'payment-new-'+key(d.project,d.contractNo),path:'contracts/payment-new-'+key(d.project,d.contractNo)}),
+ buildPaymentCreatedContract:d=>({...d,source:'payment_excel_paste',contractReviewPending:true}),
+ contractReviewPatch:(old,patch)=>Object.keys(patch).some(k=>['company','bankAccount','contractName','costType','contractType'].includes(k))&&old.source==='payment_excel_paste'?{contractReviewPending:true}:{},
+ freshPaymentMasters:async projects=>{queries++;return [...docs].filter(([p,d])=>p.startsWith('contracts/')&&projects.includes(d.project)).map(([p,d])=>({...d,id:p.slice(10)}));},
+ runTransaction:async(db,fn)=>{transactions++;const w=writer();let writes=false;const result=await fn({get:async ref=>{assert(!writes,'all reads before writes');return snap(ref)},set:(...args)=>{writes=true;w.set(...args)},update:(...args)=>{writes=true;w.update(...args)}});commit(w.ops);return result;},
+ writeBatch:()=>{batches++;const w=writer();return {...w,commit:async()=>commit(w.ops)}}
+ };
+ vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+ const row={data:{paymentType:'contract',project:'H14-3',contractNo:'C-025',company:'DNP',contractName:'Work',costType:'材料款',bankAccount:'123',contractType:'材料-025',amount:147162947,__newContractMaster:true}};
+ const rows=[row,{data:{...row.data,ipcNo:'IPC002',amount:1}}];
+ const map=await ctx.prepareAtomicExcelMasters(rows);assert.equal(queries,1);
+ const result=await ctx.commitAtomicExcelChunk(rows,map,'B1');
+ assert.equal(result.added,1);assert.equal(result.audit.length,2);
+ assert.equal(docs.size,3);assert.equal(result.audit[0].payment.contractId,result.audit[1].payment.contractId);
+ assert.equal(docs.get('contracts/'+result.audit[0].payment.contractId).contractReviewPending,true);
+ assert.equal(result.audit[0].payment.__newContractMaster,undefined);
+ const next=await ctx.commitAtomicExcelChunk([row],map,'B2');assert.equal(next.added,0);assert.equal(docs.size,4);
+ assert.equal(next.audit[0].payment.contractId,result.audit[0].payment.contractId);
+ const before=docs.size;fail=true;
+ await assert.rejects(()=>ctx.commitAtomicExcelChunk([{data:{...row.data,contractNo:'C-999'}}],map,'B3'),/atomic commit failure/);
+ assert.equal(docs.size,before);assert(!map.has(key('H14-3','C-999')));
+ fail=false;
+ const mep=[{data:{paymentType:'other',project:'H14-3',contractNo:'MEP-001',amount:1}}];
+ const empty=await ctx.prepareAtomicExcelMasters(mep);assert.equal(queries,1);
+ await ctx.commitAtomicExcelChunk(mep,empty,'MEP');assert.equal(batches,1);assert.equal(transactions,3);
 });

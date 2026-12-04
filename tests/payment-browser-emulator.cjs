@@ -179,7 +179,10 @@ const server=http.createServer((req,res)=>{
     const snap=await sdk.getDocsFromServer(sdk.collection(browserDb,'payments'));
     return snap.docs.some(d=>String(d.data().ipcNo||'').endsWith(suffix));
    },excelIpc,{timeout:30000});
+   // Wait for the import commit acknowledgement before independent Admin readback.
+   await page.locator('#closePasteExcelModal').waitFor({state:'hidden',timeout:30000});
    const imported=await readImported();assert.equal(imported.length,1);assert.equal(imported[0].data().amount,500);
+   assert.equal(imported[0].data().contractId,'pr11-test-contract');
    for(const key of ['duplicateKeyV1','mepLookupV1','paymentLookupSchemaV1'])assert.equal(imported[0].data()[key],undefined);
    await page.locator('#closePasteExcelModal').waitFor({state:'hidden',timeout:30000});
    await preview();
@@ -198,6 +201,35 @@ const server=http.createServer((req,res)=>{
     return !snap.docs.some(d=>String(d.data().ipcNo||'').endsWith(suffix));
    },excelIpc,{timeout:30000});
    assert.equal((await readImported()).length,0);
+   }
+   // Reproduce a legacy post-save import failure: Payment exists without a Master.
+   const orphanId='legacy-orphan-'+caseIndex+'-'+runId;
+   const orphanNo='RECOVERY-'+runId+'-LAB-'+(100+caseIndex);
+   const orphan={...row,contractId:'',contractNo:orphanNo,contractKey:'test project||'+orphanNo.toLowerCase(),contractName:'Synthetic missing master',company:'SYNTHETIC RECOVERY COMPANY',bankAccount:'987654321',costType:'劳务款',contractType:'劳务-'+(100+caseIndex),amount:147162947,ipcNo:'IPC001',source:'excel-paste',deleted:false,contractDigitsV2:orphanNo.replace(/\D/g,'')};
+   await db.doc('payments/'+orphanId).set(orphan);
+   await page.locator('.edit-btn[data-id="'+orphanId+'"]').waitFor({state:'visible',timeout:30000});
+   await page.locator('.edit-btn[data-id="'+orphanId+'"]').click();
+   await page.locator('#paymentModal.show').waitFor();
+   assert.equal(await page.locator('#formContractNo').inputValue(),orphanNo);
+   assert(await page.locator('#contractInfo').isVisible(),'Saved Payment details must remain visible');
+   assert(await page.locator('#missingEditMasterWarning').isVisible());
+   if(role==='admin'){
+    await page.locator('#repairPaymentContractBtn').click();
+    await page.locator('#repairPaymentContractBtn').waitFor({state:'hidden',timeout:30000});
+    const masters=await db.collection('contracts').where('contractNo','==',orphanNo).get();
+    assert.equal(masters.size,1);assert.equal(masters.docs[0].data().contractReviewPending,true);
+    assert.equal((await db.doc('payments/'+orphanId).get()).data().amount,147162947);
+    assert.equal((await db.collection('payments').where('contractNo','==',orphanNo).get()).size,1);
+    await page.locator('#savePaymentBtn').click();
+    await page.locator('#paymentModal.show').waitFor({state:'hidden',timeout:30000});
+    const saved=(await db.doc('payments/'+orphanId).get()).data();
+    assert.equal(saved.contractId,masters.docs[0].id);
+    assert.equal(saved.amount,147162947);
+    assert.equal((await db.collection('payments').where('contractNo','==',orphanNo).get()).size,1);
+   }else{
+    assert.equal(await page.locator('#repairPaymentContractBtn').isVisible(),false);
+    await page.locator('#cancelBtn').click();
+    assert.equal((await db.collection('contracts').where('contractNo','==',orphanNo).get()).size,0);
    }
    assert.deepEqual(blocked,[],'Test tried connecting to production backend');
    assert.deepEqual(errors,[],'Browser JavaScript error');

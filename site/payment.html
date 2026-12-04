@@ -2597,6 +2597,8 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 
 </select>
 <button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
+<small id="missingEditMasterWarning" hidden style="color:#a65f15;margin-top:5px"></small>
+<button type="button" id="repairPaymentContractBtn" class="btn-gray" hidden style="margin-top:6px;width:100%">Bổ sung vào Contract Master</button>
 
 </div>
 
@@ -8277,6 +8279,7 @@ function updateContractOptions(){
 
     contractInfo.style.display =
         "none";
+    setMissingEditMasterUI(null);
 
 
     if(!project){
@@ -8284,17 +8287,12 @@ function updateContractOptions(){
     }
 
 
-    const contracts =
-        allContracts.filter(
-            item =>
-                normalize(
-                    item.project
-                ) ===
-                normalize(
-                    project
-                )
-        );
-
+    const contracts=allContracts.filter(item=>normalizeSmartProject(item.project)===normalizeSmartProject(project));
+    const saved=editingId?allPayments.find(x=>x.id===editingId):null;
+    if(saved&&saved.paymentType!=="other"&&saved.contractNo&&normalizeSmartProject(saved.project)===normalizeSmartProject(project)&&!paymentMasterMatches(project,saved.contractNo,contracts).length){
+        const option=new Option(saved.contractNo,saved.contractNo);
+        formContractNo.add(option);
+    }
 
     contracts.forEach(
         item => {
@@ -8318,25 +8316,12 @@ function updateContractOptions(){
     );
 
 
-    if(
-        contracts.some(
-            item =>
-                normalize(
-                    item.contractNo
-                ) ===
-                normalize(
-                    current
-                )
-        )
-    ){
-
-        formContractNo.value =
-            current;
-
+    if(current){
+        const match=selectedPaymentMaster(project,current);
+        if(match)formContractNo.value=match.contractNo;
+        else if([...formContractNo.options].some(x=>x.value===current))formContractNo.value=current;
         updateContractInfo();
-
     }
-
 }
 
 
@@ -8357,6 +8342,7 @@ function updateContractInfo(){
         !project ||
         !contractNo
     ){
+        setMissingEditMasterUI(null);
 
         contractInfo.style.display =
             "none";
@@ -8366,34 +8352,11 @@ function updateContractInfo(){
     }
 
 
-    const contract =
-        allContracts.find(
-            item =>
-                normalize(
-                    item.project
-                ) ===
-                normalize(
-                    project
-                )
-                &&
-                normalize(
-                    item.contractNo
-                ) ===
-                normalize(
-                    contractNo
-                )
-        );
-
-
-    if(!contract){
-
-        contractInfo.style.display =
-            "none";
-
-        return;
-
-    }
-
+    const matches=paymentMasterMatches(project,contractNo);
+    const saved=matches.length===0?editSavedContract(project,contractNo):null;
+    setMissingEditMasterUI(saved,matches.length>1);
+    const contract=matches.length===1?matches[0]:saved;
+    if(!contract){contractInfo.style.display="none";return;}
 
     infoCompany.textContent =
         contract.company || "—";
@@ -19799,9 +19762,7 @@ async function openEditModal(
 
         updateContractOptions();
 
-        formContractNo.value =
-            payment.contractNo ||
-            "";
+        formContractNo.value = selectedPaymentMaster(formProject.value,payment.contractNo)?.contractNo || payment.contractNo || "";
 
         updateContractInfo();
 
@@ -20046,6 +20007,7 @@ formContractNo.addEventListener(
 function closePaymentModal(){
     emergencyPaymentDrafts.resetSession();
     ncReset();
+    setMissingEditMasterUI(null);
     paymentModal.classList.remove(
         "show"
     );
@@ -20282,6 +20244,103 @@ async function ncWritePayment(contractRef,payload){
     updatePaymentReviewFromContractCache();
     return paymentRef;
 }
+
+/* Missing-master recovery: never invent a new Payment or hide saved contract details. */
+function editMasterCopy(key){
+    const labels={
+        missing:["Hợp đồng đã lưu trên Payment nhưng chưa có trong Contract Master.","付款中已有合同资料，但合同台账尚未收录。","Payment has saved contract details, but Contract Master is missing."],
+        repair:["Bổ sung vào Contract Master","补录至合同台账","Restore to Contract Master"],
+        confirm:["Xác nhận bổ sung hợp đồng theo thông tin Payment dưới đây? Không tạo thêm thanh toán.","确认按以下付款资料补录合同？不会新增付款。","Restore the contract from the saved Payment details? No new payment will be created."],
+        incomplete:["Thông tin hợp đồng chưa đầy đủ. Kiểm tra hồ sơ gốc và bổ sung trong Contract Master trước.","合同资料不完整，请核对原始资料并先补录合同台账。","Contract details are incomplete. Verify the original documents and add the master first."],
+        ambiguous:["Có nhiều hợp đồng cùng mã. Kiểm tra Contract Master trước khi tiếp tục.","存在多个相同合同编号，请先核对合同台账。","Multiple matching contracts exist. Review Contract Master first."],
+        restored:["Đã bổ sung hợp đồng chờ kiểm tra. Có thể lưu chỉnh sửa Payment hiện tại.","已补录待核对合同，可保存当前付款修改。","Contract restored for review. You can save this Payment edit."],
+        found:["Hợp đồng đã có trong Contract Master. Đã cập nhật danh sách để chọn lại.","合同台账已有该合同，已更新选项。","Contract already exists. The selection has been refreshed."],
+        changed:["Contract Master đã thay đổi kể từ lúc xem trước. Hãy làm mới và xem trước lại; không nhập lại hồ sơ đã lưu.","合同台账自预览后已变更，请刷新并重新预览；不要重复导入已保存的付款。","Contract Master changed after preview. Refresh and preview again; do not re-import saved rows."]
+    };
+    return labels[key][currentLanguage==="zh"?1:currentLanguage==="en"?2:0];
+}
+function editSavedContract(project,number){
+    if(!editingId||currentPaymentEntryType!=="contract")return null;
+    const saved=allPayments.find(x=>x.id===editingId);
+    return saved&&saved.paymentType!=="other"&&paymentContractKey(saved.project,saved.contractNo)===paymentContractKey(project,number)&&saved.contractNo?saved:null;
+}
+function paymentMasterMatches(project,number,rows=allContracts){
+    if(!project||!number)return [];
+    const key=paymentContractKey(project,number);
+    return rows.filter(x=>x.contractNo&&paymentContractKey(x.project,x.contractNo)===key);
+}
+function selectedPaymentMaster(project,number){
+    const matches=paymentMasterMatches(project,number);
+    return matches.length===1?matches[0]:null;
+}
+async function freshPaymentMasters(projects){
+    const wanted=new Set(projects.map(normalizeSmartProject));
+    const names=[...new Set([...projects,...allContracts.filter(x=>wanted.has(normalizeSmartProject(x.project))).map(x=>x.project)].filter(Boolean))];
+    const result=[];
+    for(let i=0;i<names.length;i+=20){
+        const snap=await getDocsFromServer(query(contractsRef,where("project","in",names.slice(i,i+20))));
+        snap.forEach(x=>result.push({id:x.id,...x.data()}));
+    }
+    return result;
+}
+function setMissingEditMasterUI(saved,ambiguous=false){
+    const warning=document.getElementById("missingEditMasterWarning");
+    const btn=document.getElementById("repairPaymentContractBtn");
+    warning.hidden=!saved&&!ambiguous;
+    warning.textContent=ambiguous?editMasterCopy("ambiguous"):saved?editMasterCopy("missing"):"";
+    btn.hidden=!saved||ambiguous||!isAdmin();
+    warning.style.display=warning.hidden?"none":"block";
+    btn.style.display=btn.hidden?"none":"";
+    btn.textContent=editMasterCopy("repair");
+}
+async function repairMissingPaymentContract(){
+    if(!isAdmin()||!editingId)return;
+    const saved=editSavedContract(formProject.value,formContractNo.value);
+    if(!saved)return;
+    const id=saved.id,uid=currentAuthUser.uid,baseline=editingUpdatedAtAtOpen;
+    const btn=document.getElementById("repairPaymentContractBtn");
+    if(btn.disabled)return;
+    const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType"];
+    const unchanged=live=>fields.every(k=>String(live[k]||"")===String(saved[k]||""));
+    const current=()=>isAdmin()&&currentAuthUser?.uid===uid&&editingId===id&&paymentModal.classList.contains("show")&&!!editSavedContract(formProject.value,formContractNo.value);
+    if(!saved.project||!normalizeSmartContractNo(saved.contractNo)||!saved.company||!saved.contractName||!saved.costType||ncIncompleteProjectContractNo(saved.contractNo)){
+        alert(editMasterCopy("incomplete"));return;
+    }
+    if(!confirm([editMasterCopy("confirm"),...fields.map(k=>String(saved[k]||"—"))].join("\n")))return;
+    btn.disabled=true;
+    try{
+        const fresh=await freshPaymentMasters([saved.project]);
+        if(!current())return;
+        const matches=paymentMasterMatches(saved.project,saved.contractNo,fresh);
+        if(matches.length>1)throw Error(editMasterCopy("ambiguous"));
+        const ref=matches.length?doc(contractsRef,matches[0].id):await paymentCreatedContractRef(saved);
+        const result=await runTransaction(db,async tx=>{
+            const livePayment=await tx.get(doc(paymentsRef,id));
+            const master=await tx.get(ref);
+            if(!current()||!livePayment.exists()||!unchanged(livePayment.data())||isPaymentWorkflowLocked(livePayment.data())||!sameTimestamp(livePayment.data().updatedAt,baseline))throw Error(t("conflictEdit"));
+            if(master.exists()){
+                if(paymentContractKey(master.data().project,master.data().contractNo)!==paymentContractKey(saved.project,saved.contractNo))throw Error(editMasterCopy("ambiguous"));
+                return {row:{id:ref.id,...master.data()},created:false};
+            }
+            if(matches.length)throw Error(t("contractMissing"));
+            const data=buildPaymentCreatedContract(livePayment.data());
+            tx.set(ref,data);
+            return {row:{id:ref.id,...data},created:true};
+        });
+        if(!current())return;
+        const freshIds=new Set(fresh.map(x=>x.id));
+        allContracts=[...allContracts.filter(x=>x.id!==result.row.id&&!freshIds.has(x.id)),...fresh.filter(x=>x.id!==result.row.id),result.row];
+        updateContractOptions();
+        formContractNo.value=result.row.contractNo;
+        updateContractInfo();
+        // Only the contract was written; the existing Payment remains unchanged until Save.
+        updatePaymentReviewFromContractCache();
+        alert(editMasterCopy(result.created?"restored":"found"));
+    }catch(error){console.error("PAYMENT CONTRACT RECOVERY",error);alert("⚠ "+error.message);}
+    finally{btn.disabled=false;}
+}
+document.getElementById("repairPaymentContractBtn").addEventListener("click",repairMissingPaymentContract);
+
 function ncBind(){
     ncEl("Toggle").addEventListener("click",()=>ncSetMode(!ncActive()));
     for(const k of ["No","Company","Bank","Name","Cost"]){
@@ -20561,25 +20620,7 @@ savePaymentBtn.addEventListener(
         const contract =
             isMEPPayment
                 ? null
-                : newContractEntry?{...newContractData,id:""}:allContracts.find(
-                    item =>
-
-                        normalize(
-                            item.project
-                        ) ===
-                        normalize(
-                            project
-                        )
-
-                        &&
-
-                        normalize(
-                            item.contractNo
-                        ) ===
-                        normalize(
-                            contractNo
-                        )
-                );
+                : newContractEntry?{...newContractData,id:""}:selectedPaymentMaster(project,contractNo);
 
 
         if(
@@ -20604,8 +20645,8 @@ savePaymentBtn.addEventListener(
             isMEPPayment
                 ? ""
                 : contractKey(
-                    project,
-                    contractNo
+                    contract.project,
+                    contract.contractNo
                 );
 
         const resolvedMEPVendor =
@@ -26156,6 +26197,110 @@ function smartContractReviewMessage(match){
 }
 
 
+
+/* Atomic Excel groups: every contract payment links to a real master in the same commit.
+   Existing master fields keep the previous fill-blanks-only synchronization policy. */
+async function prepareAtomicExcelMasters(rows){
+    const projects=rows.filter(x=>x.data?.paymentType!=="other"&&x.data?.project&&x.data?.contractNo).map(x=>x.data.project);
+    const map=new Map();
+    if(!projects.length)return map;
+    for(const item of await freshPaymentMasters([...new Set(projects)])){
+        const key=paymentContractKey(item.project,item.contractNo);
+        if(map.has(key)&&map.get(key).id!==item.id)map.set(key,{ambiguous:true});
+        else map.set(key,item);
+    }
+    return map;
+}
+async function commitAtomicExcelChunk(chunk,masterMap,importBatchId){
+    const groups=new Map();
+    const entries=chunk.map(item=>{
+        const data={...item.data};
+        delete data.__newContractMaster;
+        const paymentRef=doc(paymentsRef);
+        const key=data.paymentType==="other"?"":paymentContractKey(data.project,data.contractNo);
+        if(key){
+            if(!data.project||!data.contractNo)throw Error(t("contractMissing"));
+            if(!groups.has(key))groups.set(key,{data:{...data},known:masterMap.get(key)});
+            else{
+                const merged=groups.get(key).data;
+                for(const field of ["company","bankAccount","contractName","costType","contractType","personInCharge"]){
+                    if(!normalize(merged[field])&&normalize(data[field]))merged[field]=data[field];
+                }
+            }
+        }
+        return {data,paymentRef,key,crossMonthDuplicate:item.crossMonthDuplicate};
+    });
+    for(const group of groups.values()){
+        if(group.known?.ambiguous)throw Error(editMasterCopy("ambiguous"));
+        if(group.data.contractId&&group.known?.id!==group.data.contractId)throw Error(editMasterCopy("changed"));
+        group.ref=group.known?doc(contractsRef,group.known.id):await paymentCreatedContractRef(group.data);
+    }
+    const writePayments=(writer,linked)=>{
+        const audit=[];
+        for(const entry of entries){
+            const paymentData={...entry.data};
+            if(entry.key)paymentData.contractId=linked.get(entry.key);
+            writer.set(entry.paymentRef,{
+                ...paymentData,
+                createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
+                source:"excel-paste",createdByUid:currentAuthUser.uid,
+                createdByEmail:currentAuthUser.email||"",importBatchId
+            });
+            audit.push({payment:{...paymentData,id:entry.paymentRef.id},crossMonthDuplicate:entry.crossMonthDuplicate});
+        }
+        return audit;
+    };
+    if(!groups.size){
+        const batch=writeBatch(db);
+        const audit=writePayments(batch,new Map());
+        await batch.commit();
+        return {audit,added:0,updated:0,unchanged:0,updateDetails:[],masters:[]};
+    }
+    const result=await runTransaction(db,async tx=>{
+        // Firestore requires all reads before any transaction writes.
+        const reads=[];
+        for(const [key,group] of groups)reads.push({key,group,snapshot:await tx.get(group.ref)});
+        const linked=new Map(),masters=[],updateDetails=[];
+        let added=0,updated=0,unchanged=0;
+        for(const {key,group,snapshot} of reads){
+            const data=group.data,ref=group.ref;
+            linked.set(key,ref.id);
+            if(!snapshot.exists()){
+                if(group.known)throw Error(t("contractMissing"));
+                const master=buildPaymentCreatedContract(data);
+                tx.set(ref,master);
+                masters.push({key,row:{id:ref.id,...master}});
+                added++;
+                continue;
+            }
+            const old=snapshot.data();
+            if(paymentContractKey(old.project,old.contractNo)!==key)throw Error(editMasterCopy("ambiguous"));
+            // A different supplier/account/name after preview is not a safe relink.
+            for(const field of ["company","bankAccount","contractName"]){
+                if(normalize(old[field])&&normalize(data[field])&&normalize(old[field])!==normalize(data[field]))throw Error(editMasterCopy("changed"));
+            }
+            const patch={};
+            if(normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")&&normalize(data.personInCharge)!==normalize(old.personInCharge))patch.personInCharge=data.personInCharge;
+            for(const field of ["company","bankAccount","contractName","costType","contractType"]){
+                if(normalize(data[field])&&!normalize(old[field]))patch[field]=data[field];
+            }
+            const fields=Object.keys(patch);
+            if(fields.length){
+                Object.assign(patch,{updatedAt:serverTimestamp(),lastSyncedFrom:"payment_excel_paste",lastSyncedBy:currentOperatorName||"",lastSyncedByUid:currentAuthUser?.uid||""});
+                Object.assign(patch,contractReviewPatch({...old,id:ref.id},patch));
+                tx.update(ref,patch);
+                updateDetails.push({contractNo:data.contractNo||"",fields});
+                updated++;
+            }else unchanged++;
+            masters.push({key,row:{...old,...patch,id:ref.id}});
+        }
+        const audit=writePayments(tx,linked);
+        return {audit,added,updated,unchanged,updateDetails,masters};
+    });
+    for(const item of result.masters)masterMap.set(item.key,item.row);
+    return result;
+}
+
 async function syncImportedPaymentsToContracts(validRows){
 
     const contractRows =
@@ -26679,74 +26824,26 @@ confirmExcelImportBtn.addEventListener(
 
         try{
 
-            // Firestore batch max is safely respected by splitting imports.
-            const CHUNK_SIZE = 400;
-            const importAuditEntries = [];
-
-            for(
-                let start = 0;
-                start < validRows.length;
-                start += CHUNK_SIZE
-            ){
-
-                const chunk =
-                    validRows.slice(
-                        start,
-                        start + CHUNK_SIZE
-                    );
-
-                const batch =
-                    writeBatch(db);
-
-                chunk.forEach(
-                    item => {
-
-                        const paymentDoc =
-                            doc(
-                                paymentsRef
-                            );
-
-                        const paymentData =
-                            {
-                                ...item.data
-                            };
-
-                        delete paymentData.__newContractMaster;
-
-                        /* Keep the generated document ID for its audit row. */
-                        importAuditEntries.push({
-                            payment:{
-                                ...paymentData,
-                                id:paymentDoc.id
-                            },
-                            crossMonthDuplicate:item.crossMonthDuplicate
-                        });
-
-                        batch.set(
-                            paymentDoc,
-                            {
-                                ...paymentData,
-                                createdAt:
-                                    serverTimestamp(),
-                                updatedAt:
-                                    serverTimestamp(),
-                                source:
-                                    "excel-paste",
-                                createdByUid:currentAuthUser.uid,
-                                createdByEmail:currentAuthUser.email || "",
-
-                                importBatchId:
-                                    importBatchId
-                            }
-                        );
-                    }
-                );
-
-                importStage = "payment";
-                await batch.commit();
-                committedImportRows += chunk.length;
-                importStage = "local";
-                lastImportBatchId = importBatchId;
+            // Bound transaction writes (at most one Master + one Payment per row).
+            const CHUNK_SIZE=150;
+            const importAuditEntries=[];
+            const contractSyncResult={added:0,updated:0,unchanged:0,updateDetails:[]};
+            importStage="contract";
+            const masterMap=await prepareAtomicExcelMasters(validRows);
+            for(let start=0;start<validRows.length;start+=CHUNK_SIZE){
+                const chunk=validRows.slice(start,start+CHUNK_SIZE);
+                importStage="payment";
+                const result=await commitAtomicExcelChunk(chunk,masterMap,importBatchId);
+                committedImportRows+=chunk.length;
+                importAuditEntries.push(...result.audit);
+                for(const field of ["added","updated","unchanged"])contractSyncResult[field]+=result[field];
+                contractSyncResult.updateDetails.push(...result.updateDetails);
+                // Reuse the already loaded local Master cache and update notice before optional work.
+                const changedIds=new Set(result.masters.map(x=>x.row.id));
+                allContracts=[...allContracts.filter(x=>!changedIds.has(x.id)),...result.masters.map(x=>x.row)];
+                updatePaymentReviewFromContractCache();
+                importStage="local";
+                lastImportBatchId=importBatchId;
                 localStorage.setItem("paymentHistoryLastImportBatchId",importBatchId);
                 updateUndoImportButton();
             }
@@ -26793,16 +26890,8 @@ confirmExcelImportBtn.addEventListener(
                 );
             }
 
-            /*
-               Auto-sync normal contract rows into Contract Master.
-               Payment-only fields are never copied.
-            */
-            importStage = "contract";
-            const contractSyncResult =
-                await syncImportedPaymentsToContracts(
-                    validRows
-                );
-
+            // Contract creation and enrichment already committed atomically with Payment.
+            // No second Master scan is needed after import.
 
             importStage = "local";
             lastImportBatchId =
