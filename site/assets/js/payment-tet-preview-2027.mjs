@@ -14,7 +14,7 @@ export function createPaymentTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}
  function start(){
   if(!isAdmin()||active||pending)return;
   const ticket=++epoch;pending=true;render();
-  const link=document.createElement('link');link.id='paymentTetPhuQuyStyle';link.rel='stylesheet';link.href='assets/css/payment-tet-preview-2027.css?v=20261204-phuquy-fixedvi1';stylesheet=link;
+  const link=document.createElement('link');link.id='paymentTetPhuQuyStyle';link.rel='stylesheet';link.href='assets/css/payment-tet-preview-2027.css?v=20261204-phuquy-compact1';stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)release(false);return;}
    clearNoel();suspended=['paymentChaletStyle','paymentWinterPastelStyle'].map(id=>document.getElementById(id)).filter(Boolean).map(sheet=>[sheet,sheet.disabled]);for(const [sheet] of suspended)sheet.disabled=true;
