@@ -20034,8 +20034,8 @@ formContractNo.addEventListener(
 ===================================================== */
 
 function closePaymentModal(){
-    mepBankEditFormBaseline=null;
     emergencyPaymentDrafts.resetSession();
+    mepBankEditFormBaseline=null;
     editMasterPaymentSnapshot = null;
     editMasterVerifiedKey = "";
     ncReset();
@@ -20924,9 +20924,7 @@ savePaymentBtn.addEventListener(
                    Keep project/contract identity and every editable field in the
                    strict helper comparison so mixed edits retain the guarded path.
                 */
-                const contractBankComparisonData = snapshotBankPatch
-                    ? {...existingPayment,...snapshotBankPatch}
-                    : {...data};
+                const contractBankComparisonData = {...data};
                 if(
                     existingPayment.paymentType !== "other" &&
                     data.paymentType === "contract" &&
@@ -20940,7 +20938,7 @@ savePaymentBtn.addEventListener(
                 }
                 const bankOnlyPatch = buildBankOnlyPaymentPatch(
                     existingPayment,contractBankComparisonData
-                );
+                ) || snapshotBankPatch;
                 if(amountOnlyPatch){
                     // Rules compare the displayed baseline against the server
                     // amount atomically; no transaction/getDoc read needed.

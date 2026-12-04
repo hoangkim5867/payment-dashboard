@@ -38,5 +38,5 @@ test('MEP baseline is captured after hydration and before Save normalization, wi
  const save=html.slice(html.indexOf('savePaymentBtn.addEventListener('));
  assert.ok(save.indexOf('const snapshotBankPatch')<save.indexOf('const resolvedMEPCostType'));
  assert.match(save,/snapshotBankPatch && \(!existingPayment \|\| !sameTimestamp/);
- assert.match(save,/\? \{\.\.\.existingPayment,\.\.\.snapshotBankPatch\}/);
+ assert.match(save,/const bankOnlyPatch = buildBankOnlyPaymentPatch\(\s*existingPayment,contractBankComparisonData\s*\) \|\| snapshotBankPatch;/);
 });
