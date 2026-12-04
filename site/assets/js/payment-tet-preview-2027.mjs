@@ -7,7 +7,7 @@ export function createPaymentTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}
  function render(){
   const t=copy();
   if(button){button.textContent=active?t[1]:t[0];button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
-  if(mark){mark.querySelector('strong').textContent=t[2];mark.querySelector('small').textContent=t[3];}
+  if(mark){mark.lang=document.getElementById('languageSelect')?.value||'vi';mark.querySelector('strong').textContent=t[2];mark.querySelector('small').textContent=t[3];}
  }
  function release(restore){
   epoch++;pending=false;const was=active;active=false;
@@ -20,7 +20,7 @@ export function createPaymentTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}
  function start(){
   if(!isAdmin()||active||pending)return;
   const ticket=++epoch;pending=true;render();
-  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.id='paymentTetPhuQuyStyle';stylesheet.href='assets/css/payment-tet-preview-2027.css?v=20261204-phuquy-clean1';link=stylesheet;
+  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.id='paymentTetPhuQuyStyle';stylesheet.href='assets/css/payment-tet-preview-2027.css?v=20261204-phuquy-clean2';link=stylesheet;
   stylesheet.onload=()=>{
    if(ticket!==epoch||!isAdmin()){stylesheet.remove();if(link===stylesheet)release(false);return;}
    clearNoel();noelSheets=['paymentChaletStyle','paymentWinterPastelStyle'].map(id=>document.getElementById(id)).filter(Boolean).map(sheet=>[sheet,sheet.disabled]);for(const [sheet] of noelSheets)sheet.disabled=true;
