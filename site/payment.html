@@ -4104,7 +4104,7 @@ import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
 const noelTreePreview=createNoelTreePreview();
 const paymentTetPreview=createPaymentTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
-import {buildBankOnlyPaymentPatch} from "./assets/js/payment-bank-only-edit.mjs";
+import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
 
 import {
@@ -4289,6 +4289,7 @@ let currentPaymentEntryType = "contract";
 
 let editingId = null;
 let editMasterPaymentSnapshot = null;
+let mepBankEditFormBaseline = null;
 let editMasterVerifiedKey = "";
 let editingUpdatedAtAtOpen = null;
 let selectedPaymentIds = new Set();
@@ -19611,9 +19612,26 @@ async function editPaidPaymentResult(paymentId){
     }
 }
 
+// Snapshot editable MEP controls after hydration. No Firestore reads.
+function captureMEPBankEditForm(){
+    return {
+        entryType:currentPaymentEntryType,
+        paymentMonth:formPaymentMonth.value,person:formPerson.value,project:formProject.value,
+        vendor:formMEPVendor.value,company:formMEPCompany.value,bankAccount:formMEPBank.value,
+        code:formMEPCode.value,noMEPException:formMEPNoCodeException.checked,internalExpenseCode:formMEPInternalCode.value,
+        content:formMEPContent.value,costType:formMEPCostType.value,
+        amount:parseMoneyInput(formAmount.value),remark:formRemark.value,
+        plan:processPlatformPlan.value,paper:processPaper.value,settlement:processSettlement.value,
+        paymentNo:processPaymentNo.value,platformPayment:processPlatformPayment.value,
+        approval:processApproval.value,banking:processBanking.value,
+        actualAmount:processActualAmount.value,paymentDate:processPaymentDate.value
+    };
+}
+
 async function openEditModal(
     payment
 ){
+    mepBankEditFormBaseline=null;
 
     if(isPaymentWorkflowLocked(payment)){
         alert(
@@ -19850,6 +19868,9 @@ async function openEditModal(
 
 
     applyPaymentResultRoleUI();
+    if(editingMEP && editingId===payment.id && currentAuthUser?.uid){
+        mepBankEditFormBaseline={id:editingId,uid:currentAuthUser.uid,form:captureMEPBankEditForm()};
+    }
 }
 
 
@@ -19858,6 +19879,7 @@ async function openEditModal(
 ===================================================== */
 
 function clearForm(){
+    mepBankEditFormBaseline=null;
 
     setPaymentEntryType("contract");
     ncReset();
@@ -20012,6 +20034,7 @@ formContractNo.addEventListener(
 ===================================================== */
 
 function closePaymentModal(){
+    mepBankEditFormBaseline=null;
     emergencyPaymentDrafts.resetSession();
     editMasterPaymentSnapshot = null;
     editMasterVerifiedKey = "";
@@ -20399,6 +20422,13 @@ savePaymentBtn.addEventListener(
 
         const isMEPPayment =
             currentPaymentEntryType === "mep";
+        // Capture before Save normalizes cost type, codes or vendor display data.
+        const snapshotBankPatch = isMEPPayment && editingId &&
+            mepBankEditFormBaseline?.id===editingId &&
+            mepBankEditFormBaseline.uid===currentAuthUser?.uid &&
+            editMasterPaymentSnapshot?.id===editingId
+            ? buildBankOnlyFormSnapshotPatch(mepBankEditFormBaseline.form,captureMEPBankEditForm(),editMasterPaymentSnapshot.bankAccount)
+            : null;
 
         const isNoMEPException =
             isMEPPayment &&
@@ -20881,7 +20911,10 @@ savePaymentBtn.addEventListener(
                 // Strict bank-only edits update just the bank field, with no
                 // pre-read. Other edits retain the existing optimistic
                 // concurrency transaction and indexed-write safeguards.
-                const amountOnlyPatch = buildAmountOnlyFormPatch(
+                if(snapshotBankPatch && (!existingPayment || !sameTimestamp(existingPayment.updatedAt,editingUpdatedAtAtOpen))){
+                    throw new Error(t("conflictEdit"));
+                }
+                const amountOnlyPatch = snapshotBankPatch ? null : buildAmountOnlyFormPatch(
                     existingPayment,data,crypto.randomUUID()
                 );
                 /*
@@ -20891,7 +20924,9 @@ savePaymentBtn.addEventListener(
                    Keep project/contract identity and every editable field in the
                    strict helper comparison so mixed edits retain the guarded path.
                 */
-                const contractBankComparisonData = {...data};
+                const contractBankComparisonData = snapshotBankPatch
+                    ? {...existingPayment,...snapshotBankPatch}
+                    : {...data};
                 if(
                     existingPayment.paymentType !== "other" &&
                     data.paymentType === "contract" &&
@@ -20918,6 +20953,7 @@ savePaymentBtn.addEventListener(
                     });
                     latestData = existingPayment;
                 }else if(bankOnlyPatch){
+                    // Keep all unrelated fields (including legacy MEP formats) unchanged.
                     await updateDoc(doc(db,"payments",editingId),{
                         ...bankOnlyPatch,
                         updatedAt:serverTimestamp(),
