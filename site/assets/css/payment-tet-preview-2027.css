@@ -1,0 +1,53 @@
+/* Tết 2027 / Lacquer Lucky Lamb. Independent preview palette, loaded only on request.
+   Base layout and business-state CSS remain shared; Noel sheets are disabled during preview. */
+html[data-theme="tet2027"]{
+ --theme-primary:#8c2330;--theme-primary-2:#b13c3b;--theme-soft:#fae9dc;
+ --theme-page:#f8f1e5;--theme-surface:#fffdf8;--theme-surface-alt:#f8efe2;
+ --theme-border:#e4d2bd;--theme-text:#3d2927;--theme-muted:#795d52;
+ --theme-table-head:#792330;--theme-table-head-2:#234964;--theme-frozen:#fffdf8;
+ --theme-scroll:#fffaf3;--theme-accent:#a56e37;--theme-shadow:rgba(87,42,28,.08);
+}
+html[data-theme="tet2027"] .modern-app-header{
+ background:linear-gradient(105deg,#581321,#812332 48%,#661b2a) !important;
+ border-bottom:1px solid #d9b574 !important;box-shadow:0 3px 10px #4d142324 !important;
+}
+html[data-theme="tet2027"] .modern-app-header h1{color:#fff5dc !important;}
+html[data-theme="tet2027"] .brand-subtitle{color:#edcd9b !important;}
+html[data-theme="tet2027"] .modern-app-header::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='70' viewBox='0 0 140 70'%3E%3Cg fill='none' stroke='%23e2b873' stroke-opacity='.15' stroke-width='.8'%3E%3Cpath d='M0 35Q35 0 70 35T140 35M0 42Q35 7 70 42T140 42M35 0L70 35 105 0M35 70L70 35 105 70'/%3E%3C/g%3E%3C/svg%3E");
+ mask-image:linear-gradient(90deg,transparent 12%,#000 45%,transparent 85%);
+}
+html[data-theme="tet2027"] .modern-app-header::after{display:none !important;}
+html[data-theme="tet2027"] .compact-language,html[data-theme="tet2027"] .header-user-button{
+ background:#fff1d9 !important;color:#54212b !important;border-color:#d5af72 !important;
+}
+html[data-theme="tet2027"] #themePickerWrap{display:none !important;}
+html[data-theme="tet2027"] #paymentTetPreviewBtn{background:#e9c68b!important;color:#592330!important;border:1px solid #f5d9a8!important;white-space:nowrap;}
+html[data-theme="tet2027"] .tet27-season-mark{display:flex;align-items:center;gap:3px;margin-inline:clamp(6px,2vw,30px);min-width:0;flex:none;pointer-events:none;color:#ffedc8;position:relative;z-index:1;}
+html[data-theme="tet2027"] .tet27-season-mark img{width:84px;height:52px;object-fit:contain;}
+html[data-theme="tet2027"] .tet27-season-mark span{display:grid;gap:3px;}
+html[data-theme="tet2027"] .tet27-season-mark strong{font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:600;white-space:nowrap;}
+html[data-theme="tet2027"] .tet27-season-mark small{font-size:8px;letter-spacing:.13em;color:#e7c18b;white-space:nowrap;}
+html[data-theme="tet2027"] .summary-grid .summary-card{
+ background:linear-gradient(112deg,#fffdf8 42%,#f7ead5) !important;
+ border:1px solid #e4d2b5 !important;border-radius:12px!important;isolation:isolate;
+}
+html[data-theme="tet2027"] .summary-grid .summary-card::before{height:3px!important;background:#bf8e46!important;opacity:.8!important;}
+html[data-theme="tet2027"] .summary-grid .summary-card:first-child{
+ --theme-text:#fff4dc;--theme-muted:#f0d0a3;
+ background:linear-gradient(115deg,#7a202d,#a33b3a) !important;border-color:#c2915b!important;
+}
+html[data-theme="tet2027"] .summary-grid .summary-card:first-child .summary-meta{color:#f0d0a3!important;}
+html[data-theme="tet2027"] .summary-grid .summary-card:first-child::after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(circle at 100% 8%,transparent 0 43px,#f7d4982a 44px 45px,transparent 46px 60px,#f7d49815 61px 62px,transparent 63px);
+}
+html[data-theme="tet2027"] .summary-grid .summary-card:nth-child(2)::before{background:#56816a!important;}
+html[data-theme="tet2027"] .summary-grid .summary-card:nth-child(3)::before{background:#b78943!important;}
+html[data-theme="tet2027"] .summary-grid .summary-card:nth-child(4)::before{background:#315b79!important;}
+html[data-theme="tet2027"] .data-first-title h2{color:#76232d!important;}
+html[data-theme="tet2027"] .modal-header{background:#f9eee0!important;border-bottom:1px solid #e4d2bd!important;}
+html[data-theme="tet2027"] .modal-header h2{color:#76232d!important;}
+@media(max-width:1150px){html[data-theme="tet2027"] .tet27-season-mark span{display:none}html[data-theme="tet2027"] .tet27-season-mark img{width:64px;height:45px;}}
+@media(max-width:780px){html[data-theme="tet2027"] .tet27-season-mark{display:none}}
