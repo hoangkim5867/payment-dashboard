@@ -4098,7 +4098,7 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
 import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
-import {createPaymentTetPreview} from "./assets/js/payment-tet-preview-2027.mjs?v=20261204-p10";
+import {createPaymentTetPreview} from "./assets/js/payment-tet-preview-2027.mjs?v=20261204-phuquy-clean2";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
@@ -4502,6 +4502,7 @@ function clearPaymentNoel(){
  paymentNoelLanguageHandler=paymentNoelOutsideHandler=paymentNoelEscapeHandler=null;
 }
 function syncPaymentChaletTheme(){
+ if(paymentTetPreview.isActive())return;
  if(!canUsePaymentChaletTheme()){clearPaymentNoel();return;}
  if(document.getElementById("paymentChaletToggle"))return;
  const target=document.getElementById("themePickerWrap");
