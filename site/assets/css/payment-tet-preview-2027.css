@@ -1,2 +1,120 @@
-/* CLEAN RESET — all rejected Tết P01–P10 rules removed on this rebuild branch.
-   No seasonal styles are active until replacement artwork and layout pass QA. */
+/* Phu Quy 2027: single fresh seasonal stylesheet. No P01-P10 or Handmade rules. */
+html[data-theme="tet2027"]{
+ --theme-primary:#a6091c;--theme-primary-2:#bf1830;--theme-soft:#f9e1d8;
+ --theme-page:#fdf1e1;--theme-surface:#fff9ef;--theme-surface-alt:#fcf2e5;
+ --theme-border:#e7cbb0;--theme-text:#382522;--theme-muted:#815b4b;
+ --theme-table-head:#ac0a20;--theme-table-head-2:#b90e25;--theme-frozen:#fff9ef;--theme-scroll:#fae9d2;--theme-accent:#cb9637;
+ --unified-primary:var(--theme-primary);--unified-text:var(--theme-text);--unified-border:var(--theme-border);--unified-surface:var(--theme-surface);--frozen-head-light:var(--theme-table-head);
+ --pq-gold:#e3ad53;--pq-footer: max(86px,12.62vw);--pq-kpi:70px;
+ --pq-header-art:url('../img/payment-tet-2027/phu-quy-clean/header-art.svg');
+ --pq-footer-art:url('../img/payment-tet-2027/phu-quy-clean/footer-art.svg');
+ --pq-lamb:url('../img/payment-tet-2027/fortune/kpi-total.webp');
+ --pq-flower:url('../img/payment-tet-2027/fortune/kpi-month.webp');
+}
+html[data-theme="tet2027"] body{background:var(--theme-page)!important;color:var(--theme-text);padding-bottom:calc(var(--pq-footer) + 18px)!important}
+html[data-theme="tet2027"] body .container,html[data-theme="tet2027"] body .container>.card{box-sizing:border-box!important;max-width:none!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+html[data-theme="tet2027"] body .header.modern-app-header{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(210px,.85fr) auto!important;align-items:start!important;gap:12px!important;box-sizing:border-box!important;min-height:max(87px,6.70vw)!important;height:auto!important;max-height:none!important;padding:12px 20px 27px!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#89070e var(--pq-header-art) center bottom/100% auto no-repeat!important}
+html[data-theme="tet2027"] body .modern-app-header::before,html[data-theme="tet2027"] body .modern-app-header::after,html[data-theme="tet2027"] body .modern-app-header .brand-block::before,html[data-theme="tet2027"] body .modern-app-header .brand-block::after{content:none!important;display:none!important}
+html[data-theme="tet2027"] body .modern-app-header .brand-block{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important;max-width:none!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important}
+html[data-theme="tet2027"] body .modern-app-header .brand-logo{width:38px!important;height:38px!important;min-width:38px!important;flex:0 0 38px!important;border:0!important;background:none!important;box-shadow:none!important}
+html[data-theme="tet2027"] body .modern-app-header .brand-logo-image{width:100%!important;height:100%!important;object-fit:contain!important;filter:none!important;transform:none!important}
+html[data-theme="tet2027"] body .modern-app-header .brand-block h1{margin:0!important;padding:0 0 0 10px!important;border-left:1px solid #f3d293!important;color:#fff1cf!important;font:750 clamp(15px,1.42vw,24px)/1.18 'Segoe UI',Arial,sans-serif!important;white-space:normal!important}
+html[data-theme="tet2027"] body .modern-app-header .brand-subtitle,html[data-theme="tet2027"] body :is(#themePickerWrap,#paymentChaletToggle,#paymentNoelMenu,#paymentNoelTreePreview,#paymentChaletFooter,#paymentWinterFooter){display:none!important}
+html[data-theme="tet2027"] body .tet27-season-mark{display:grid;justify-items:center;align-self:start;gap:0;line-height:1;min-width:0;color:#ffe6a2;pointer-events:none;text-shadow:0 1px 2px #530309}
+html[data-theme="tet2027"] body .tet27-season-mark strong{font:italic 600 clamp(23px,2.25vw,43px)/1.05 Georgia,'Times New Roman',serif;white-space:nowrap}
+html[data-theme="tet2027"] body .tet27-season-mark small{font:600 clamp(9px,.95vw,15px)/1.3 'Segoe UI',Arial,sans-serif;letter-spacing:.08em;white-space:nowrap}
+html[data-theme="tet2027"] body .modern-header-right{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important;background:none!important;border:0!important}
+html[data-theme="tet2027"] body .modern-app-header :is(.compact-language,.header-user-button,.theme-picker-trigger){border:1px solid #edc78c!important;border-radius:8px!important;background:#fff5e4!important;color:#87101b!important;min-height:30px!important;box-shadow:0 2px 4px #51050c44!important;font-size:11px!important}
+html[data-theme="tet2027"] body .modern-app-header .compact-language select{background:transparent!important;color:#5b2020!important}
+html[data-theme="tet2027"] body #paymentTetPreviewBtn{background:#ffe4a3!important;white-space:nowrap!important}
+html[data-theme="tet2027"] body .data-first-topbar{padding:4px 10px!important;margin:0!important;min-height:35px!important;box-sizing:border-box!important;background:#fff5e5!important;border:0!important;border-bottom:1px solid #e8ccaa!important;border-radius:0!important;box-shadow:none!important}
+html[data-theme="tet2027"] body .project-workspace-tab{border-radius:9px!important;color:#562820!important;font-weight:700!important}
+html[data-theme="tet2027"] body .project-workspace-tab:is(.active,[aria-selected="true"],[aria-pressed="true"]){background:linear-gradient(#c51b2c,#9c091a)!important;color:#fff6df!important;border:1px solid #e2ab50!important;box-shadow:0 1px 3px #a44c2244!important}
+html[data-theme="tet2027"] body .enterprise-actions{gap:5px!important}
+html[data-theme="tet2027"] body .enterprise-actions button{border-radius:8px!important}
+html[data-theme="tet2027"] body #addPaymentBtn{background:linear-gradient(#c91b2f,#a30b1c)!important;color:white!important;border:1px solid #db9d48!important}
+html[data-theme="tet2027"] body #paymentContractReviewNotice{background:#ffedb8!important;color:#9b1a20!important;border-color:#e6ad4d!important}
+/* The original month/select and filter nodes are NOT recreated or moved. Grid flattens only their visual wrappers. */
+html[data-theme="tet2027"] body .data-first-summary{display:grid!important;grid-template-columns:repeat(20,minmax(0,1fr))!important;grid-template-rows:auto auto!important;align-items:stretch!important;justify-content:stretch!important;gap:7px!important;box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:none!important;padding:9px 10px 7px!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+html[data-theme="tet2027"] body .data-first-summary::before,html[data-theme="tet2027"] body .data-first-summary::after{content:none!important;display:none!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card{
+ --pq-card:#fff2dd;--pq-edge:#ebc88f;--pq-ink:#8e1620;--pq-art:none;--pq-reserve:0px;
+ position:relative!important;isolation:isolate!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;gap:1px!important;grid-row:1!important;grid-column:span 3!important;box-sizing:border-box!important;min-width:0!important;max-width:none!important;width:100%!important;height:var(--pq-kpi)!important;min-height:var(--pq-kpi)!important;max-height:none!important;padding:7px calc(9px + var(--pq-reserve)) 7px 12px!important;margin:0!important;border:1px solid var(--pq-edge)!important;border-radius:14px!important;background:var(--pq-card)!important;box-shadow:0 2px 4px #b5844c1c!important;overflow:hidden!important;transform:none!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card:first-child{grid-column:span 6!important;--pq-card:linear-gradient(108deg,#980c1b,#b71425 68%,#940918);--pq-edge:#e6bd65;--pq-ink:#fff3cf;--pq-art:var(--pq-lamb);--pq-reserve:clamp(76px,8vw,145px)}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(3){--pq-card:#fff0e7;--pq-edge:#edc1ad}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(4){--pq-card:#edf5f6;--pq-edge:#bad4dd;--pq-ink:#154e85}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card::before{content:""!important;display:block!important;position:absolute!important;inset:3px!important;z-index:2;pointer-events:none;border:1px solid var(--pq-edge)!important;border-radius:10px!important;opacity:.8!important;background:none!important;transform:none!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card::after{content:""!important;display:block!important;position:absolute!important;inset:3px 3px 3px auto!important;width:var(--pq-reserve)!important;height:auto!important;background:var(--pq-art) right center/auto 100% no-repeat!important;z-index:0!important;pointer-events:none!important;opacity:1!important;mask-image:linear-gradient(90deg,transparent,#000 16%);transform:none!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card :is(.enterprise-kpi-icon,.dashboard-kpi-icon){display:none!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card :is(.summary-label,.summary-value,.summary-meta){position:relative!important;display:block!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;line-height:1.15!important;letter-spacing:0!important;z-index:3!important;color:var(--pq-ink)!important;font-family:'Segoe UI',Arial,sans-serif!important;text-shadow:none!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card .summary-label{font-size:11px!important;font-weight:800!important;white-space:normal!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card .summary-value{font-size:clamp(14px,1.25vw,23px)!important;font-weight:800!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+html[data-theme="tet2027"] body .data-first-summary>.summary-card .summary-meta{font-size:11px!important;font-weight:550!important;white-space:nowrap!important}
+html[data-theme="tet2027"] body .data-first-summary>.data-first-filter-panel,html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main{display:contents!important}
+html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.month-filter-box{grid-column:span 5!important;grid-row:1!important;position:relative!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;gap:4px!important;min-width:0!important;max-width:none!important;width:100%!important;height:var(--pq-kpi)!important;min-height:var(--pq-kpi)!important;margin:0!important;padding:7px clamp(55px,6vw,100px) 7px 12px!important;border:1px solid #efc7ac!important;border-radius:14px!important;outline:1px solid #f1d4b8;outline-offset:-4px;background:#fff0e6 var(--pq-flower) right 4px bottom 3px/auto calc(100% - 6px) no-repeat!important;box-shadow:0 2px 4px #b5844c1c!important}
+html[data-theme="tet2027"] body .data-first-summary .month-filter-box>label{font:800 11px/1.15 'Segoe UI',Arial,sans-serif!important;color:#a51a23!important;white-space:normal!important}
+html[data-theme="tet2027"] body .data-first-summary .month-filter-box>#paymentMonthFilter{box-sizing:border-box!important;display:block!important;width:auto!important;max-width:100%!important;min-width:85px!important;min-height:27px!important;height:27px!important;padding:2px 6px!important;margin:0!important;background:#fff9f0!important;color:#6a2525!important;border:1px solid #edc4a6!important;border-radius:6px!important;box-shadow:none!important;transform:none!important;transition:none!important;animation:none!important}
+html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.global-search-field{grid-column:1/span 6!important;grid-row:2!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;margin:0!important;border:1px solid #e4c6ab!important;background:#fffaf3!important;border-radius:8px!important;box-shadow:none!important}
+html[data-theme="tet2027"] body .data-first-summary .global-search-field>#searchInput{min-width:0!important;width:100%!important;background:transparent!important}
+html[data-theme="tet2027"] body .data-first-summary .payment-status-segments{grid-column:7/span 10!important;grid-row:2!important;display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;gap:4px!important;min-width:0!important;min-height:30px!important;height:auto!important;width:100%!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+html[data-theme="tet2027"] body .data-first-summary .payment-status-segment{flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;background:#fff5e7!important;color:#582c26!important;border:1px solid #e6c8aa!important;border-radius:8px!important;padding:0 6px!important;font-weight:650!important}
+html[data-theme="tet2027"] body .data-first-summary .payment-status-segment:is(.active,[aria-pressed="true"]){background:#fae0dc!important;color:#b30c1f!important;border-color:#edb7aa!important}
+html[data-theme="tet2027"] body .data-first-summary #refreshBtn{grid-column:17/span 2!important;grid-row:2!important}
+html[data-theme="tet2027"] body .data-first-summary #enterpriseResetBtn{grid-column:19/span 2!important;grid-row:2!important}
+html[data-theme="tet2027"] body .data-first-summary :is(#refreshBtn,#enterpriseResetBtn,.enterprise-advanced-trigger){box-sizing:border-box!important;min-width:0!important;padding:3px 6px!important;white-space:normal!important;border:1px solid #e6c7a7!important;border-radius:8px!important;background:#fff5e8!important;color:#a71824!important;box-shadow:none!important}
+html[data-theme="tet2027"] body .data-first-summary .enterprise-advanced-panel{grid-column:1/-1!important}
+html[data-theme="tet2027"] body .table-wrap{box-sizing:border-box!important;max-width:none!important;width:100%!important;margin:0!important;background:var(--theme-surface)!important;border:1px solid var(--theme-border)!important;border-radius:7px!important}
+html[data-theme="tet2027"] body #paymentTable#paymentTable thead th,html[data-theme="tet2027"] body #paymentFixedHeaderInner#paymentFixedHeaderInner .payment-fixed-header-cell{background:var(--theme-table-head)!important;color:#fff9ed!important;border-color:#cf6865!important}
+/* Footer is one continuous decorative layer and the original real total bar, never a duplicate bar. */
+html[data-theme="tet2027"] body #paymentLiveTotalBar#paymentLiveTotalBar{position:fixed!important;inset:auto 0 18px 0!important;box-sizing:border-box!important;height:var(--pq-footer)!important;min-height:var(--pq-footer)!important;display:flex;align-items:flex-end!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap;isolation:isolate;padding:5px clamp(12px,3.5vw,60px) clamp(22px,4vw,70px)!important;margin:0!important;border:0!important;background:var(--theme-page) var(--pq-footer-art) center bottom/100% auto no-repeat!important;box-shadow:none!important;backdrop-filter:none!important;transform:none!important;pointer-events:none}
+html[data-theme="tet2027"] body #paymentLiveTotalBar[hidden]{display:none!important}
+html[data-theme="tet2027"] body #paymentLiveTotalBar :is(.payment-live-total-left,.payment-live-total-right){display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;min-width:0!important;max-width:100%!important;width:max-content!important;min-height:32px!important;height:auto!important;margin:0!important;padding:6px 12px!important;gap:9px!important;background:linear-gradient(#fff9ec,#ffeed3)!important;border:1px solid #dba74c!important;border-radius:999px!important;outline:1px solid #fff7df;outline-offset:-3px;box-shadow:0 2px 5px #8c481b2a!important;color:#542822!important;white-space:nowrap!important;pointer-events:auto}
+html[data-theme="tet2027"] body #paymentLiveTotalBar .payment-live-total-right{margin-left:auto!important;gap:12px!important}
+html[data-theme="tet2027"] body #paymentLiveTotalBar .payment-live-total-item{gap:4px!important;align-items:center!important}
+html[data-theme="tet2027"] body #paymentLiveTotalBar :is(#paymentLiveTotalScope,.payment-live-total-item span){font-size:12px!important;font-weight:600!important;color:#542822!important}
+html[data-theme="tet2027"] body #paymentLiveTotalBar :is(#paymentLiveTotalCount,#paymentLivePlanValue,#paymentLiveSelectedValue){font-size:clamp(13px,1.15vw,19px)!important;font-weight:800!important;color:#b50c20!important}
+html[data-theme="tet2027"] body #paymentLiveTotalBar #paymentLiveActualValue{font-size:clamp(13px,1.15vw,19px)!important;color:#1b7046!important;font-weight:800!important}
+html[data-theme="tet2027"] body #paymentLiveTotalBar .amount-selection-status{background:#fff4dc!important;border:1px solid #dcad5a!important;max-width:100%!important;pointer-events:auto}
+@media(max-width:1250px){
+ html[data-theme="tet2027"] body .header.modern-app-header{grid-template-columns:minmax(0,1fr) auto!important;padding:10px 12px 20px!important}
+ html[data-theme="tet2027"] body .tet27-season-mark{grid-column:1/-1;grid-row:2;justify-self:center}
+ html[data-theme="tet2027"] body .modern-header-right{grid-column:2;grid-row:1}
+ html[data-theme="tet2027"] body .data-first-summary{gap:5px!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:first-child{--pq-reserve:74px}
+ html[data-theme="tet2027"] body .data-first-summary .payment-status-segments{grid-column:1/-1!important;grid-row:3!important;justify-content:flex-start!important}
+ html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.global-search-field{grid-column:1/span 14!important}
+ html[data-theme="tet2027"] body .data-first-summary #refreshBtn{grid-column:15/span 3!important}
+ html[data-theme="tet2027"] body .data-first-summary #enterpriseResetBtn{grid-column:18/span 3!important}
+}
+@media(max-width:1000px){
+ html[data-theme="tet2027"] body .data-first-summary{grid-template-columns:repeat(10,minmax(0,1fr))!important;grid-template-rows:auto!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:first-child{grid-column:1/span 4!important;grid-row:1!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(2){grid-column:5/span 3!important;grid-row:1!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(3){grid-column:8/span 3!important;grid-row:1!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(4){grid-column:1/span 4!important;grid-row:2!important}
+ html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.month-filter-box{grid-column:5/span 6!important;grid-row:2!important}
+ html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.global-search-field{grid-column:1/span 6!important;grid-row:3!important}
+ html[data-theme="tet2027"] body .data-first-summary #refreshBtn{grid-column:7/span 2!important;grid-row:3!important}
+ html[data-theme="tet2027"] body .data-first-summary #enterpriseResetBtn{grid-column:9/span 2!important;grid-row:3!important}
+ html[data-theme="tet2027"] body .data-first-summary .payment-status-segments{grid-row:4!important}
+ html[data-theme="tet2027"] body #paymentLiveTotalBar#paymentLiveTotalBar{align-content:flex-start;align-items:center!important;padding:6px 8px!important}
+}
+@media(max-width:600px){
+ html[data-theme="tet2027"]{--pq-footer:100px}
+ html[data-theme="tet2027"] body .header.modern-app-header{display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;gap:6px!important}
+ html[data-theme="tet2027"] body .tet27-season-mark{order:3;width:100%}
+ html[data-theme="tet2027"] body .modern-header-right{width:100%!important;justify-content:flex-start!important}
+ html[data-theme="tet2027"] body .data-first-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:first-child{grid-column:1/-1!important;grid-row:1!important;--pq-reserve:114px}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(2){grid-column:1!important;grid-row:2!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(3){grid-column:2!important;grid-row:2!important}
+ html[data-theme="tet2027"] body .data-first-summary>.summary-card:nth-child(4){grid-column:1!important;grid-row:3!important}
+ html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.month-filter-box{grid-column:2!important;grid-row:3!important;padding-right:5px!important;background-image:none!important}
+ html[data-theme="tet2027"] body .data-first-summary .enterprise-filter-main>.global-search-field{grid-column:1/-1!important;grid-row:4!important}
+ html[data-theme="tet2027"] body .data-first-summary #refreshBtn{grid-column:1!important;grid-row:5!important}
+ html[data-theme="tet2027"] body .data-first-summary #enterpriseResetBtn{grid-column:2!important;grid-row:5!important}
+ html[data-theme="tet2027"] body .data-first-summary .payment-status-segments{grid-row:6!important}
+ html[data-theme="tet2027"] body #paymentLiveTotalBar :is(.payment-live-total-left,.payment-live-total-right){padding:3px 8px!important;min-height:24px!important;gap:4px!important}
+ html[data-theme="tet2027"] body #paymentLiveTotalBar :is(#paymentLiveTotalScope,.payment-live-total-item span){font-size:10px!important}
+}
+@media(prefers-reduced-motion:reduce){html[data-theme="tet2027"] body :is(.summary-card,.month-filter-box,#paymentMonthFilter){animation:none!important;transition:none!important}}
