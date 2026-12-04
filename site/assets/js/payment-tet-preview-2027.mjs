@@ -28,7 +28,7 @@ export function createPaymentTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}
  function start(){
   if(!isAdmin()||active||pending)return;
   const ticket=++epoch;pending=true;render();
-  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='assets/css/payment-tet-preview-2027.css?v=20261204-p05';link=stylesheet;
+  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='assets/css/payment-tet-preview-2027.css?v=20261204-p06';link=stylesheet;
   stylesheet.onload=()=>{
    if(ticket!==epoch||!isAdmin()){stylesheet.remove();if(link===stylesheet)release(false);return;}
    clearNoel();
