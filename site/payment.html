@@ -4288,6 +4288,8 @@ let vendorsLoadPromise = null;
 let currentPaymentEntryType = "contract";
 
 let editingId = null;
+let editMasterPaymentSnapshot = null;
+let editMasterVerifiedKey = "";
 let editingUpdatedAtAtOpen = null;
 let selectedPaymentIds = new Set();
 
@@ -8288,7 +8290,7 @@ function updateContractOptions(){
 
 
     const contracts=allContracts.filter(item=>normalizeSmartProject(item.project)===normalizeSmartProject(project));
-    const saved=editingId?allPayments.find(x=>x.id===editingId):null;
+    const saved=editingId?(editMasterPaymentSnapshot||allPayments.find(x=>String(x.id)===String(editingId))):null;
     if(saved&&saved.paymentType!=="other"&&saved.contractNo&&normalizeSmartProject(saved.project)===normalizeSmartProject(project)&&!paymentMasterMatches(project,saved.contractNo,contracts).length){
         const option=new Option(saved.contractNo,saved.contractNo);
         formContractNo.add(option);
@@ -8353,8 +8355,9 @@ function updateContractInfo(){
 
 
     const matches=paymentMasterMatches(project,contractNo);
-    const saved=matches.length===0?editSavedContract(project,contractNo):null;
-    setMissingEditMasterUI(saved,matches.length>1);
+    const candidate=editSavedContract(project,contractNo);
+    const saved=matches.length===0?candidate:null;
+    setMissingEditMasterUI(saved,matches.length>1,candidate);
     const contract=matches.length===1?matches[0]:saved;
     if(!contract){contractInfo.style.display="none";return;}
 
@@ -19629,6 +19632,8 @@ async function openEditModal(
     emergencyPaymentDrafts.resetSession();
     editingId =
         payment.id;
+    editMasterPaymentSnapshot = {...payment};
+    editMasterVerifiedKey = "";
     ncReset();
 
     editingUpdatedAtAtOpen =
@@ -19762,7 +19767,9 @@ async function openEditModal(
 
         updateContractOptions();
 
-        formContractNo.value = selectedPaymentMaster(formProject.value,payment.contractNo)?.contractNo || payment.contractNo || "";
+        const editNumber=selectedPaymentMaster(formProject.value,payment.contractNo)?.contractNo || payment.contractNo || "";
+        if(editNumber&&![...formContractNo.options].some(x=>x.value===editNumber))formContractNo.add(new Option(editNumber,editNumber));
+        formContractNo.value=editNumber;
 
         updateContractInfo();
 
@@ -20006,6 +20013,8 @@ formContractNo.addEventListener(
 
 function closePaymentModal(){
     emergencyPaymentDrafts.resetSession();
+    editMasterPaymentSnapshot = null;
+    editMasterVerifiedKey = "";
     ncReset();
     setMissingEditMasterUI(null);
     paymentModal.classList.remove(
@@ -20248,6 +20257,10 @@ async function ncWritePayment(contractRef,payload){
 /* Missing-master recovery: never invent a new Payment or hide saved contract details. */
 function editMasterCopy(key){
     const labels={
+        check:["Kiểm tra / bổ sung Contract Master","检查 / 补录合同台账","Check / restore Contract Master"],
+        pending:["Hợp đồng đã tồn tại và đang chờ kiểm tra.","合同已存在，等待核对。","Contract exists and is pending review."],
+        reviewed:["Hợp đồng đã tồn tại và không nằm trong danh sách chờ kiểm tra. Không tạo thêm hoặc thay đổi trạng thái.","合同已存在且不在待核对清单中，未新增或修改状态。","Contract exists and is not pending review. No duplicate or status change made."],
+        mismatch:["Hợp đồng đã tồn tại nhưng thông tin khác Payment. Kiểm tra hồ sơ gốc trong Contract Master; chưa thay đổi dữ liệu.","合同已存在但资料与付款不一致，请核对原始资料；未修改数据。","Contract exists but its details differ from Payment. Review the original documents; no data changed."],
         missing:["Hợp đồng đã lưu trên Payment nhưng chưa có trong Contract Master.","付款中已有合同资料，但合同台账尚未收录。","Payment has saved contract details, but Contract Master is missing."],
         repair:["Bổ sung vào Contract Master","补录至合同台账","Restore to Contract Master"],
         confirm:["Xác nhận bổ sung hợp đồng theo thông tin Payment dưới đây? Không tạo thêm thanh toán.","确认按以下付款资料补录合同？不会新增付款。","Restore the contract from the saved Payment details? No new payment will be created."],
@@ -20261,7 +20274,7 @@ function editMasterCopy(key){
 }
 function editSavedContract(project,number){
     if(!editingId||currentPaymentEntryType!=="contract")return null;
-    const saved=allPayments.find(x=>x.id===editingId);
+    const saved=editMasterPaymentSnapshot||allPayments.find(x=>String(x.id)===String(editingId));
     return saved&&saved.paymentType!=="other"&&paymentContractKey(saved.project,saved.contractNo)===paymentContractKey(project,number)&&saved.contractNo?saved:null;
 }
 function paymentMasterMatches(project,number,rows=allContracts){
@@ -20283,15 +20296,16 @@ async function freshPaymentMasters(projects){
     }
     return result;
 }
-function setMissingEditMasterUI(saved,ambiguous=false){
+function setMissingEditMasterUI(saved,ambiguous=false,candidate=saved){
     const warning=document.getElementById("missingEditMasterWarning");
     const btn=document.getElementById("repairPaymentContractBtn");
     warning.hidden=!saved&&!ambiguous;
     warning.textContent=ambiguous?editMasterCopy("ambiguous"):saved?editMasterCopy("missing"):"";
-    btn.hidden=!saved||ambiguous||!isAdmin();
+    const verified=candidate&&editMasterVerifiedKey===paymentContractKey(candidate.project,candidate.contractNo);
+    btn.hidden=!candidate||!isAdmin()||!!verified;
     warning.style.display=warning.hidden?"none":"block";
-    btn.style.display=btn.hidden?"none":"";
-    btn.textContent=editMasterCopy("repair");
+    btn.style.setProperty("display",btn.hidden?"none":"block","important");
+    btn.textContent=editMasterCopy(saved&&!ambiguous?"repair":"check");
 }
 async function repairMissingPaymentContract(){
     if(!isAdmin()||!editingId)return;
@@ -20303,24 +20317,28 @@ async function repairMissingPaymentContract(){
     const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType"];
     const unchanged=live=>fields.every(k=>String(live[k]||"")===String(saved[k]||""));
     const current=()=>isAdmin()&&currentAuthUser?.uid===uid&&editingId===id&&paymentModal.classList.contains("show")&&!!editSavedContract(formProject.value,formContractNo.value);
-    if(!saved.project||!normalizeSmartContractNo(saved.contractNo)||!saved.company||!saved.contractName||!saved.costType||ncIncompleteProjectContractNo(saved.contractNo)){
-        alert(editMasterCopy("incomplete"));return;
-    }
-    if(!confirm([editMasterCopy("confirm"),...fields.map(k=>String(saved[k]||"—"))].join("\n")))return;
+    if(!saved.project||!normalizeSmartContractNo(saved.contractNo)){alert(editMasterCopy("incomplete"));return;}
     btn.disabled=true;
     try{
         const fresh=await freshPaymentMasters([saved.project]);
         if(!current())return;
         const matches=paymentMasterMatches(saved.project,saved.contractNo,fresh);
         if(matches.length>1)throw Error(editMasterCopy("ambiguous"));
+        if(!matches.length){
+            if(!saved.company||!saved.contractName||!saved.costType||ncIncompleteProjectContractNo(saved.contractNo))throw Error(editMasterCopy("incomplete"));
+            if(!confirm([editMasterCopy("confirm"),...fields.map(k=>String(saved[k]||"—"))].join("\n")))return;
+            if(!current())return;
+        }
         const ref=matches.length?doc(contractsRef,matches[0].id):await paymentCreatedContractRef(saved);
         const result=await runTransaction(db,async tx=>{
             const livePayment=await tx.get(doc(paymentsRef,id));
             const master=await tx.get(ref);
             if(!current()||!livePayment.exists()||!unchanged(livePayment.data())||isPaymentWorkflowLocked(livePayment.data())||!sameTimestamp(livePayment.data().updatedAt,baseline))throw Error(t("conflictEdit"));
             if(master.exists()){
-                if(paymentContractKey(master.data().project,master.data().contractNo)!==paymentContractKey(saved.project,saved.contractNo))throw Error(editMasterCopy("ambiguous"));
-                return {row:{id:ref.id,...master.data()},created:false};
+                const actual=master.data();
+                if(paymentContractKey(actual.project,actual.contractNo)!==paymentContractKey(saved.project,saved.contractNo))throw Error(editMasterCopy("ambiguous"));
+                if(["company","bankAccount","contractName","costType","contractType"].some(k=>normalize(actual[k])!==normalize(saved[k])))throw Error(editMasterCopy("mismatch"));
+                return {row:{id:ref.id,...actual},created:false};
             }
             if(matches.length)throw Error(t("contractMissing"));
             const data=buildPaymentCreatedContract(livePayment.data());
@@ -20328,14 +20346,15 @@ async function repairMissingPaymentContract(){
             return {row:{id:ref.id,...data},created:true};
         });
         if(!current())return;
-        const freshIds=new Set(fresh.map(x=>x.id));
-        allContracts=[...allContracts.filter(x=>x.id!==result.row.id&&!freshIds.has(x.id)),...fresh.filter(x=>x.id!==result.row.id),result.row];
+        const projectKey=normalizeSmartProject(saved.project);
+        allContracts=[...allContracts.filter(x=>normalizeSmartProject(x.project)!==projectKey),...fresh.filter(x=>x.id!==result.row.id),result.row];
+        editMasterVerifiedKey=paymentContractKey(saved.project,saved.contractNo);
         updateContractOptions();
         formContractNo.value=result.row.contractNo;
         updateContractInfo();
         // Only the contract was written; the existing Payment remains unchanged until Save.
         updatePaymentReviewFromContractCache();
-        alert(editMasterCopy(result.created?"restored":"found"));
+        alert(editMasterCopy(result.created?"restored":countPendingContracts([result.row])>0?"pending":"reviewed"));
     }catch(error){console.error("PAYMENT CONTRACT RECOVERY",error);alert("⚠ "+error.message);}
     finally{btn.disabled=false;}
 }
