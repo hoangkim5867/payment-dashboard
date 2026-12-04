@@ -4098,7 +4098,7 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
 import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
-import {createPaymentTetPreview} from "./assets/js/payment-tet-preview-2027.mjs?v=20261204-p08";
+import {createPaymentTetPreview} from "./assets/js/payment-tet-preview-2027.mjs?v=20261204-p09";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
@@ -8093,98 +8093,43 @@ function updatePaymentMonthFilters(){
         .reverse();
 
 
-    /* Loading every payment document is intentionally Admin-only. */
-    paymentMonthFilter.innerHTML = isAdmin()
-        ? `
-            <option value="">
-                ${t("allMonths")}
-            </option>
-        `
-        : "";
-
-
-    actualPaymentMonthFilter.innerHTML = `
-        <option value="">
-            ${t("allMonths")}
-        </option>
-    `;
-
-
-    visibleMonths.forEach(
-        month => {
-
-            const option1 =
-                document.createElement(
-                    "option"
-                );
-
-            option1.value =
-                month;
-
-            option1.textContent =
-                month;
-
-            paymentMonthFilter.appendChild(
-                option1
+    /* Loading every payment document is intentionally Admin-only.
+       Do not rebuild unchanged native select options: an open picker can
+       otherwise close on an unrelated realtime update. */
+    const syncMonthOptions = (select, entries) => {
+        const same = select.options.length === entries.length &&
+            entries.every(([value,label],index) =>
+                select.options[index].value === value &&
+                select.options[index].textContent.trim() === label
             );
-
-
+        if(same) return false;
+        const fragment = document.createDocumentFragment();
+        for(const [value,label] of entries){
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            fragment.appendChild(option);
         }
-    );
+        select.replaceChildren(fragment);
+        return true;
+    };
+    const allMonthsLabel = String(t("allMonths")).trim();
+    syncMonthOptions(paymentMonthFilter, [
+        ...(isAdmin() ? [["",allMonthsLabel]] : []),
+        ...visibleMonths.map(month => [month,month])
+    ]);
+    syncMonthOptions(actualPaymentMonthFilter, [
+        ["",allMonthsLabel],
+        ...actualMonths.map(month => [month,month])
+    ]);
 
-
-    actualMonths.forEach(
-        month => {
-
-            const option =
-                document.createElement(
-                    "option"
-                );
-
-            option.value =
-                month;
-
-            option.textContent =
-                month;
-
-            actualPaymentMonthFilter.appendChild(
-                option
-            );
-        }
-    );
-
-
-    if(
-        visibleMonths.includes(
-            currentPlan
-        )
-    ){
-
-        paymentMonthFilter.value =
-            currentPlan;
-
-    }else if(isAdmin() && currentPlan === ""){
-
-        paymentMonthFilter.value = "";
-
-    }else{
-
-        /* Staff always stays on a bounded monthly query. */
-        paymentMonthFilter.value = CURRENT_MONTH;
-
-    }
-
-
-    if(
-        actualMonths.includes(
-            currentActual
-        )
-    ){
-
-        actualPaymentMonthFilter.value =
-            currentActual;
-
-    }
+    const nextPlan = visibleMonths.includes(currentPlan)
+        ? currentPlan
+        : (isAdmin() && currentPlan === "" ? "" : CURRENT_MONTH);
+    /* Staff always stays on a bounded monthly query. */
+    if(paymentMonthFilter.value !== nextPlan) paymentMonthFilter.value = nextPlan;
+    const nextActual = actualMonths.includes(currentActual) ? currentActual : "";
+    if(actualPaymentMonthFilter.value !== nextActual) actualPaymentMonthFilter.value = nextActual;
 
 }
 
