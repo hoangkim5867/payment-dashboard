@@ -90,12 +90,10 @@ html[data-theme="tet2027"] body #paymentLiveTotalBar .amount-selection-status *{
  html[data-theme="tet2027"] body .data-first-summary #enterpriseResetBtn{grid-column:9/span 2!important;grid-row:3!important}
  html[data-theme="tet2027"] body .data-first-summary .payment-status-segments{grid-column:1/-1!important;grid-row:4!important}
 }
-@media(max-width:1000px){
+@media(max-width:1250px){
  html[data-theme="tet2027"]{--pq-foot-h:62px}
  html[data-theme="tet2027"] body #paymentLiveTotalBar#paymentLiveTotalBar{display:flex!important;flex-wrap:wrap!important;align-content:center;justify-content:space-between!important;align-items:center!important;padding:4px 8px!important;gap:4px!important;background:#fff4df!important;border-top:1px solid #ddb263!important}
  html[data-theme="tet2027"] body #paymentLiveTotalBar :is(.payment-live-total-left,.payment-live-total-right){position:relative!important;inset:auto!important;width:auto!important;height:auto!important;background:#fffaf1!important;border:1px solid #e4c28b!important;border-radius:16px!important;padding:4px 7px!important}
-}
-@media(max-width:1000px){
  html[data-theme="tet2027"] body #paymentLiveTotalBar .amount-selection-status{position:static!important;transform:none!important;max-width:100%!important;order:3;}
 }
 @media(max-width:600px){
