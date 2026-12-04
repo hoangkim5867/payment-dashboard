@@ -20012,9 +20012,9 @@ formContractNo.addEventListener(
 ===================================================== */
 
 function closePaymentModal(){
+    emergencyPaymentDrafts.resetSession();
     editMasterPaymentSnapshot = null;
     editMasterVerifiedKey = "";
-    emergencyPaymentDrafts.resetSession();
     ncReset();
     setMissingEditMasterUI(null);
     paymentModal.classList.remove(
