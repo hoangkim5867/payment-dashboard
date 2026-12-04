@@ -4096,10 +4096,12 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
 import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
+import {createPaymentTetPreview} from "./assets/js/payment-tet-preview-2027.mjs";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
 const noelTreePreview=createNoelTreePreview();
+const paymentTetPreview=createPaymentTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
 import {buildBankOnlyPaymentPatch} from "./assets/js/payment-bank-only-edit.mjs";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
 
@@ -13441,6 +13443,7 @@ onAuthStateChanged(
         currentAuthUser =
             user || null;
         resetPaymentContractReviewSession("");
+        paymentTetPreview.clear();
         clearPaymentNoel();
         noelTreePreview.unmount();
         if(privateHistory2026LoadedUid && privateHistory2026LoadedUid!==user?.uid){
@@ -13541,6 +13544,7 @@ onAuthStateChanged(
         applyRoleUI();
         void refreshPaymentContractReviewNotice();
         syncPaymentChaletTheme();
+        paymentTetPreview.sync();
         // Seasonal storage is separate from payments; no background reads on sign-in.
         // Christmas tree release: approved Admin and Staff, independent of payment permissions.
         const noelAllowed=()=>currentAuthUser?.uid===user.uid&&(isAdmin()||isStaff());
@@ -34127,7 +34131,7 @@ function applyTheme(theme,save=true){
         safeTheme;
 
     document.documentElement.dataset.theme =
-        safeTheme;
+        paymentTetPreview.isActive() ? "tet2027" : safeTheme;
 
     document
         .querySelectorAll(
