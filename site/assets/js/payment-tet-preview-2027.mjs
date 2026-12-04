@@ -1,4 +1,4 @@
-/* P07 seasonal preview only. */
+/* P08 seasonal preview only. */
 export function createPaymentTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}){
  const root=document.documentElement;
  const words={vi:['Xem thử Tết 2027','Thoát xem thử Tết','Tết Đinh Mùi','2027 · MÙA XUÂN','Phú Quý','Cừu Handmade'],zh:['预览新春主题','退出新春预览','丁未迎春','2027 · 新春特辑','富贵新春','手作小羊'],en:['Preview Tết 2027','Exit Tết preview','Lucky Lamb','2027 · SPRING EDITION','Fortune','Handmade Lamb']};
@@ -28,7 +28,7 @@ export function createPaymentTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}
  function clear(){release(false);button?.remove();button=null;language?.removeEventListener('change',render);language=null;}
  function start(){
   if(!isAdmin()||active||pending)return;const ticket=++epoch;pending=true;render();
-  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='assets/css/payment-tet-preview-2027.css?v=20261204-p07';link=stylesheet;
+  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='assets/css/payment-tet-preview-2027.css?v=20261204-p08';link=stylesheet;
   stylesheet.onload=()=>{
    if(ticket!==epoch||!isAdmin()){stylesheet.remove();if(link===stylesheet)release(false);return;}
    clearNoel();noelSheets=['paymentChaletStyle','paymentWinterPastelStyle'].map(id=>document.getElementById(id)).filter(Boolean).map(sheet=>[sheet,sheet.disabled]);noelSheets.forEach(([sheet])=>{sheet.disabled=true;});
