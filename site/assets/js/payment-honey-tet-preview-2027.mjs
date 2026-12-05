@@ -1,7 +1,7 @@
 /* Session-only preview: never touches payment data, user settings, or Firestore. */
 export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}){
  const root=document.documentElement;
- let button=null,stylesheet=null,title=null,footer=null,active=false,pending=false,epoch=0,suspended=[];
+ let button=null,stylesheet=null,title=null,headerArt=null,footer=null,active=false,pending=false,epoch=0,suspended=[];
  const theme="honey-tet-preview";
  function render(){
   if(!button)return;
@@ -13,7 +13,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  function stop(restore=false){
   epoch++;pending=false;const was=active;active=false;
   if(was&&root.dataset.theme===theme)root.dataset.theme=getTheme()||"corporate";
-  stylesheet?.remove();stylesheet=null;title?.remove();title=null;footer?.remove();footer=null;
+  stylesheet?.remove();stylesheet=null;title?.remove();title=null;headerArt?.remove();headerArt=null;footer?.remove();footer=null;
   for(const [sheet,disabled] of suspended)sheet.disabled=disabled;
   suspended=[];
   if(was&&restore)restoreNoel();
@@ -27,7 +27,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey3";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey4";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
@@ -35,7 +35,8 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    suspended=["paymentChaletStyle","paymentWinterPastelStyle"].map(id=>document.getElementById(id)).filter(Boolean).map(sheet=>[sheet,sheet.disabled]);
    for(const [sheet] of suspended)sheet.disabled=true;
    title=document.createElement("span");title.className="honey-tet-home";title.setAttribute("aria-hidden","true");title.textContent="⌂";brand.append(title);
-   footer=document.createElement("footer");footer.id="paymentHoneyTetFooter";footer.setAttribute("aria-hidden","true");totalBar.before(footer);
+   headerArt=document.createElement("span");headerArt.className="honey-header-art";headerArt.setAttribute("aria-hidden","true");brand.parentElement.append(headerArt);
+   footer=document.createElement("footer");footer.id="paymentHoneyTetFooter";footer.setAttribute("aria-hidden","true");const wave=document.createElement("span");wave.className="honey-footer-wave";footer.append(wave);totalBar.before(footer);
    active=true;pending=false;root.dataset.theme=theme;
    render();window.dispatchEvent(new Event("resize"));
   };
