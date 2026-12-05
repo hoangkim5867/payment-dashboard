@@ -5,10 +5,7 @@ html[data-theme="honey-tet-preview"]{
 }
 html[data-theme="honey-tet-preview"] body{background:var(--theme-page)!important;color:var(--theme-text)!important;padding-bottom:calc(var(--honey-footer-h) + var(--honey-total-reserve))!important}
 html[data-theme="honey-tet-preview"] body .container,html[data-theme="honey-tet-preview"] body .container>.card{width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
-html[data-theme="honey-tet-preview"] body .modern-header-right{position:relative!important;z-index:2!important;flex:0 1 auto!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:5px!important;max-width:45%!important;background:none!important;box-shadow:none!important}
 html[data-theme="honey-tet-preview"] body :is(#themePickerWrap,#paymentChaletToggle,#paymentNoelMenu,#paymentNoelTreePreview,#paymentChaletFooter,#paymentWinterFooter){display:none!important}
-html[data-theme="honey-tet-preview"] body .modern-header-right :is(.compact-language,.header-user-button,#paymentHoneyPreviewBtn){border:1px solid #e8cf9b!important;background:#fff8e3!important;color:#774718!important;border-radius:6px!important;box-shadow:0 2px 3px #6b371214!important;font-size:11px!important}
-html[data-theme="honey-tet-preview"] body .modern-header-right select{background:transparent!important;color:#774718!important}
 html[data-theme="honey-tet-preview"] body #paymentHoneyPreviewBtn[aria-pressed="true"]{background:#fff1c4!important;border-color:#b78030!important;color:#744213!important}
 html[data-theme="honey-tet-preview"] body .data-first-topbar{background:linear-gradient(90deg,#f6e0a9,#fff7e0)!important;border:0!important;border-bottom:1px solid #e4c98f!important;border-radius:0!important;box-shadow:0 3px 9px #5d320c0b!important}
 html[data-theme="honey-tet-preview"] body .project-workspace-tab{border-radius:5px!important;color:#774718!important;font-size:11px!important}
