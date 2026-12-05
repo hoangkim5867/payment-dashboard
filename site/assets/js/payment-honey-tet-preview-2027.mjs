@@ -27,7 +27,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-calligraphy-reference";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-art-mai-kpi";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
@@ -42,7 +42,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    footer=document.createElement("footer");footer.id="paymentHoneyTetFooter";footer.setAttribute("aria-label","新春祝福");
    const wave=document.createElement("div");wave.className="honey-footer-wave";wave.setAttribute("aria-hidden","true");
    const content=document.createElement("div");content.className="honey-footer-content";
-   const flower=()=>{const el=document.createElement("span");el.className="honey-footer-flower";el.textContent="✿";el.setAttribute("aria-hidden","true");return el;};
+   const flower=()=>{const el=document.createElement("span");el.className="honey-footer-flower";el.setAttribute("aria-hidden","true");return el;};
    content.lang="zh-Hans";
    const wishes=document.createElement("strong");wishes.textContent="万事顺遂 · 财源广进";
    content.append(flower(),wishes,flower());footer.append(wave,content);totalBar.before(footer);
