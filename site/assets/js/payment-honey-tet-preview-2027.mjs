@@ -46,7 +46,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-charm-i18n";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
