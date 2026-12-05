@@ -5,6 +5,7 @@
  * current source, expected history/mirror fingerprints and returned balances.
  */
 const {createHash}=require('node:crypto');
+const {labPresentationValues,isLabContractCode}=require('./cash-sync-design-fee.cjs');
 const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const fail=msg=>{throw Object.assign(new Error(msg),{code:'SYNC_REVIEW_REQUIRED'})};
 const round=x=>Math.round(x*1e6)/1e6;
@@ -58,14 +59,29 @@ function startMonthFromGoogle({history=[],mirror=[]}={}){
  return originalHasOctober||mirrorHasOctober?'2026-11':'2026-10';
 }
 const net=v=>round(v[6]-v.slice(7,14).reduce((n,m)=>n+m,0));
-const idSignature=v=>JSON.stringify([v[0],...v.slice(1,6).map(name),...v.slice(6)]);
+function isElysianMixedRepayment(v,project){
+ return name(project)==='ELYSIAN'&&Array.isArray(v)&&
+  v[0]==='2026-10-26'&&name(v[1])==='内部调剂'&&
+  !name(v[2])&&name(v[3])==='FOXCONN归还ELYSIAN借款'&&
+  !name(v[4])&&name(v[5])==='收回借款'&&
+  v[6]===5700000000&&v[10]===337680598&&
+  [7,8,9,11,12,13].every(i=>v[i]===0);
+}
+
+function isCn82MixedReceipt(fee,receipt,project){
+ return name(project)==='CN8-2'&&Array.isArray(fee)&&Array.isArray(receipt)&&
+  fee[0]==='2026-07-10'&&name(fee[1])==='授信额度使用费'&&name(fee[3])==='授信额度使用费'&&
+  fee[6]===13028162680&&fee[11]===263195206&&[7,8,9,10,12,13].every(i=>fee[i]===0)&&
+  receipt[0]==='2026-07-21'&&name(receipt[1])==='内部结算 IPC01'&&name(receipt[3])==='内部结算'&&name(receipt[5])==='收款'&&receipt.slice(6).every(n=>n===0);
+}
+const idSignature=v=>JSON.stringify([v[0],...v.slice(1,6).map(name),...labPresentationValues(v).slice(6)]);
 // A backdated Oct/Nov posting may be missing from the ORIGINAL Google ledger.
 // Append it ONLY to machine-owned VIEW/MIRROR if there is no plausible
 // duplicate in original history or an earlier mirrored posting.
 // Balance proof is separately enforced against the independent monthly
 // Cash Control balance by the Production API. This check cannot authorize a
 // write by itself.
-const postingKey=v=>JSON.stringify([v[0],...v.slice(6,14)]);
+const postingKey=v=>JSON.stringify([v[0],...labPresentationValues(v).slice(6,14)]);
 const contractIpcKey=v=>{
  const contract=name(v[2]),ipc=name(v[4]);
  return contract&&ipc?JSON.stringify([v[0],contract,ipc]):'';
@@ -129,7 +145,18 @@ function validateMirror(raw,projectKey){
   }
   return {entries,index,fingerprint:sha(raw)};
 }
-function planMonth({project,month,source,history,mirror=[],foxconn=false,openingBalance=null,allowCorrections=false}){
+// Only canonical Payment member IDs can authorize a cross-month correction.
+// Group changes (one member split from/added to a grouped row) require review,
+// not a new posting. Never derive a Payment identity from dates or amounts.
+function paymentMembers(id,projectKey){
+  const raw=String(id||''),marker=raw.indexOf(':expense:pay_');
+  if(marker<0||name(raw.slice(0,marker))!==projectKey)return [];
+  const parts=raw.slice(marker+1).split('+');
+  if(!parts.length||parts.some((p,i)=>!/^expense:pay_[A-Za-z0-9_-]{1,180}$/.test(p)||
+      (i>0&&parts[i-1]>=p)))return [];
+  return parts;
+}
+function planMonth({project,month,source,history,mirror=[],foxconn=false,openingBalance=null,allowCorrections=false,allowCrossMonthPaymentCorrections=false}){
   const projectKey=name(project);
   if(!projectKey||projectKey.length>180||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||
      month<'2026-10'||!Array.isArray(source)||source.length>20000)
@@ -137,7 +164,7 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
   const historical=auditHistory(history,{foxconn,openingBalance});
   const stored=validateMirror(mirror,projectKey);
   const monthlyOld=stored.entries.filter(r=>r.values[0].startsWith(month+'-'));
-  const ids=new Set(),sourceSignatures=new Set(),sourceById=new Map();
+  const ids=new Set(),sourceSignatures=new Set(),sourceById=new Map(),paymentMembersById=new Map();
   for(const rec of source){
     const id=String(rec?.id??'');
     if(id.length<3||id.length>500||ids.has(id)||name(rec.project)!==projectKey||
@@ -149,9 +176,12 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
     if(sourceSignatures.has(sig))fail('Hai ID nguồn có cùng chữ ký giao dịch.');
     sourceSignatures.add(sig);
     sourceById.set(id,{id,values,hash:sha(values)});
+    const members=paymentMembers(id,projectKey);
+    if(rec.sourceClass==='PAYMENT'&&members.length&&Array.isArray(rec.members)&&
+       JSON.stringify(rec.members)===JSON.stringify(members))paymentMembersById.set(id,members);
   }
   for(const prev of monthlyOld)if(!sourceById.has(prev.id))
-    fail('Mirror có ID không còn trong nguồn tháng này; không tự xóa.');
+    fail('Mirror có ID không còn trong nguồn tháng này; không tự xóa. Nếu đổi ngày sang tháng khác, hãy đồng bộ tháng có ngày thanh toán mới trước.');
   const historySignatures=new Map(),usedHistorical=new Set();
   for(const item of historical.entries){
     const sig=idSignature(item.values);
@@ -184,16 +214,36 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
         before.values[0]===current.values[0]&&
         before.values.slice(6).every((n,i)=>
           Math.abs(n-current.values[i+6])<0.000001);
-      if(financiallyIdentical){
+      // A LAB category-only repair must keep the contract, date, total and all other buckets.
+      const labEquivalent=isLabContractCode(before.values[2])&&name(before.values[2])===name(current.values[2])&&before.values[0]===current.values[0]&&labPresentationValues(before.values).slice(6).every((n,i)=>Math.abs(n-labPresentationValues(current.values)[i+6])<0.000001);
+      if(financiallyIdentical||labEquivalent){
         combinedMirror.push({...before,project:projectKey});
         continue;
       }
-      // Corrections may only replace an ORIGINAL machine-posted ID inside
-      // this SAME accounting month. Never rewrite historic-bound transactions,
-      // backdated months or a missing ID, even with Admin confirmation.
+      // Same-month corrections retain their existing behavior. A cross-month
+      // correction is narrower: a machine-posted, single Payment document,
+      // same company/contract/IPC and identical monetary columns. The server
+      // separately re-attests that document in its new paid month before write.
+      const crossMonth=!before.values[0].startsWith(month+'-');
+      const members=paymentMembersById.get(current.id)||[];
+      const dateOnlyMove=crossMonth&&allowCrossMonthPaymentCorrections&&members.length===1&&
+        paymentMembers(before.id,projectKey)[0]===members[0]&&
+        [1,2,4].every(i=>name(before.values[i])&&name(before.values[i])===name(current.values[i]))&&
+        before.values[6]===0&&net(before.values)<0&&
+        before.values.slice(6).every((n,i)=>Math.abs(n-current.values[i+6])<0.000001);
+      const conflicts=dateOnlyMove&&[...historical.entries,...stored.entries.filter(x=>x.id!==current.id)]
+        .some(r=>contractIpcKey(r.values)===contractIpcKey(current.values)&&
+          r.values[0]===current.values[0]&&
+          r.values.slice(6).every((n,i)=>Math.abs(n-current.values[i+6])<0.000001));
       if(allowCorrections&&before.status==='synced'&&
-         before.values[0].startsWith(month+'-')&&
-         current.values[0].startsWith(month+'-')){
+         (!crossMonth||dateOnlyMove&&!conflicts)){
+        // For a cross-month move, the old row was retained by the initial
+        // other-month filter. Remove ONLY this same ID before replacing it.
+        if(crossMonth){
+          const oldIndex=combinedMirror.findIndex(r=>r.id===current.id);
+          if(oldIndex<0)fail('Không tìm thấy ID Payment gốc để chuyển tháng.');
+          combinedMirror.splice(oldIndex,1);
+        }
         corrections.push({id:current.id,previousHash:before.hash,
           before:{date:before.values[0],amounts:before.values.slice(6,14)},
           after:{date:current.values[0],amounts:current.values.slice(6,14)}});
@@ -203,6 +253,14 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
         reviews.push({id:current.id,reason:'EXISTING_SOURCE_ID_FINANCIAL_CHANGE'});
         combinedMirror.push({...before,project:projectKey});
       }
+      continue;
+    }
+    // A changed grouping may give a moved payment a new composite ID.
+    // Block any shared original Payment member with an existing mirror row.
+    const members=paymentMembersById.get(current.id)||[];
+    if(members.length&&stored.entries.some(old=>old.id!==current.id&&
+        paymentMembers(old.id,projectKey).some(member=>members.includes(member)))){
+      reviews.push({id:current.id,reason:'PAYMENT_MEMBER_ALREADY_SYNCED_REVIEW_GROUP'});
       continue;
     }
     const found=(historySignatures.get(idSignature(current.values))||[])
@@ -215,7 +273,16 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
       changes.push({id:item.id,action:'bind-history',status:item.status});
       continue;
     }
+    if(current.values[6]!==0&&current.values.slice(7).some(n=>n!==0)){
+      reviews.push({id:current.id,reason:'MIXED_INCOME_EXPENSE_ROW'});continue;
+    }
     const backdated=current.values[0]<=historical.maxDate;
+    // Never append either component of the owner-confirmed mixed history row.
+    if(backdated&&historical.entries.some(r=>r.sheetRow===745&&isElysianMixedRepayment(r.values,projectKey))&&
+       ((current.values[0]==='2026-10-26'&&current.values[6]===5700000000&&current.values.slice(7).every(n=>n===0))||
+        (['2026-10-20','2026-10-26'].includes(current.values[0])&&current.values[10]===337680598&&[6,7,8,9,11,12,13].every(i=>current.values[i]===0)))){
+      reviews.push({id:current.id,reason:'ELYSIAN_CONFIRMED_HISTORIC_SPLIT_ALREADY_PRESENT'});continue;
+    }
     // Backfill applies from the approved start month into every later paid
     // month. Exact release/month eligibility is checked by the Production
     // server, not by a frozen October/November list in this pure planner.
@@ -272,4 +339,4 @@ function planMonth({project,month,source,history,mirror=[],foxconn=false,opening
     mirrorFingerprint:stored.fingerprint,
     requiresOtherProjects:false,canWrite:false,approvedWrites:0});
 }
-module.exports={startMonthFromGoogle,planMonth,auditHistory,parseValues,net,idSignature,sha};
+module.exports={startMonthFromGoogle,planMonth,auditHistory,parseValues,net,idSignature,sha,isElysianMixedRepayment,isCn82MixedReceipt};

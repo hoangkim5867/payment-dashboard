@@ -52,11 +52,12 @@ for(const file of ['payment.html','payment-mobile-renderer.html']){
   const sandbox={PAYMENT_INDEX_QUERY_CODE_ENABLED:true,paymentIndexV1Ready:async()=>true,
    importDuplicateHistoryPayments:[{id:'old'}],importDuplicateHistoryLoaded:true,
    ensureImportDuplicateHistory:async()=>{throw new Error('Should not scan')},
-   getDocs:async()=>{reads++;throw new Error('Should not query')},
+   getDocsFromServer:async()=>{reads++;throw new Error('Should not query')},
    Set,Map,console};
   vm.createContext(sandbox);vm.runInContext(s.slice(start,end),sandbox);
   assert.equal((await sandbox.ensureImportDuplicateHistoryForRows([])).length,0);
-  assert.equal(sandbox.importDuplicateHistoryLoaded,false);
+  assert.equal(sandbox.importDuplicateHistoryLoaded,true,'lookup must not mutate shared preview state before generation check');
+  assert.equal(sandbox.importDuplicateHistoryPayments[0].id,'old');
   assert.equal(reads,0);
  });
 }
