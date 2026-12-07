@@ -1,5 +1,5 @@
-/* Ngoc Xuan V10 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v10';
+/* Ngoc Xuan V11 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v11';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -58,80 +58,6 @@ function drawBand(el,art){
  el.style.setProperty('--pastel-copy-left',Math.max(12,215*s)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,w-215*s-rr-12)+'px');
 }
-// Use the approved painting's actual contour. Remove its baked lettering once,
-// then retain the original proportions of the illustrated ends.
-function cleanApprovedFooter(img){
- const W=2112,H=704,cv=document.createElement('canvas');cv.width=W;cv.height=H;
- const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,W,H);
- // Inpaint the central text by interpolating the original paper rows on
- // either side of each text zone; leave painted waves and animals untouched.
- for(const [x,y,w,h] of [[890,357,365,103],[652,461,830,46],[752,509,623,57]]){
-  const id=ctx.getImageData(x,y,w,h),above=ctx.getImageData(x,y-5,w,1).data,below=ctx.getImageData(x,y+h+4,w,1).data;
-  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
-   const k=(yy*w+xx)*4,q=xx*4,t=(yy+1)/(h+1);
-   const a=Math.min(1,(xx+1)/6,(w-xx)/6,(yy+1)/5,(h-yy)/5);
-   for(let ch=0;ch<3;ch++)id.data[k+ch]=Math.round(id.data[k+ch]*(1-a)+(above[q+ch]*(1-t)+below[q+ch]*t)*a);
-  }ctx.putImageData(id,x,y);
- }
- // Locate the original gold upper contour per column. This follows the
- // artist's actual wave, rather than inventing another sinusoid.
- const id=ctx.getImageData(0,0,W,H),d=id.data,edge=[];
- for(let x=0;x<W;x++){
-  let hit=-1;
-  for(let y=270;y<425;y++){
-   const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2];
-   if(r>150&&r-b>65&&g-b>20&&r-g>12){hit=y;break;}
-  }
-  edge.push(hit);
- }
- let last=350;for(let x=0;x<W;x++){if(edge[x]>=0)last=edge[x];else edge[x]=last;}
- const smooth=edge.map((v,x)=>{let sum=0,n=0;for(let k=-5;k<=5;k++){const z=x+k;if(z>=0&&z<W){sum+=edge[z];n++;}}return sum/n;});
- for(let x=0;x<W;x++)for(let y=0;y<H;y++){
-  const a=Math.max(0,Math.min(1,(y-smooth[x]+1)/3));
-  d[(y*W+x)*4+3]=Math.round(255*a);
- }
- ctx.putImageData(id,0,0);
- return cv;
-}
-function drawFooter(el,art){
- const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
- const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2);
- canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
- const ctx=canvas.getContext('2d');if(!ctx)return;
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
- const sy=286,sh=385,sw=2112,s=Math.min(h/sh,w/sw),dh=sh*s,y=h-dh;
- // Preserve the artwork scale, including goat and blossoms. Crop the central paper instead of warping the wave vertically.
- const L=520*s,R=480*s,mid=w-L-R;
- ctx.drawImage(art,0,sy,520,sh,0,y,L,dh);
- ctx.drawImage(art,sw-480,sy,480,sh,w-R,y,R,dh);
- const centerH=Math.min(dh,Math.max(58,el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80));
- const sourceH=centerH/s;
- // Draw only the lower painted band in the middle, with a broad feathered transition at both ends.
- const tmp=document.createElement('canvas');tmp.width=Math.ceil(mid*dpr);tmp.height=Math.ceil(h*dpr);
- const tc=tmp.getContext('2d');if(!tc)return;
- tc.setTransform(dpr,0,0,dpr,0,0);tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
- tc.drawImage(art,520,sy,sw-1000,sh,0,y,mid,dh);
- tc.globalCompositeOperation='destination-in';
- const transition=Math.min(mid*.23,Math.max(90,210*s));
- for(let x=0;x<mid;x++){
-  const t=Math.min(1,x/transition,(mid-x)/transition),f=t*t*(3-2*t);
-  const top=y+(dh-centerH)*f;
-  const g=tc.createLinearGradient(0,top-7,0,top+7);g.addColorStop(0,'transparent');g.addColorStop(1,'#000');
-  tc.fillStyle=g;tc.fillRect(x,0,1,h);
- }
- ctx.drawImage(tmp,0,0,tmp.width,tmp.height,L,0,mid,h);
- el.style.setProperty('--pastel-copy-left',(L+8)+'px');
- el.style.setProperty('--pastel-copy-width',Math.max(30,mid-16)+'px');
-}
-function makeFooterOrnament(){
- const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
- svg.setAttribute('viewBox','0 0 240 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','pastel-footer-ornament');
- const add=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);svg.append(el);};
- add('path',{d:'M2 12H108 M132 12H238',fill:'none',stroke:'#d7ab77','stroke-width':'.85','stroke-linecap':'round'});
- add('path',{d:'M120 10 C115 7 116 2 120 2 C124 2 125 7 120 10 M122 12 C125 7 130 8 130 12 C130 16 125 17 122 12 M120 14 C125 17 124 22 120 22 C116 22 115 17 120 14 M118 12 C115 17 110 16 110 12 C110 8 115 7 118 12',fill:'none',stroke:'#c99458','stroke-width':'1.05','stroke-linecap':'round','stroke-linejoin':'round'});
- add('circle',{cx:'120',cy:'12',r:'1.7',fill:'#c99458'});
- return svg;
-}
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
  let button=null,sheet=null,banner=null,footer=null,active=false,pending=false,epoch=0,suspended=[],observer=null,resizeHandler=null,art=null,originalHeader=null,controlsToggle=null;
@@ -142,9 +68,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
   if(controlsToggle){const name=c.lang==='vi'?'Tùy chọn':c.lang==='zh-Hans'?'设置':'Options';controlsToggle.setAttribute('aria-label',name);controlsToggle.title=name;controlsToggle.querySelector('.pastel-controls-label').textContent=name;}
   if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
-  if(footer){footer.lang=c.lang;footer.setAttribute('aria-label',[c.footerTitle,...c.footerWishes].join(' · '));footer.querySelector('.pastel-footer-title').textContent=c.footerTitle.normalize('NFC');footer.querySelectorAll('.pastel-footer-wish').forEach((el,i)=>{el.textContent=c.footerWishes[i].normalize('NFC');});}
+  if(footer){footer.lang='vi';}
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header);}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
@@ -165,9 +91,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    const loaded=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=()=>reject(Error('Tet stylesheet unavailable'));});
    document.head.append(link);
    if(!art){
-    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v9.png'),loaded]);
+    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v11.png'),loaded]);
     // Remove only the baked lettering, retaining the original paper texture and ornament.
-    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:cleanApprovedFooter(foot)};
+    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:foot};
    }
    await loaded;
    if(ticket!==epoch||!isAdmin()){link.remove();if(sheet===link)stop(false);return;}
@@ -185,12 +111,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    controlsToggle.addEventListener('keydown',e=>{if(e.key==='Escape'){setControls(false);controlsToggle.focus();}});
 
    footer=document.createElement('footer');footer.id='paymentPastelTetFooter';
-   const footerCopy=document.createElement('div');footerCopy.className='pastel-footer-copy';
-   const line=document.createElement('div');line.className='pastel-footer-line';
-   const title=document.createElement('span');title.className='pastel-footer-title';line.append(title);
-   const divider=document.createElement('span');divider.className='pastel-footer-divider';divider.setAttribute('aria-hidden','true');line.append(divider);
-   for(let i=0;i<3;i++){if(i){const dot=document.createElement('span');dot.className='pastel-footer-dot';dot.textContent='·';dot.setAttribute('aria-hidden','true');line.append(dot);}const wish=document.createElement('span');wish.className='pastel-footer-wish';line.append(wish);}
-   footerCopy.append(line,makeFooterOrnament());const measure=document.createElement('span');measure.className='pastel-band-measure';measure.setAttribute('aria-hidden','true');footer.append(makeCanvas(),measure,footerCopy);total.before(footer);
+   const footerImage=document.createElement('img');footerImage.className='pastel-footer-image';footerImage.alt='Tết 2027 · Xuân an khang · Vạn sự như ý · Phúc lộc đủ đầy';footerImage.src=art.footer.src;footer.append(footerImage);total.before(footer);
    active=true;pending=false;root.dataset.theme=theme;render();repaint();
    if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(repaint);observer.observe(banner);observer.observe(footer);}else{resizeHandler=repaint;window.addEventListener('resize',resizeHandler);}
    window.dispatchEvent(new Event('resize'));
