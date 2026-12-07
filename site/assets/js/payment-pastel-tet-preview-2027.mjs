@@ -58,31 +58,51 @@ function drawBand(el,art){
  el.style.setProperty('--pastel-copy-left',Math.max(12,215*s)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,w-215*s-rr-12)+'px');
 }
-// Preserve the approved goat, lettering and blossom branch at one uniform
-// scale. Only the two narrow, undecorated paper/wave connectors adapt in width.
-// Crop the white margins from the original file; no resampled bitmap or canvas.
+// Keep all focal artwork at its original proportions. Extend the low
+// painted waves with a mirrored, uniformly scaled crop of the same image.
+// White margins are clipped; edges feather on the paper, never on the goat.
 const SVG_NS='http://www.w3.org/2000/svg';
 function drawApprovedFooter(el,art){
  const svg=el.querySelector('.pastel-footer-art'),r=el.getBoundingClientRect();
  if(!svg||!r.width||!r.height)return;
  const sw=2172,sh=724,top=221,cropH=423;
- const w=Math.max(sw,r.width/r.height*cropH);
+ const width=r.width/r.height*cropH,w=width<2700?sw:width;
  if(svg.dataset.layoutWidth===String(w))return;
  svg.dataset.layoutWidth=String(w);
  svg.setAttribute('viewBox','0 0 '+w+' '+cropH);
- const element=(tag,attrs)=>{const node=document.createElementNS(SVG_NS,tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));return node;};
- const left=630,centerStart=690,centerEnd=1650,rightStart=1690,center=centerEnd-centerStart,right=sw-rightStart;
- // Preserve original spacing at the native aspect ratio and split any
- // extra viewport width evenly between the two continuous painted connectors.
- const extra=(w-sw)/2, gapL=centerStart-left+extra,gapR=rightStart-centerEnd+extra;
- const parts=[[0,left,left],[left,centerStart-left,gapL],[centerStart,center,center],[centerEnd,rightStart-centerEnd,gapR],[rightStart,right,right]];
- let x=0;const nodes=[];
- for(const [sx,sourceW,destW] of parts){
-  const clip=element('svg',{x,y:0,width:destW,height:cropH,viewBox:sx+' '+top+' '+sourceW+' '+cropH,preserveAspectRatio:'none',overflow:'hidden'});
-  clip.append(element('image',{href:art.src,x:0,y:0,width:sw,height:sh,preserveAspectRatio:'none'}));
-  nodes.push(clip);x+=destW;
+ const E=(tag,attrs={})=>{const node=document.createElementNS(SVG_NS,tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));return node;};
+ const piece=(sx,sy,pw,ph,x,y)=>{
+  const clip=E('svg',{x,y,width:pw,height:ph,viewBox:sx+' '+sy+' '+pw+' '+ph,preserveAspectRatio:'xMidYMid meet',overflow:'hidden'});
+  clip.append(E('image',{href:art.src,x:0,y:0,width:sw,height:sh,preserveAspectRatio:'xMidYMid meet'}));return clip;
+ };
+ if(w===sw){svg.replaceChildren(piece(0,top,sw,cropH,0,0));return;}
+ const defs=E('defs');
+ function gradient(id,vertical,stops){
+  const g=E('linearGradient',{id,x1:'0%',y1:'0%',x2:vertical?'0%':'100%',y2:vertical?'100%':'0%'});
+  for(const [offset,color,opacity] of stops)g.append(E('stop',{offset,'stop-color':color,'stop-opacity':opacity}));defs.append(g);
  }
- svg.replaceChildren(...nodes);
+ gradient('ngoc12-paper',true,[['0%','#fff',1],['10%','#fff',1],['20%','#fff7e7',1],['100%','#fff7e7',1]]);
+ gradient('ngoc12-wave-fade',true,[['0%','#fff',0],['24%','#fff',1],['100%','#fff',1]]);
+ gradient('ngoc12-left-fade',false,[['0%','#fff',1],['88%','#fff',1],['100%','#fff',0]]);
+ gradient('ngoc12-center-fade',false,[['0%','#fff',0],['8%','#fff',1],['92%','#fff',1],['100%','#fff',0]]);
+ gradient('ngoc12-right-fade',false,[['0%','#fff',0],['15%','#fff',1],['100%','#fff',1]]);
+ function mask(id,g,x,y,pw,ph){
+  const m=E('mask',{id,maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x,y,width:pw,height:ph,'mask-type':'alpha'});
+  m.append(E('rect',{x,y,width:pw,height:ph,fill:'url(#'+g+')'}));defs.append(m);return 'url(#'+id+')';
+ }
+ const waveY=540-top,waveH=644-540,tileW=970;
+ const pattern=E('pattern',{id:'ngoc12-wave',patternUnits:'userSpaceOnUse',x:0,y:waveY,width:tileW*2,height:waveH,viewBox:'0 0 '+tileW*2+' '+waveH});
+ pattern.append(piece(680,540,tileW,waveH,0,0));
+ const mirror=E('g',{transform:'translate('+tileW*2+' 0) scale(-1 1)'});
+ mirror.append(piece(680,540,tileW,waveH,0,0));pattern.append(mirror);defs.append(pattern);
+ const waveMask=mask('ngoc12-wave-mask','ngoc12-wave-fade',0,waveY,w,waveH);
+ const leftX=0,centerX=(w-1080)/2,rightX=w-542;
+ const focal=(sx,pw,x,id)=>{
+  const group=E('g',{mask:mask('ngoc12-'+id+'-mask','ngoc12-'+id+'-fade',x,0,pw,cropH)});
+  group.append(piece(sx,top,pw,cropH,x,0));return group;
+ };
+ const left=focal(0,690,leftX,'left'),center=focal(620,1080,centerX,'center'),right=focal(1630,542,rightX,'right');
+ svg.replaceChildren(defs,E('rect',{x:0,y:0,width:w,height:cropH,fill:'url(#ngoc12-paper)'}),E('rect',{x:0,y:waveY,width:w,height:waveH,fill:'url(#ngoc12-wave)',mask:waveMask}),left,center,right);
 }
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
