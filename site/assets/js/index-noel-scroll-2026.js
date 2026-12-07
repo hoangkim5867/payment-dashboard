@@ -4,6 +4,7 @@
  */
 (() => {
   'use strict';
+  if (window.cscecTet2027?.active) return; // Mutually exclusive seasonal presentation.
   const root = document.documentElement;
   const workspace = document.querySelector('.workspace');
   const originalHeading = workspace?.querySelector('.heading');
