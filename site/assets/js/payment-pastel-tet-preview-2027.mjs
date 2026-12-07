@@ -1,5 +1,5 @@
 /* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v9-outline-paper2';
+const VERSION='20261207-pastel-v9-damask-clean-kpi';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -96,7 +96,7 @@ function cleanApprovedFooter(img){
    const t=(x-rightStart)/(W-rightStart);
    // A gently rising, nearly level contour, tangent to the preceding band.
    const cut=join-9*ramp(t);
-   const paper=Math.max(0,Math.min(1,(y-cut+1)/3));
+   const paper=ramp((y-cut+1.5)/4.5);
    if(paper<a){
     const r=d[k],g=d[k+1],b=d[k+2];
     // Preserve pink petals and the dark branch outside the paper contour,
@@ -105,14 +105,6 @@ function cleanApprovedFooter(img){
     const branch=ramp((174-r)/32)*ramp((150-g)/32)*ramp((r-g-5)/10);
     const floral=ramp((x-1790)/85)*Math.max(pink,branch);
     a=Math.max(a*paper,a*floral);
-   }
-   // Restore the fine gold rim along the flattened paper cut. Preserve the branch and petals in front.
-   const rimY=cut+2.7, rim=Math.max(0,1-Math.abs(y-rimY)/3.6);
-   if(rim>0&&cut>=smooth[x]-1){
-    const r=d[k],g=d[k+1],b=d[k+2];
-    const flower=ramp((x-1790)/85)*Math.max(ramp((r-g-16)/18)*ramp((b-g+12)/14),ramp((174-r)/32)*ramp((150-g)/32)*ramp((r-g-5)/10));
-    const strength=rim*.78*ramp((x-rightStart)/18)*(1-flower);
-    d[k]=Math.round(r+(232-r)*strength);d[k+1]=Math.round(g+(179-g)*strength);d[k+2]=Math.round(b+(129-b)*strength);
    }
   }
   d[k+3]=Math.round(255*a);
