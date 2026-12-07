@@ -1,5 +1,5 @@
-/* Ngoc Xuan V11 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v11';
+/* Ngoc Xuan V12 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v12';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -58,6 +58,32 @@ function drawBand(el,art){
  el.style.setProperty('--pastel-copy-left',Math.max(12,215*s)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,w-215*s-rr-12)+'px');
 }
+// Preserve the approved goat, lettering and blossom branch at one uniform
+// scale. Only the two narrow, undecorated paper/wave connectors adapt in width.
+// Crop the white margins from the original file; no resampled bitmap or canvas.
+const SVG_NS='http://www.w3.org/2000/svg';
+function drawApprovedFooter(el,art){
+ const svg=el.querySelector('.pastel-footer-art'),r=el.getBoundingClientRect();
+ if(!svg||!r.width||!r.height)return;
+ const sw=2172,sh=724,top=221,cropH=423;
+ const w=Math.max(sw,r.width/r.height*cropH);
+ if(svg.dataset.layoutWidth===String(w))return;
+ svg.dataset.layoutWidth=String(w);
+ svg.setAttribute('viewBox','0 0 '+w+' '+cropH);
+ const element=(tag,attrs)=>{const node=document.createElementNS(SVG_NS,tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));return node;};
+ const left=630,centerStart=690,centerEnd=1650,rightStart=1690,center=centerEnd-centerStart,right=sw-rightStart;
+ // Preserve original spacing at the native aspect ratio and split any
+ // extra viewport width evenly between the two continuous painted connectors.
+ const extra=(w-sw)/2, gapL=centerStart-left+extra,gapR=rightStart-centerEnd+extra;
+ const parts=[[0,left,left],[left,centerStart-left,gapL],[centerStart,center,center],[centerEnd,rightStart-centerEnd,gapR],[rightStart,right,right]];
+ let x=0;const nodes=[];
+ for(const [sx,sourceW,destW] of parts){
+  const clip=element('svg',{x,y:0,width:destW,height:cropH,viewBox:sx+' '+top+' '+sourceW+' '+cropH,preserveAspectRatio:'none',overflow:'hidden'});
+  clip.append(element('image',{href:art.src,x:0,y:0,width:sw,height:sh,preserveAspectRatio:'none'}));
+  nodes.push(clip);x+=destW;
+ }
+ svg.replaceChildren(...nodes);
+}
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
  let button=null,sheet=null,banner=null,footer=null,active=false,pending=false,epoch=0,suspended=[],observer=null,resizeHandler=null,art=null,originalHeader=null,controlsToggle=null;
@@ -70,7 +96,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
   if(footer){footer.lang='vi';}
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header);}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawApprovedFooter(footer,art.footer);}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
@@ -111,7 +137,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    controlsToggle.addEventListener('keydown',e=>{if(e.key==='Escape'){setControls(false);controlsToggle.focus();}});
 
    footer=document.createElement('footer');footer.id='paymentPastelTetFooter';
-   const footerImage=document.createElement('img');footerImage.className='pastel-footer-image';footerImage.alt='Tết 2027 · Xuân an khang · Vạn sự như ý · Phúc lộc đủ đầy';footerImage.src=art.footer.src;footer.append(footerImage);total.before(footer);
+   const footerArt=document.createElementNS(SVG_NS,'svg');footerArt.setAttribute('class','pastel-footer-art');footerArt.setAttribute('preserveAspectRatio','xMidYMax meet');footerArt.setAttribute('aria-hidden','true');footer.setAttribute('aria-label','Tết 2027 · Xuân an khang · Vạn sự như ý · Phúc lộc đủ đầy');footer.append(footerArt);total.before(footer);
    active=true;pending=false;root.dataset.theme=theme;render();repaint();
    if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(repaint);observer.observe(banner);observer.observe(footer);}else{resizeHandler=repaint;window.addEventListener('resize',resizeHandler);}
    window.dispatchEvent(new Event('resize'));
