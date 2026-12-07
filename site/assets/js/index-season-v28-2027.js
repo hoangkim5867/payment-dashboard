@@ -13,7 +13,7 @@ const season=preview&&!Number.isFinite(simulated)?'tet':seasonAt(now());
 window.cscecIndexSeason=season;
 if(season==='noel'){for(const el of document.querySelectorAll('[data-index-noel-css]'))el.media='all';return;}
 if(season!=='tet')return;
-const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/index-tet-v28-2027.css?v=20261207-flower';document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/index-tet-v28-2027.css?v=20261207-chat';document.head.append(css);
 document.addEventListener('DOMContentLoaded',()=>{
  const root=document.documentElement,workspace=document.querySelector('.workspace'),heading=workspace?.querySelector('.heading'),grid=workspace?.querySelector('.grid'),langs=document.getElementById('langSwitch');
  if(!workspace||!heading||!grid||!langs)return;
