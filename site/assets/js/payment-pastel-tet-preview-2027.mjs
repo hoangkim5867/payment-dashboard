@@ -1,5 +1,5 @@
 /* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v9-compact-kpi';
+const VERSION='20261207-pastel-v9-continuous-footer';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -110,6 +110,8 @@ function cleanApprovedFooter(img){
   d[k+3]=Math.round(255*a);
  }
  ctx.putImageData(id,0,0);
+ // Retain the actual cutout contour so the center can be warped once to a smooth profile.
+ cv.pastelPaperEdge=smooth;
  return cv;
 }
 function drawFooter(el,art){
@@ -128,16 +130,26 @@ function drawFooter(el,art){
  const rightScale=rightH/sh,R=rSrc*rightScale,mid=Math.max(1,w-L-R);
  ctx.drawImage(art,0,sy,lSrc,sh,0,h-leftH,L,leftH);
  ctx.drawImage(art,sw-rSrc,sy,rSrc,sh,w-R,h-rightH,R,rightH);
- // Smoothly transition from the high left painting to the low center.
- // Keep the blossom at its previous size; its paper crest is removed at source.
- const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
- const count=Math.max(1,Math.ceil(mid/2));
+ // One continuous visible contour, not a second height curve laid over the
+ // source painting's already curved paper edge. Both illustrated ends remain
+ // native-ratio, and only the paper between them is vertically remapped.
+ const edge=art.pastelPaperEdge;
+ const edgeAt=x=>{x=Math.max(0,Math.min(sw-1,x));const i=Math.floor(x),f=x-i;return edge[i]*(1-f)+edge[Math.min(i+1,sw-1)]*f;};
+ const leftY=h-leftH+(edgeAt(lSrc)-sy)*s;
+ const rightY=h-rightH+(edgeAt(sw-rSrc)-sy)*rightScale;
+ const valley=Math.max(leftY,rightY,h-centerH*.84);
+ const descend=.34,ascend=.77;
+ const hermite=(a,b,t,m0,m1)=>{const t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*a+(t3-2*t2+t)*m0+(-2*t3+3*t2)*b+(t3-t2)*m1;};
+ const leftSlope=Math.max(0,Math.min(3*(valley-leftY),((edgeAt(lSrc)-edgeAt(lSrc-24))/24)*mid*descend));
+ const target=t=>t<descend?hermite(leftY,valley,t/descend,leftSlope,0):t>ascend?hermite(valley,rightY,(t-ascend)/(1-ascend),0,0):valley;
+ const count=Math.max(1,Math.ceil(mid/1.5));
  for(let i=0;i<count;i++){
-  const t=i/count,t1=(i+1)/count;
-  const u=(t+t1)/2;
-  const dh=centerH+(leftH-centerH)*(1-smooth(u/.22))+(rightH-centerH)*smooth((u-.78)/.22);
+  const t=i/count,t1=(i+1)/count,u=(t+t1)/2;
   const sx=lSrc+(sw-lSrc-rSrc)*t,ss=(sw-lSrc-rSrc)*(t1-t);
   const dx=L+mid*t,dw=mid*(t1-t);
+  // Align the actual painted paper edge to the continuous curve while
+  // anchoring the original lower waves to the bottom of the footer.
+  const dh=(h-target(u))*sh/Math.max(1,sy+sh-edgeAt(sx+ss/2));
   ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
  }
  // Preserve the original V9 text alignment, independent of the smaller blossom.
