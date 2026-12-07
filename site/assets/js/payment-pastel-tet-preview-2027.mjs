@@ -1,5 +1,5 @@
 /* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v9-continuous-footer';
+const VERSION='20261207-pastel-v9-descending-left-wave';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -109,9 +109,34 @@ function cleanApprovedFooter(img){
   }
   d[k+3]=Math.round(255*a);
  }
+ // Re-shape only the thin painted rim above the goat, not the goat itself.
+ // The existing illustration starts low and arches upward. Start at the
+ // upper-left edge instead, then descend continuously into the original slope.
+ // Carry the original gold pigment and watercolor texture along the new
+ // contour by resampling the top strip; never draw a separate border.
+ const original=new Uint8ClampedArray(d),leftJoin=365,topStart=289;
+ const endY=Math.max(topStart+1,smooth[leftJoin]),delta=endY-topStart;
+ const endSlope=Math.max(0,Math.min(2.4,((smooth[leftJoin+10]-smooth[leftJoin-10])/20)*leftJoin/delta));
+ const startSlope=Math.min(.32,3-endSlope);
+ const contour=smooth.slice();
+ for(let x=0;x<leftJoin;x++){
+  const t=x/leftJoin,t2=t*t,t3=t2*t;
+  const target=topStart+delta*((-2*t3+3*t2)+(t3-2*t2+t)*startSlope+(t3-t2)*endSlope);
+  const oldEdge=smooth[x],anchor=oldEdge+25;
+  const cut=Math.min(target,anchor-4);
+  contour[x]=cut;
+  for(let y=0;y<Math.ceil(anchor);y++){
+   const k=(y*W+x)*4;
+   if(y<cut-3){d[k+3]=0;continue;}
+   const sourceY=y<cut?oldEdge+(y-cut):oldEdge+(y-cut)*(anchor-oldEdge)/(anchor-cut);
+   const q=Math.max(0,Math.min(H-1,sourceY)),y0=Math.floor(q),y1=Math.min(H-1,y0+1),f=q-y0;
+   const a=(y0*W+x)*4,b=(y1*W+x)*4;
+   for(let ch=0;ch<4;ch++)d[k+ch]=Math.round(original[a+ch]*(1-f)+original[b+ch]*f);
+  }
+ }
  ctx.putImageData(id,0,0);
  // Retain the actual cutout contour so the center can be warped once to a smooth profile.
- cv.pastelPaperEdge=smooth;
+ cv.pastelPaperEdge=contour;
  return cv;
 }
 function drawFooter(el,art){
