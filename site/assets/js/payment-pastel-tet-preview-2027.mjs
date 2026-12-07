@@ -1,5 +1,5 @@
-/* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v9';
+/* Ngoc Xuan V10 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v10';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -99,25 +99,27 @@ function drawFooter(el,art){
  canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
- // Preserve the large left goat. The lower central strip is shallower,
- // and the transition is a smooth interpolation of the same painting.
- const sy=286,sh=385,sw=2112;
- const s=Math.min(h/sh,w/2112),lSrc=520,rSrc=480,L=lSrc*s,R=rSrc*s;
- const band=el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80;
- const centerH=Math.min(h,band+16),mid=w-L-R;
- // Vertical warp changes gradually only in the empty paper/cloud transition.
- // The goat and the entire branch are drawn uniformly, without stretching.
- ctx.drawImage(art,0,sy,lSrc,sh,0,h-sh*s,L,sh*s);
- ctx.drawImage(art,sw-rSrc,sy,rSrc,sh,w-R,h-sh*s,R,sh*s);
- const count=Math.max(1,Math.ceil(mid/2));
- for(let i=0;i<count;i++){
-  const t=i/count,t1=(i+1)/count;
-  const blend=Math.min(1,t*7,(1-t1)*7),f=blend*blend*(3-2*blend);
-  const dh=sh*s+(centerH-sh*s)*f;
-  const sx=lSrc+(sw-lSrc-rSrc)*t,ss=(sw-lSrc-rSrc)*(t1-t);
-  const dx=L+mid*t,dw=mid*(t1-t);
-  ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
+ const sy=286,sh=385,sw=2112,s=Math.min(h/sh,w/sw),dh=sh*s,y=h-dh;
+ // Preserve the artwork scale, including goat and blossoms. Crop the central paper instead of warping the wave vertically.
+ const L=520*s,R=480*s,mid=w-L-R;
+ ctx.drawImage(art,0,sy,520,sh,0,y,L,dh);
+ ctx.drawImage(art,sw-480,sy,480,sh,w-R,y,R,dh);
+ const centerH=Math.min(dh,Math.max(58,el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80));
+ const sourceH=centerH/s;
+ // Draw only the lower painted band in the middle, with a broad feathered transition at both ends.
+ const tmp=document.createElement('canvas');tmp.width=Math.ceil(mid*dpr);tmp.height=Math.ceil(h*dpr);
+ const tc=tmp.getContext('2d');if(!tc)return;
+ tc.setTransform(dpr,0,0,dpr,0,0);tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
+ tc.drawImage(art,520,sy,sw-1000,sh,0,y,mid,dh);
+ tc.globalCompositeOperation='destination-in';
+ const transition=Math.min(mid*.23,Math.max(90,210*s));
+ for(let x=0;x<mid;x++){
+  const t=Math.min(1,x/transition,(mid-x)/transition),f=t*t*(3-2*t);
+  const top=y+(dh-centerH)*f;
+  const g=tc.createLinearGradient(0,top-7,0,top+7);g.addColorStop(0,'transparent');g.addColorStop(1,'#000');
+  tc.fillStyle=g;tc.fillRect(x,0,1,h);
  }
+ ctx.drawImage(tmp,0,0,tmp.width,tmp.height,L,0,mid,h);
  el.style.setProperty('--pastel-copy-left',(L+8)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(30,mid-16)+'px');
 }
