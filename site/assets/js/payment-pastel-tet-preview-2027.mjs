@@ -67,8 +67,15 @@ function drawFooter(el,art){
  canvas.width=Math.ceil(r.width*dpr);canvas.height=Math.ceil(r.height*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
- const height=r.width*art.naturalHeight/art.naturalWidth;
- ctx.drawImage(art,0,r.height-height,r.width,height);
+ // Crop only the empty sky. Keep the illustrated ends at their native ratio.
+ const top=250,sourceHeight=art.naturalHeight-top;
+ const scale=r.height/sourceHeight;
+ const leftSource=620,rightSource=510;
+ const left=Math.min(r.width*.32,leftSource*scale);
+ const right=Math.min(r.width*.27,rightSource*scale);
+ ctx.drawImage(art,0,top,leftSource,sourceHeight,0,0,left,r.height);
+ ctx.drawImage(art,leftSource,top,art.naturalWidth-leftSource-rightSource,sourceHeight,left,0,r.width-left-right,r.height);
+ ctx.drawImage(art,art.naturalWidth-rightSource,top,rightSource,sourceHeight,r.width-right,0,right,r.height);
 }
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
