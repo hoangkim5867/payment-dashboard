@@ -1,5 +1,5 @@
-/* Ngoc Xuan V8 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v8';
+/* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v9';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -58,20 +58,68 @@ function drawBand(el,art){
  el.style.setProperty('--pastel-copy-left',Math.max(12,215*s)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,w-215*s-rr-12)+'px');
 }
+// Use the approved painting's actual contour. Remove its baked lettering once,
+// then retain the original proportions of the illustrated ends.
+function cleanApprovedFooter(img){
+ const W=2112,H=704,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,W,H);
+ // Inpaint the central text by interpolating the original paper rows on
+ // either side of each text zone; leave painted waves and animals untouched.
+ for(const [x,y,w,h] of [[890,357,365,103],[652,461,830,46],[752,509,623,57]]){
+  const id=ctx.getImageData(x,y,w,h),above=ctx.getImageData(x,y-5,w,1).data,below=ctx.getImageData(x,y+h+4,w,1).data;
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+   const k=(yy*w+xx)*4,q=xx*4,t=(yy+1)/(h+1);
+   const a=Math.min(1,(xx+1)/6,(w-xx)/6,(yy+1)/5,(h-yy)/5);
+   for(let ch=0;ch<3;ch++)id.data[k+ch]=Math.round(id.data[k+ch]*(1-a)+(above[q+ch]*(1-t)+below[q+ch]*t)*a);
+  }ctx.putImageData(id,x,y);
+ }
+ // Locate the original gold upper contour per column. This follows the
+ // artist's actual wave, rather than inventing another sinusoid.
+ const id=ctx.getImageData(0,0,W,H),d=id.data,edge=[];
+ for(let x=0;x<W;x++){
+  let hit=-1;
+  for(let y=270;y<425;y++){
+   const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2];
+   if(r>150&&r-b>65&&g-b>20&&r-g>12){hit=y;break;}
+  }
+  edge.push(hit);
+ }
+ let last=350;for(let x=0;x<W;x++){if(edge[x]>=0)last=edge[x];else edge[x]=last;}
+ const smooth=edge.map((v,x)=>{let sum=0,n=0;for(let k=-5;k<=5;k++){const z=x+k;if(z>=0&&z<W){sum+=edge[z];n++;}}return sum/n;});
+ for(let x=0;x<W;x++)for(let y=0;y<H;y++){
+  const a=Math.max(0,Math.min(1,(y-smooth[x]+1)/3));
+  d[(y*W+x)*4+3]=Math.round(255*a);
+ }
+ ctx.putImageData(id,0,0);
+ return cv;
+}
 function drawFooter(el,art){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
- const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2),sw=art.naturalWidth,sh=art.naturalHeight;
+ const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2);
  canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
- // Approved artwork, transparent upper edge, no runtime tracing or clipping.
- // Only the low-detail middle field adapts to width; the animal and blossoms retain proportions.
- const s=Math.min(h/sh,w/sw),leftSrc=620,rightSrc=510,left=leftSrc*s,right=rightSrc*s,dh=sh*s,y=h-dh;
- ctx.drawImage(art,0,0,leftSrc,sh,0,y,left,dh);
- ctx.drawImage(art,leftSrc,0,sw-leftSrc-rightSrc,sh,left,y,w-left-right,dh);
- ctx.drawImage(art,sw-rightSrc,0,rightSrc,sh,w-right,y,right,dh);
- el.style.setProperty('--pastel-copy-left',(left+8)+'px');
- el.style.setProperty('--pastel-copy-width',Math.max(30,w-left-right-16)+'px');
+ // Preserve the large left goat. The lower central strip is shallower,
+ // and the transition is a smooth interpolation of the same painting.
+ const sy=286,sh=385,sw=2112;
+ const s=Math.min(h/sh,w/2112),lSrc=520,rSrc=480,L=lSrc*s,R=rSrc*s;
+ const band=el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80;
+ const centerH=Math.min(h,band+16),mid=w-L-R;
+ // Vertical warp changes gradually only in the empty paper/cloud transition.
+ // The goat and the entire branch are drawn uniformly, without stretching.
+ ctx.drawImage(art,0,sy,lSrc,sh,0,h-sh*s,L,sh*s);
+ ctx.drawImage(art,sw-rSrc,sy,rSrc,sh,w-R,h-sh*s,R,sh*s);
+ const count=Math.max(1,Math.ceil(mid/2));
+ for(let i=0;i<count;i++){
+  const t=i/count,t1=(i+1)/count;
+  const blend=Math.min(1,t*7,(1-t1)*7),f=blend*blend*(3-2*blend);
+  const dh=sh*s+(centerH-sh*s)*f;
+  const sx=lSrc+(sw-lSrc-rSrc)*t,ss=(sw-lSrc-rSrc)*(t1-t);
+  const dx=L+mid*t,dw=mid*(t1-t);
+  ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
+ }
+ el.style.setProperty('--pastel-copy-left',(L+8)+'px');
+ el.style.setProperty('--pastel-copy-width',Math.max(30,mid-16)+'px');
 }
 function makeFooterOrnament(){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
@@ -115,9 +163,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    const loaded=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=()=>reject(Error('Tet stylesheet unavailable'));});
    document.head.append(link);
    if(!art){
-    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v8.png'),loaded]);
+    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v9.png'),loaded]);
     // Remove only the baked lettering, retaining the original paper texture and ornament.
-    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:foot};
+    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:cleanApprovedFooter(foot)};
    }
    await loaded;
    if(ticket!==epoch||!isAdmin()){link.remove();if(sheet===link)stop(false);return;}
