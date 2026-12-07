@@ -1,5 +1,5 @@
-/* Ngoc Xuan V3 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v3';
+/* Ngoc Xuan V4 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v4';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -57,50 +57,60 @@ function drawBand(el,art,leftSrc,rightSrc,kind){
  el.style.setProperty('--pastel-copy-left',(left+inset)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,mid-inset*2)+'px');
 }
-// Footer-only composition. Every artwork crop is scaled uniformly; the central
-// paper is widened with a seamless source strip. A soft diagonal alpha mask
-// merges a larger native-proportion goat into the original wave band.
-function drawFooter(el,art){
+// Actual curved upper edge: all pixels above the edge remain transparent.
+function footerEdge(ctx,w,h,band){
+ const rise=h-band;
+ ctx.beginPath();ctx.moveTo(0,1);
+ ctx.bezierCurveTo(w*.027,1,w*.042,rise*.10,w*.052,rise*.32);
+ ctx.bezierCurveTo(w*.071,rise*.56,w*.113,rise*.78,w*.158,rise+4);
+ ctx.bezierCurveTo(w*.193,rise+16,w*.225,rise-2,w*.258,rise+9);
+ ctx.bezierCurveTo(w*.294,rise+21,w*.311,rise+22,w*.342,rise+10);
+ ctx.bezierCurveTo(w*.389,rise-3,w*.435,rise+8,w*.49,rise+7);
+ ctx.bezierCurveTo(w*.62,rise+9,w*.74,rise+4,w*.80,rise+2);
+ ctx.bezierCurveTo(w*.85,rise,w*.86,rise-22,w*.89,rise-15);
+ ctx.bezierCurveTo(w*.926,rise+4,w*.958,rise-4,w,rise+1);
+}
+function drawFooter(el,art,headerArt){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
  const w=r.width,h=r.height,sw=art.width,sh=art.height,dpr=Math.min(window.devicePixelRatio||1,2);
+ const band=Math.min(h,el.querySelector('.pastel-band-measure').getBoundingClientRect().height||Math.min(110,h*.42)),rise=h-band;
  canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- const scale=Math.min(h/sh,w/sw),leftSrc=405,rightSrc=330,left=leftSrc*scale,right=rightSrc*scale,mid=w-left-right,dh=sh*scale,dy=h-dh;
+ ctx.clearRect(0,0,w,h);
+ ctx.save();footerEdge(ctx,w,h,band);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
  ctx.fillStyle='#fcf6eb';ctx.fillRect(0,0,w,h);
- ctx.drawImage(art,0,0,leftSrc,sh,0,dy,left,dh);
- ctx.drawImage(art,leftSrc,0,sw-leftSrc-rightSrc,sh,left,dy,mid,dh);
- ctx.drawImage(art,sw-rightSrc,0,rightSrc,sh,w-right,dy,right,dh);
- // Enlarge the left corner inside the existing footer footprint, never across data rows.
- // The diagonal descends from the upper left towards the bottom right, with a feathered edge.
- const grow=w>=1000?1.40:w>=650?1.15:1.0;
- const s=scale*grow,cornerW=Math.min(w*.30,485*s),cornerH=h;
- if(grow>1&&cornerW>1){
-  const layer=document.createElement('canvas');layer.width=Math.ceil(cornerW*dpr);layer.height=Math.ceil(cornerH*dpr);
-  const lc=layer.getContext('2d');
-  if(lc){
-   lc.setTransform(dpr,0,0,dpr,0,0);lc.imageSmoothingEnabled=true;lc.imageSmoothingQuality='high';
-   // Keep the entire horn and face; crop only the lower mane beyond the footer.
-   lc.drawImage(art,0,0,Math.min(485,sw),sh,0,0,485*s,sh*s);
-   const mask=document.createElement('canvas');mask.width=layer.width;mask.height=layer.height;
-   const mc=mask.getContext('2d');
-   if(mc){
-    mc.setTransform(dpr,0,0,dpr,0,0);
-    const top=cornerW*.68,bottom=cornerW*.98;
-    for(let y=0;y<cornerH;y++){
-     const edge=top+(bottom-top)*(y/Math.max(1,cornerH-1)),feather=Math.max(18,cornerW*.15);
-     const g=mc.createLinearGradient(Math.max(0,edge-feather),0,edge,0);
-     g.addColorStop(0,'#000');g.addColorStop(1,'transparent');mc.fillStyle=g;
-     mc.fillRect(0,y,cornerW,Math.min(1,cornerH-y));
-    }
-    lc.globalCompositeOperation='destination-in';
-    lc.drawImage(mask,0,0,mask.width,mask.height,0,0,cornerW,cornerH);
-    lc.globalCompositeOperation='source-over';
-   }
-   ctx.drawImage(layer,0,0,layer.width,layer.height,0,0,cornerW,cornerH);
+ const scale=Math.min(band/sh,w/sw),right=330*scale,left=Math.min(w*.25,405*scale),mid=w-left-right,dh=sh*scale,dy=h-dh;
+ ctx.drawImage(art,405,0,sw-735,sh,left,dy,mid,dh);
+ ctx.drawImage(art,sw-330,0,330,sh,w-right,dy,right,dh);
+ const cornerW=Math.min(w*.31,Math.max(left+45,w*.21));
+ const corner=document.createElement('canvas');corner.width=Math.ceil(cornerW*dpr);corner.height=Math.ceil(h*dpr);
+ const cc=corner.getContext('2d');
+ if(cc){
+  cc.setTransform(dpr,0,0,dpr,0,0);cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';
+  cc.fillStyle='#fcf6eb';cc.fillRect(0,0,cornerW,h);
+  const sx=Math.floor(headerArt.width*.36),cw=Math.floor(headerArt.width*.20),ch=headerArt.height;
+  const cloudScale=Math.max(cornerW/cw,(rise+band*.45)/ch);
+  cc.drawImage(headerArt,sx,0,cw,ch,0,0,cw*cloudScale,ch*cloudScale);
+  const goatScale=Math.min(cornerW/405,(band+rise*.47)/sh),gw=405*goatScale,gh=sh*goatScale;
+  const goat=document.createElement('canvas');goat.width=Math.ceil(gw*dpr);goat.height=Math.ceil(gh*dpr);
+  const gc=goat.getContext('2d');if(gc){
+   gc.setTransform(dpr,0,0,dpr,0,0);gc.imageSmoothingEnabled=true;gc.imageSmoothingQuality='high';
+   gc.drawImage(art,0,0,405,sh,0,0,gw,gh);
+   gc.globalCompositeOperation='destination-in';
+   const top=gc.createLinearGradient(0,0,0,gh*.12);top.addColorStop(0,'transparent');top.addColorStop(1,'#000');
+   gc.fillStyle=top;gc.fillRect(0,0,gw,gh);
+   gc.globalCompositeOperation='source-over';
+   cc.drawImage(goat,0,0,goat.width,goat.height,0,h-gh,gw,gh);
   }
+  cc.globalCompositeOperation='destination-in';
+  const fade=cc.createLinearGradient(cornerW*.60,0,cornerW,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
+  cc.fillStyle=fade;cc.fillRect(0,0,cornerW,h);cc.globalCompositeOperation='source-over';
+  ctx.drawImage(corner,0,0,corner.width,corner.height,0,0,cornerW,h);
  }
- const pad=Math.max(12,w*.012),safeLeft=Math.max(left,cornerW*.9)+pad,safeRight=right+pad;
+ ctx.restore();
+ footerEdge(ctx,w,h,band);ctx.strokeStyle='rgba(207,166,112,.60)';ctx.lineWidth=.9;ctx.stroke();
+ const pad=Math.max(9,w*.012),safeLeft=Math.max(w*.22,left)+pad,safeRight=right+pad;
  el.style.setProperty('--pastel-copy-left',safeLeft+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(45,w-safeLeft-safeRight)+'px');
 }
@@ -121,10 +131,10 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
  function render(){
   const c=strings();
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
-  if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading;banner.querySelector('.pastel-subtitle').textContent=c.subtitle;}
+  if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
   if(footer){footer.lang=c.lang;footer.setAttribute('aria-label',[c.footerTitle,...c.footerWishes].join(' · '));footer.querySelector('.pastel-footer-title').textContent=c.footerTitle.normalize('NFC');footer.querySelectorAll('.pastel-footer-wish').forEach((el,i)=>{el.textContent=c.footerWishes[i].normalize('NFC');});}
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header,215,610,'header');drawFooter(footer,art.footer);}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header,215,610,'header');drawFooter(footer,art.footer,art.header);}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
@@ -160,7 +170,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    const title=document.createElement('span');title.className='pastel-footer-title';line.append(title);
    const divider=document.createElement('span');divider.className='pastel-footer-divider';divider.setAttribute('aria-hidden','true');line.append(divider);
    for(let i=0;i<3;i++){if(i){const dot=document.createElement('span');dot.className='pastel-footer-dot';dot.textContent='·';dot.setAttribute('aria-hidden','true');line.append(dot);}const wish=document.createElement('span');wish.className='pastel-footer-wish';line.append(wish);}
-   footerCopy.append(line,makeFooterOrnament());footer.append(makeCanvas(),footerCopy);total.before(footer);
+   footerCopy.append(line,makeFooterOrnament());const measure=document.createElement('span');measure.className='pastel-band-measure';measure.setAttribute('aria-hidden','true');footer.append(makeCanvas(),measure,footerCopy);total.before(footer);
    active=true;pending=false;root.dataset.theme=theme;render();repaint();
    if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(repaint);observer.observe(banner);observer.observe(footer);}else{resizeHandler=repaint;window.addEventListener('resize',resizeHandler);}
    window.dispatchEvent(new Event('resize'));
