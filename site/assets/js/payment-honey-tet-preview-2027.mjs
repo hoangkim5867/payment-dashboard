@@ -45,18 +45,30 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const tile=artCanvas(128,128),tc=tile.getContext("2d"),td=tc.createImageData(128,128);
   for(let y=0;y<128;y++)for(let xx=0;xx<128;xx++)td.data.set([...pick(dark,xx,y),255],(y*128+xx)*4);
   tc.putImageData(td,0,0);root.style.setProperty("--art-dark-paper",artUrl(tile));
-  function erase(x0,y0,x1,y1,palette,brush=false){
+  // Transparent ornaments from the original center; no translated text is baked into the background.
+  const clean=artCanvas(w,h),cx=clean.getContext("2d"),out=cx.createImageData(w,h),o=out.data;
+  function ornament(x0,y0,x1,y1){
    for(let y=y0;y<y1;y++)for(let xx=x0;xx<x1;xx++){
-    const k=(y*w+xx)*4;if(p[k+3]<200)continue;
-    if(brush&&p[k]>174&&p[k+1]>99)continue;
-    const a=Math.min(1,Math.min(xx-x0+1,x1-xx,y-y0+1,y1-y)/5),s=pick(palette,xx,y);
-    for(let t=0;t<3;t++)p[k+t]=Math.round(p[k+t]*(1-a)+s[t]*a);
+    const k=(y*w+xx)*4,rr=p[k],gg=p[k+1],bb=p[k+2];
+    const alpha=Math.max(0,Math.min(1,(gg-38)/60))*p[k+3]/255;
+    if(alpha<.025)continue;
+    o[k]=Math.min(255,Math.max(0,(rr-80*(1-alpha))/alpha));
+    o[k+1]=Math.min(255,Math.max(0,(gg-6*(1-alpha))/alpha));
+    o[k+2]=Math.min(255,Math.max(0,(bb-5*(1-alpha))/alpha));
+    o[k+3]=Math.round(alpha*255);
    }
   }
-  erase(40,12,434,124,dark);
-  erase(145,130,338,176,gold,true);
-  erase(31,190,444,230,dark);
-  x.putImageData(d,0,0);artCenter=artUrl(c);
+  ornament(15,126,108,190);ornament(385,101,465,187);ornament(23,231,445,256);
+  // Fill the original brush stroke row by row, preserving its irregular outer edge, not the Vietnamese lettering.
+  for(let y=113;y<190;y++){
+   let left=w,right=-1;
+   for(let xx=106;xx<380;xx++){const k=(y*w+xx)*4;if(p[k+3]>90&&p[k]>175&&p[k+1]>103){left=Math.min(left,xx);right=Math.max(right,xx);}}
+   if(right-left<4)continue;
+   for(let xx=left;xx<=right;xx++){
+    const k=(y*w+xx)*4,s=pick(gold,xx,y);o[k]=s[0];o[k+1]=s[1];o[k+2]=s[2];o[k+3]=Math.round(255*Math.min(1,(xx-left+1)/2,(right-xx+1)/2));
+   }
+  }
+  cx.putImageData(out,0,0);artCenter=artUrl(clean);
   artFooter();
  }
  function artFooter(){
@@ -66,11 +78,29 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const height=Math.round(width<=620?34:Math.min(50,Math.max(36,width*.026))),c=artCanvas(width,height),x=c.getContext("2d");
   const l=artImages["footer-left"],r=artImages["footer-right"],full=artCanvas(l.naturalWidth+r.naturalWidth,l.naturalHeight),f=full.getContext("2d");
   f.drawImage(l,0,0);f.drawImage(r,l.naturalWidth,0);
-  const leftW=Math.round(height*512/155),rightW=Math.round(height*666/155),midW=Math.max(1,width-leftW-rightW);
+  const scale=height/155,cuts=[0,360,1135,1672],partWidths=cuts.slice(1).map((v,i)=>Math.round((v-cuts[i])*scale));
+  const natural=partWidths.reduce((a,b)=>a+b,0);
+  const extra=Math.max(0,width-natural),gap1=Math.floor(extra/2),gap2=extra-gap1;
   x.fillStyle="#a51f22";x.fillRect(0,0,width,height);
-  x.drawImage(full,512,0,494,155,leftW-1,0,midW+2,height);
-  x.drawImage(full,0,0,512,155,0,0,leftW,height);
-  x.drawImage(full,1006,0,666,155,width-rightW,0,rightW,height);
+  if(width<natural){x.drawImage(full,0,0,1672,155,0,0,width,height);}
+  else{
+   let dx=0;
+   const fp=f.getImageData(0,0,full.width,full.height).data;
+   function gap(at,gapW){
+    if(!gapW)return;
+    const im=x.createImageData(gapW,height);
+    for(let yy=0;yy<height;yy++)for(let xx=0;xx<gapW;xx++){
+     const t=xx/Math.max(1,gapW-1),curve=Math.sin(t*Math.PI)*1.6*Math.sin(t*Math.PI*2);
+     const sy=Math.max(0,Math.min(154,Math.round((yy+curve)/scale)));
+     const px=Math.max(0,Math.min(1671,at+(((xx*17+yy*11)%5)-2)));
+     const k=(sy*1672+px)*4,d=(yy*gapW+xx)*4;
+     for(let z=0;z<3;z++)im.data[d+z]=fp[k+z];
+     im.data[d+3]=255;
+    }
+    x.putImageData(im,dx,0);dx+=gapW;
+   }
+   for(let i=0;i<3;i++){x.drawImage(full,cuts[i],0,cuts[i+1]-cuts[i],155,dx,0,partWidths[i],height);dx+=partWidths[i];if(i<2)gap(cuts[i+1],i===0?gap1:gap2);}
+  }
   root.style.setProperty("--art-footer-composite",artUrl(c));
  }
  function artResize(){if(active&&variant==="art")artFooter();}
