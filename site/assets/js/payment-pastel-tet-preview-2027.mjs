@@ -2,7 +2,7 @@
 const VERSION='20261207-watercolor-footer';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
- vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông'},
+ vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Lộc biếc mai vàng xuân hạnh phúc\nĐào hồng mận đỏ Tết bình an'},
  zh:{lang:'zh-Hans',on:'玉春主题',off:'退出新春预览',heading:'丁未新春 · 2027',subtitle:'新春纳福，万事顺遂'},
  en:{lang:'en',on:'Jade Spring preview',off:'Exit New Year preview',heading:'Spring 2027',subtitle:'A joyful spring, a prosperous beginning'}
 };
@@ -86,7 +86,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   const c=strings();
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
   if(controlsToggle){const name=c.lang==='vi'?'Tùy chọn':c.lang==='zh-Hans'?'设置':'Options';controlsToggle.setAttribute('aria-label',name);controlsToggle.title=name;controlsToggle.querySelector('.pastel-controls-label').textContent=name;}
-  if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
+  if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');banner.querySelector('.pastel-subtitle').style.whiteSpace='pre-line';}
 
  }
  function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);}
