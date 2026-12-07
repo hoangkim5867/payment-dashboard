@@ -2,9 +2,9 @@
 const VERSION='20261207-pastel-v9-descending-left-wave';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
- vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
- zh:{lang:'zh-Hans',on:'玉春主题',off:'退出新春预览',heading:'丁未新春 · 2027',subtitle:'新春纳福，万事顺遂',footerWishes:['新春安康','万事如意','福禄满堂']},
- en:{lang:'en',on:'Jade Spring preview',off:'Exit New Year preview',heading:'Spring 2027',subtitle:'A joyful spring, a prosperous beginning',footerWishes:['Peace and joy','Good fortune','Abundant blessings']}
+ vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông'},
+ zh:{lang:'zh-Hans',on:'玉春主题',off:'退出新春预览',heading:'丁未新春 · 2027',subtitle:'新春纳福，万事顺遂'},
+ en:{lang:'en',on:'Jade Spring preview',off:'Exit New Year preview',heading:'Spring 2027',subtitle:'A joyful spring, a prosperous beginning'}
 };
 function loadArt(name){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Missing Tet artwork '+name));img.src=new URL(name,ASSET_DIR).href;});}
 function removeInk(img,rects){
@@ -63,16 +63,19 @@ function drawBand(el,art){
 function cleanApprovedFooter(img){
  const W=2112,H=704,cv=document.createElement('canvas');cv.width=W;cv.height=H;
  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,W,H);
- // Inpaint the central text by interpolating the original paper rows on
- // either side of each text zone; leave painted waves and animals untouched.
- for(const [x,y,w,h] of [[890,357,365,103],[652,461,830,46],[752,509,623,57]]){
-  const id=ctx.getImageData(x,y,w,h),above=ctx.getImageData(x,y-5,w,1).data,below=ctx.getImageData(x,y+h+4,w,1).data;
-  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
-   const k=(yy*w+xx)*4,q=xx*4,t=(yy+1)/(h+1);
-   const a=Math.min(1,(xx+1)/6,(w-xx)/6,(yy+1)/5,(h-yy)/5);
-   for(let ch=0;ch<3;ch++)id.data[k+ch]=Math.round(id.data[k+ch]*(1-a)+(above[q+ch]*(1-t)+below[q+ch]*t)*a);
-  }ctx.putImageData(id,x,y);
+ // Both sample rows sit outside the original printed title, wishes and divider.
+ const paper=ctx.getImageData(0,0,W,H),pixels=paper.data;
+ for(const [left,top,right,bottom] of [[876,350,1245,458],[642,458,1487,509],[735,509,1380,568]]){
+  for(let y=top+1;y<bottom;y++)for(let x=left;x<right;x++){
+   const t=(y-top)/(bottom-top),blend=Math.min(1,(x-left)/6,(right-x)/6,(y-top)/4,(bottom-y)/4);
+   for(let c=0;c<3;c++){
+    const p=(y*W+x)*4+c;
+    const pigment=pixels[(top*W+x)*4+c]*(1-t)+pixels[(bottom*W+x)*4+c]*t;
+    pixels[p]+=blend*(pigment-pixels[p]);
+   }
+  }
  }
+ ctx.putImageData(paper,0,0);
  // Locate the original gold upper contour per column. This follows the
  // artist's actual wave, rather than inventing another sinusoid.
  const id=ctx.getImageData(0,0,W,H),d=id.data,edge=[];
@@ -139,39 +142,6 @@ function cleanApprovedFooter(img){
  cv.pastelPaperEdge=contour;
  return cv;
 }
-// Paint the brocade behind the paper so the goat, blossoms and lettering stay in front.
-function drawCloudRim(ctx,width,heightAt,scale){
- const motifs=Math.max(6,Math.round(width/(62*scale)));
- const span=width/motifs;
- ctx.save();
- ctx.globalCompositeOperation='destination-over';
- ctx.lineJoin='round';
- ctx.lineCap='round';
- for(let i=-1;i<motifs;i++){
-  const start=(i+.48)*span;
-  // Map every control point to the rim so the curls follow its local slope.
-  const point=(u,v)=>{
-   const x=start+u*span;
-   const y=heightAt(Math.max(0,Math.min(width,x)));
-   return [x,y+v*Math.min(scale,Math.max(0,(y-1)/11))];
-  };
-  const curve=(...p)=>ctx.bezierCurveTo(...point(p[0],p[1]),...point(p[2],p[3]),...point(p[4],p[5]));
-  ctx.beginPath();ctx.moveTo(...point(0,.5));
-  curve(.10,.5,.14,-1,.21,-4);
-  curve(.25,-6,.31,-6.5,.35,-5);
-  curve(.39,-11,.54,-12,.61,-7.5);
-  curve(.67,-9,.75,-6.5,.76,-4);
-  curve(.81,-1,.88,.5,1,.5);
-  ctx.lineTo(...point(1,4));ctx.lineTo(...point(0,4));ctx.closePath();
-  ctx.fillStyle='#ffebcf';ctx.strokeStyle='#d9ae7b';ctx.lineWidth=.85*scale;ctx.fill();ctx.stroke();
-  ctx.beginPath();ctx.moveTo(...point(.22,-1));
-  curve(.34,-1,.39,-2.5,.42,-5);
-  curve(.46,-8,.55,-8,.55,-5.5);
-  curve(.55,-4,.52,-3.8,.50,-4.3);
-  ctx.strokeStyle='#dbb488';ctx.lineWidth=.8*scale;ctx.stroke();
- }
- ctx.restore();
-}
 function drawFooter(el,art){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
  const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2);
@@ -195,11 +165,19 @@ function drawFooter(el,art){
  const edgeAt=x=>{x=Math.max(0,Math.min(sw-1,x));const i=Math.floor(x),f=x-i;return edge[i]*(1-f)+edge[Math.min(i+1,sw-1)]*f;};
  const leftY=h-leftH+(edgeAt(lSrc)-sy)*s;
  const rightY=h-rightH+(edgeAt(sw-rSrc)-sy)*rightScale;
- const valley=Math.max(leftY,rightY,h-centerH*.84);
- const descend=.34,ascend=.77;
- const hermite=(a,b,t,m0,m1)=>{const t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*a+(t3-2*t2+t)*m0+(-2*t3+3*t2)*b+(t3-t2)*m1;};
- const leftSlope=Math.max(0,Math.min(3*(valley-leftY),((edgeAt(lSrc)-edgeAt(lSrc-24))/24)*mid*descend));
- const target=t=>t<descend?hermite(leftY,valley,t/descend,leftSlope,0):t>ascend?hermite(valley,rightY,(t-ascend)/(1-ascend),0,0):valley;
+ // One low sweep, tangent to each illustrated end, with room for the painted ribbons.
+ const trough=.62;
+ const low=h-Math.min(h-leftY,h-rightY,centerH)*.38;
+ const slope=(edgeAt(lSrc)-edgeAt(lSrc-24))/24;
+ const leftTangent=Math.min(3*(low-leftY),Math.max(0,slope*mid*trough));
+ const target=t=>{
+  if(t<trough){
+   const u=t/trough;
+   return leftY+(low-leftY)*u*u*(3-2*u)+leftTangent*u*(1-u)*(1-u);
+  }
+  const u=(t-trough)/(1-trough);
+  return low+(rightY-low)*u*u*(3-2*u);
+ };
  const count=Math.max(1,Math.ceil(mid/1.5));
  for(let i=0;i<count;i++){
   const t=i/count,t1=(i+1)/count,u=(t+t1)/2;
@@ -210,27 +188,6 @@ function drawFooter(el,art){
   const dh=(h-target(u))*sh/Math.max(1,sy+sh-edgeAt(sx+ss/2));
   ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
  }
- const rimY=x=>{
-  if(x<L)return h-leftH+(edgeAt(x/s)-sy)*s;
-  if(x<=w-R)return target((x-L)/mid);
-  const t=(x-w+R)/R;
-  const cut=edgeAt(sw-rSrc)-9*t*t*(3-2*t);
-  return h-rightH+(Math.max(cut,edgeAt(sw-rSrc+t*rSrc))-sy)*rightScale;
- };
- drawCloudRim(ctx,w,rimY,Math.min(1.25,Math.max(.62,w/1440)));
- // Preserve the original V9 text alignment, independent of the smaller blossom.
- const originalR=rSrc*s;
- el.style.setProperty('--pastel-copy-left',(L+8)+'px');
- el.style.setProperty('--pastel-copy-width',Math.max(30,w-L-originalR-16)+'px');
-}
-function makeFooterOrnament(){
- const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
- svg.setAttribute('viewBox','0 0 240 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','pastel-footer-ornament');
- const add=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);svg.append(el);};
- add('path',{d:'M2 12H108 M132 12H238',fill:'none',stroke:'#d7ab77','stroke-width':'.85','stroke-linecap':'round'});
- add('path',{d:'M120 10 C115 7 116 2 120 2 C124 2 125 7 120 10 M122 12 C125 7 130 8 130 12 C130 16 125 17 122 12 M120 14 C125 17 124 22 120 22 C116 22 115 17 120 14 M118 12 C115 17 110 16 110 12 C110 8 115 7 118 12',fill:'none',stroke:'#c99458','stroke-width':'1.05','stroke-linecap':'round','stroke-linejoin':'round'});
- add('circle',{cx:'120',cy:'12',r:'1.7',fill:'#c99458'});
- return svg;
 }
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
@@ -242,7 +199,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
   if(controlsToggle){const name=c.lang==='vi'?'Tùy chọn':c.lang==='zh-Hans'?'设置':'Options';controlsToggle.setAttribute('aria-label',name);controlsToggle.title=name;controlsToggle.querySelector('.pastel-controls-label').textContent=name;}
   if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
-  if(footer){footer.lang=c.lang;footer.setAttribute('aria-label',c.footerWishes.join(' · '));footer.querySelectorAll('.pastel-footer-wish').forEach((el,i)=>{el.textContent=c.footerWishes[i].normalize('NFC');});}
+
  }
  function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);}
  function stop(restore=false){
@@ -285,10 +242,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    controlsToggle.addEventListener('keydown',e=>{if(e.key==='Escape'){setControls(false);controlsToggle.focus();}});
 
    footer=document.createElement('footer');footer.id='paymentPastelTetFooter';
-   const footerCopy=document.createElement('div');footerCopy.className='pastel-footer-copy';
-   const line=document.createElement('div');line.className='pastel-footer-line';
-   for(let i=0;i<3;i++){if(i){const dot=document.createElement('span');dot.className='pastel-footer-dot';dot.textContent='·';dot.setAttribute('aria-hidden','true');line.append(dot);}const wish=document.createElement('span');wish.className='pastel-footer-wish';line.append(wish);}
-   footerCopy.append(line,makeFooterOrnament());const measure=document.createElement('span');measure.className='pastel-band-measure';measure.setAttribute('aria-hidden','true');footer.append(makeCanvas(),measure,footerCopy);total.before(footer);
+   footer.setAttribute('aria-hidden','true');
+   const measure=document.createElement('span');measure.className='pastel-band-measure';
+   footer.append(makeCanvas(),measure);total.before(footer);
    active=true;pending=false;root.dataset.theme=theme;render();repaint();
    if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(repaint);observer.observe(banner);observer.observe(footer);}else{resizeHandler=repaint;window.addEventListener('resize',resizeHandler);}
    window.dispatchEvent(new Event('resize'));
