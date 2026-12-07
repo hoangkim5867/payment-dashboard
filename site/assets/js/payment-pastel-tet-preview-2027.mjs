@@ -1,5 +1,5 @@
 /* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v9-footer-lowright2';
+const VERSION='20261207-pastel-v9-footer-smoothright3';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -86,9 +86,28 @@ function cleanApprovedFooter(img){
  }
  let last=350;for(let x=0;x<W;x++){if(edge[x]>=0)last=edge[x];else edge[x]=last;}
  const smooth=edge.map((v,x)=>{let sum=0,n=0;for(let k=-5;k<=5;k++){const z=x+k;if(z>=0&&z<W){sum+=edge[z];n++;}}return sum/n;});
+ // The original painting has a second high paper crest behind the blossom.
+ // Flatten only that paper crest, not the flower or the colored lower waves.
+ const rightStart=1632,join=smooth[rightStart],ramp=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  for(let x=0;x<W;x++)for(let y=0;y<H;y++){
-  const a=Math.max(0,Math.min(1,(y-smooth[x]+1)/3));
-  d[(y*W+x)*4+3]=Math.round(255*a);
+  const k=(y*W+x)*4;
+  let a=Math.max(0,Math.min(1,(y-smooth[x]+1)/3));
+  if(x>=rightStart){
+   const t=(x-rightStart)/(W-rightStart);
+   // A gently rising, nearly level contour, tangent to the preceding band.
+   const cut=join-9*ramp(t);
+   const paper=Math.max(0,Math.min(1,(y-cut+1)/3));
+   if(paper<a){
+    const r=d[k],g=d[k+1],b=d[k+2];
+    // Preserve pink petals and the dark branch outside the paper contour,
+    // excluding the old ochre outline and pale peach paper.
+    const pink=ramp((r-g-16)/18)*ramp((b-g+12)/14);
+    const branch=ramp((174-r)/32)*ramp((150-g)/32)*ramp((r-g-5)/10);
+    const floral=ramp((x-1790)/85)*Math.max(pink,branch);
+    a=Math.max(a*paper,a*floral);
+   }
+  }
+  d[k+3]=Math.round(255*a);
  }
  ctx.putImageData(id,0,0);
  return cv;
@@ -105,18 +124,18 @@ function drawFooter(el,art){
  const s=Math.min(h/sh,w/sw),leftH=sh*s,L=lSrc*s;
  const band=el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80;
  const centerH=Math.min(h,band+16);
- const rightH=Math.min(leftH,centerH*.63);
+ const rightH=Math.min(leftH,centerH+10);
  const rightScale=rightH/sh,R=rSrc*rightScale,mid=Math.max(1,w-L-R);
  ctx.drawImage(art,0,sy,lSrc,sh,0,h-leftH,L,leftH);
  ctx.drawImage(art,sw-rSrc,sy,rSrc,sh,w-R,h-rightH,R,rightH);
  // Smoothly transition from the high left painting to the low center.
- // Taper the entire right end below the central band; no second peak.
+ // Keep the blossom at its previous size; its paper crest is removed at source.
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  const count=Math.max(1,Math.ceil(mid/2));
  for(let i=0;i<count;i++){
   const t=i/count,t1=(i+1)/count;
   const u=(t+t1)/2;
-  const dh=centerH+(leftH-centerH)*(1-smooth(u/.22))+(rightH-centerH)*smooth((u-.66)/.34);
+  const dh=centerH+(leftH-centerH)*(1-smooth(u/.22))+(rightH-centerH)*smooth((u-.78)/.22);
   const sx=lSrc+(sw-lSrc-rSrc)*t,ss=(sw-lSrc-rSrc)*(t1-t);
   const dx=L+mid*t,dw=mid*(t1-t);
   ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
