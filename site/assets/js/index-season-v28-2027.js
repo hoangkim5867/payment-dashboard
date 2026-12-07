@@ -13,7 +13,7 @@ const season=preview&&!Number.isFinite(simulated)?'tet':seasonAt(now());
 window.cscecIndexSeason=season;
 if(season==='noel'){for(const el of document.querySelectorAll('[data-index-noel-css]'))el.media='all';return;}
 if(season!=='tet')return;
-const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/index-tet-v28-2027.css?v=20261207';document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/index-tet-v28-2027.css?v=20261207-flower';document.head.append(css);
 document.addEventListener('DOMContentLoaded',()=>{
  const root=document.documentElement,workspace=document.querySelector('.workspace'),heading=workspace?.querySelector('.heading'),grid=workspace?.querySelector('.grid'),langs=document.getElementById('langSwitch');
  if(!workspace||!heading||!grid||!langs)return;
@@ -40,7 +40,7 @@ en:{headerEdition:'CSCEC MEP · NEW YEAR EDITION 2027',previewLabel:'Demo · Pre
  const counter=hero.querySelector('.tet27-tet-countdown'),title=counter.querySelector('.tet27-tet-countdown-label'),digits=counter.querySelector('.tet27-tet-countdown-units'),greeting=counter.querySelector('.tet27-tet-countdown-greeting');
  let enabled=true,timer=0;const key='cscec_index_tet_v28_2027';try{if(!preview)enabled=localStorage.getItem(key)!=='0'}catch(_){}
  function render(){const t=countCopy[lang()],sec=Math.max(0,Math.ceil((LUNAR-now())/1000)),done=sec===0,values=[Math.floor(sec/86400),Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60];counter.setAttribute('aria-label',done?t.greet:t.title);title.textContent=t.title;title.hidden=done;digits.hidden=done;greeting.hidden=!done;greeting.textContent=t.greet;['days','hours','minutes','seconds'].forEach((k,i)=>{counter.querySelector('[data-count-unit="'+k+'"]').textContent=String(values[i]).padStart(2,'0');counter.querySelector('[data-count-label="'+k+'"]').textContent=t.labels[i]});}
- function translate(){const k=lang(),t=d[k],c=countCopy[k];for(const part of [hero,ending,footer]){const els=[...part.querySelectorAll('[data-tet27]')];if(part.hasAttribute('data-tet27'))els.push(part);for(const el of els){const v=t[el.dataset.tet27];if(v===undefined)continue;if(el.dataset.tet27==='endingTitle')el.innerHTML=v;else el.textContent=v}}btn.textContent=(k==='zh'?'新春 2027':k==='en'?'Spring 2027':'Tết 2027')+(enabled?' ✓':'');btn.title=enabled?c.off:c.on;btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-pressed',String(enabled));render();}
+ function translate(){const k=lang(),t=d[k],c=countCopy[k];for(const part of [hero,ending,footer]){const els=[...part.querySelectorAll('[data-tet27]')];if(part.hasAttribute('data-tet27'))els.push(part);for(const el of els){const v=t[el.dataset.tet27];if(v===undefined)continue;if(el.dataset.tet27==='endingTitle')el.innerHTML=v;else el.textContent=v}}btn.textContent=(k==='zh'?'新春 2027':k==='en'?'Spring 2027':'Tết 2027');btn.title=enabled?c.off:c.on;btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-pressed',String(enabled));render();}
  function refresh(){clearInterval(timer);render();if(enabled&&!document.hidden&&now()<LUNAR)timer=setInterval(()=>{render();if(now()>=LUNAR)clearInterval(timer)},1000);}
  function apply(){root.classList.toggle('tet27-on',enabled);for(const part of [hero,ending,footer])part.hidden=!enabled;translate();refresh();}
  btn.addEventListener('click',()=>{enabled=!enabled;try{if(!preview)localStorage.setItem(key,enabled?'1':'0')}catch(_){}apply()});
