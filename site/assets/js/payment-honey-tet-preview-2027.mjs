@@ -13,10 +13,10 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  function render(){
   const c=copy();
   if(button){
-   button.textContent=active?c.off:c.on;
-   button.title=active?c.offTitle:c.onTitle;
+   button.textContent=active&&variant==="honey"?c.off:c.on;
+   button.title=active&&variant==="honey"?c.offTitle:c.onTitle;
    button.disabled=pending;
-   button.setAttribute("aria-pressed",String(active));
+   button.setAttribute("aria-pressed",String(active&&variant==="honey"));
   }
   if(paradeButton){
    const lang=languageSelect()?.value;
@@ -26,7 +26,6 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    paradeButton.disabled=pending;
    paradeButton.setAttribute("aria-pressed",String(active&&variant==="parade"));
   }
-  if(button){button.textContent=active&&variant==="honey"?c.off:c.on;button.title=active&&variant==="honey"?c.offTitle:c.onTitle;button.setAttribute("aria-pressed",String(active&&variant==="honey"));}
   if(title){
    title.lang=variant==="parade"?"vi":c.lang;
    title.querySelector("small").textContent=variant==="parade"?"2027  ·  ĐINH MÙI":c.year;
