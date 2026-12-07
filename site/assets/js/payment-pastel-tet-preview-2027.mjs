@@ -3,7 +3,7 @@ const VERSION='20261207-watercolor-footer';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Xuân Như Ý',subtitle:'Lộc biếc mai vàng xuân hạnh phúc\nĐào hồng mận đỏ Tết bình an'},
- zh:{lang:'zh-Hans',on:'玉春主题',off:'退出新春预览',heading:'丁未新春 · 2027',subtitle:'新春纳福，万事顺遂'},
+ zh:{lang:'zh-Hans',on:'玉春主题',off:'退出新春预览',heading:'新春如意',subtitle:'春风送暖，福满人间\n岁岁常欢愉，年年皆胜意'},
  en:{lang:'en',on:'Jade Spring preview',off:'Exit New Year preview',heading:'Spring 2027',subtitle:'A joyful spring, a prosperous beginning'}
 };
 function loadArt(name){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Missing Tet artwork '+name));img.src=new URL(name,ASSET_DIR).href;});}
@@ -86,10 +86,10 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   const c=strings();
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
   if(controlsToggle){const name=c.lang==='vi'?'Tùy chọn':c.lang==='zh-Hans'?'设置':'Options';controlsToggle.setAttribute('aria-label',name);controlsToggle.title=name;controlsToggle.querySelector('.pastel-controls-label').textContent=name;}
-  if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');banner.querySelector('.pastel-subtitle').style.whiteSpace='pre-line';}
+  if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');banner.querySelector('.pastel-subtitle').style.whiteSpace='pre-line';if(active)repaint();}
 
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);const heading=banner.querySelector('.pastel-heading'),subtitle=banner.querySelector('.pastel-subtitle');const range=document.createRange();range.selectNodeContents(heading);const text=range.getBoundingClientRect();subtitle.style.left=(text.width+16)+'px';subtitle.style.top=(heading.getBoundingClientRect().height*.32)+'px';}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);const heading=banner.querySelector('.pastel-heading'),subtitle=banner.querySelector('.pastel-subtitle');const range=document.createRange();range.selectNodeContents(heading);const text=range.getBoundingClientRect();subtitle.style.left=(text.width+42)+'px';subtitle.style.top=(heading.getBoundingClientRect().height*.32)+'px';}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
