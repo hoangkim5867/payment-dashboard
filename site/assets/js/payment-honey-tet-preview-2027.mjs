@@ -55,11 +55,11 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   if(next==="art"){
-   try{await Promise.all(["banner-left","banner-center","banner-right","footer-left","footer-right","footer-wave","paper","kpi-1","kpi-2","kpi-3","kpi-4"].map(name=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=`assets/tet-illustrated-2027/${name}.webp`;})));}catch{if(ticket===epoch){stop(false);restoreNoel();}return;}
+   try{await Promise.all(["banner-left","banner-center","banner-right","footer-left","footer-right","card-frame","red-paper","cream-paper","kpi-1","kpi-2","kpi-3","kpi-4"].map(name=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=`assets/tet-illustrated-2027/${name}.webp`;})));}catch{if(ticket===epoch){stop(false);restoreNoel();}return;}
    if(ticket!==epoch||!isAdmin())return;
   }
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href=next==="art"?"assets/css/payment-illustrated-tet-2027.css?v=20261207-art02-clean":"assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
+  link.href=next==="art"?"assets/css/payment-illustrated-tet-2027.css?v=20261207-art03-original":"assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
