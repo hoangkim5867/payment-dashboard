@@ -1,5 +1,5 @@
 /* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v9-descending-left-wave';
+const VERSION='20261207-watercolor-footer';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông'},
@@ -60,134 +60,15 @@ function drawBand(el,art){
 }
 // Use the approved painting's actual contour. Remove its baked lettering once,
 // then retain the original proportions of the illustrated ends.
-function cleanApprovedFooter(img){
- const W=2112,H=704,cv=document.createElement('canvas');cv.width=W;cv.height=H;
- const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,W,H);
- // Both sample rows sit outside the original printed title, wishes and divider.
- const paper=ctx.getImageData(0,0,W,H),pixels=paper.data;
- for(const [left,top,right,bottom] of [[876,350,1245,458],[642,458,1487,509],[735,509,1380,568]]){
-  for(let y=top+1;y<bottom;y++)for(let x=left;x<right;x++){
-   const t=(y-top)/(bottom-top),blend=Math.min(1,(x-left)/6,(right-x)/6,(y-top)/4,(bottom-y)/4);
-   for(let c=0;c<3;c++){
-    const p=(y*W+x)*4+c;
-    const pigment=pixels[(top*W+x)*4+c]*(1-t)+pixels[(bottom*W+x)*4+c]*t;
-    pixels[p]+=blend*(pigment-pixels[p]);
-   }
-  }
- }
- ctx.putImageData(paper,0,0);
- // Locate the original gold upper contour per column. This follows the
- // artist's actual wave, rather than inventing another sinusoid.
- const id=ctx.getImageData(0,0,W,H),d=id.data,edge=[];
- for(let x=0;x<W;x++){
-  let hit=-1;
-  for(let y=270;y<425;y++){
-   const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2];
-   if(r>150&&r-b>65&&g-b>20&&r-g>12){hit=y;break;}
-  }
-  edge.push(hit);
- }
- let last=350;for(let x=0;x<W;x++){if(edge[x]>=0)last=edge[x];else edge[x]=last;}
- const smooth=edge.map((v,x)=>{let sum=0,n=0;for(let k=-5;k<=5;k++){const z=x+k;if(z>=0&&z<W){sum+=edge[z];n++;}}return sum/n;});
- // The original painting has a second high paper crest behind the blossom.
- // Flatten only that paper crest, not the flower or the colored lower waves.
- const rightStart=1632,join=smooth[rightStart],ramp=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
- for(let x=0;x<W;x++)for(let y=0;y<H;y++){
-  const k=(y*W+x)*4;
-  let a=Math.max(0,Math.min(1,(y-smooth[x]+1)/3));
-  if(x>=rightStart){
-   const t=(x-rightStart)/(W-rightStart);
-   // A gently rising, nearly level contour, tangent to the preceding band.
-   const cut=join-9*ramp(t);
-   const paper=ramp((y-cut+1.5)/4.5);
-   if(paper<a){
-    const r=d[k],g=d[k+1],b=d[k+2];
-    // Preserve pink petals and the dark branch outside the paper contour,
-    // excluding the old ochre outline and pale peach paper.
-    const pink=ramp((r-g-16)/18)*ramp((b-g+12)/14);
-    const branch=ramp((174-r)/32)*ramp((150-g)/32)*ramp((r-g-5)/10);
-    const floral=ramp((x-1790)/85)*Math.max(pink,branch);
-    a=Math.max(a*paper,a*floral);
-   }
-  }
-  d[k+3]=Math.round(255*a);
- }
- // Re-shape only the thin painted rim above the goat, not the goat itself.
- // The existing illustration starts low and arches upward. Start at the
- // upper-left edge instead, then descend continuously into the original slope.
- // Carry the original gold pigment and watercolor texture along the new
- // contour by resampling the top strip; never draw a separate border.
- const original=new Uint8ClampedArray(d),leftJoin=365,topStart=289;
- const endY=Math.max(topStart+1,smooth[leftJoin]),delta=endY-topStart;
- const endSlope=Math.max(0,Math.min(2.4,((smooth[leftJoin+10]-smooth[leftJoin-10])/20)*leftJoin/delta));
- const startSlope=Math.min(.32,3-endSlope);
- const contour=smooth.slice();
- for(let x=0;x<leftJoin;x++){
-  const t=x/leftJoin,t2=t*t,t3=t2*t;
-  const target=topStart+delta*((-2*t3+3*t2)+(t3-2*t2+t)*startSlope+(t3-t2)*endSlope);
-  const oldEdge=smooth[x],anchor=oldEdge+25;
-  const cut=Math.min(target,anchor-4);
-  contour[x]=cut;
-  for(let y=0;y<Math.ceil(anchor);y++){
-   const k=(y*W+x)*4;
-   if(y<cut-3){d[k+3]=0;continue;}
-   const sourceY=y<cut?oldEdge+(y-cut):oldEdge+(y-cut)*(anchor-oldEdge)/(anchor-cut);
-   const q=Math.max(0,Math.min(H-1,sourceY)),y0=Math.floor(q),y1=Math.min(H-1,y0+1),f=q-y0;
-   const a=(y0*W+x)*4,b=(y1*W+x)*4;
-   for(let ch=0;ch<4;ch++)d[k+ch]=Math.round(original[a+ch]*(1-f)+original[b+ch]*f);
-  }
- }
- ctx.putImageData(id,0,0);
- // Retain the actual cutout contour so the center can be warped once to a smooth profile.
- cv.pastelPaperEdge=contour;
- return cv;
-}
 function drawFooter(el,art){
- const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
- const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2);
- canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
+ const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ const dpr=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.ceil(r.width*dpr);canvas.height=Math.ceil(r.height*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
- // Keep the V9 goat exactly as before. Only the right blossom end is
- // reduced proportionally, with its base anchored to the same bottom.
- const sy=286,sh=385,sw=2112,lSrc=520,rSrc=480;
- const s=Math.min(h/sh,w/sw),leftH=sh*s,L=lSrc*s;
- const band=el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80;
- const centerH=Math.min(h,band+16);
- const rightH=Math.min(leftH,centerH+10);
- const rightScale=rightH/sh,R=rSrc*rightScale,mid=Math.max(1,w-L-R);
- ctx.drawImage(art,0,sy,lSrc,sh,0,h-leftH,L,leftH);
- ctx.drawImage(art,sw-rSrc,sy,rSrc,sh,w-R,h-rightH,R,rightH);
- // One continuous visible contour, not a second height curve laid over the
- // source painting's already curved paper edge. Both illustrated ends remain
- // native-ratio, and only the paper between them is vertically remapped.
- const edge=art.pastelPaperEdge;
- const edgeAt=x=>{x=Math.max(0,Math.min(sw-1,x));const i=Math.floor(x),f=x-i;return edge[i]*(1-f)+edge[Math.min(i+1,sw-1)]*f;};
- const leftY=h-leftH+(edgeAt(lSrc)-sy)*s;
- const rightY=h-rightH+(edgeAt(sw-rSrc)-sy)*rightScale;
- // One low sweep, tangent to each illustrated end, with room for the painted ribbons.
- const trough=.62;
- const low=h-Math.min(h-leftY,h-rightY,centerH)*.38;
- const slope=(edgeAt(lSrc)-edgeAt(lSrc-24))/24;
- const leftTangent=Math.min(3*(low-leftY),Math.max(0,slope*mid*trough));
- const target=t=>{
-  if(t<trough){
-   const u=t/trough;
-   return leftY+(low-leftY)*u*u*(3-2*u)+leftTangent*u*(1-u)*(1-u);
-  }
-  const u=(t-trough)/(1-trough);
-  return low+(rightY-low)*u*u*(3-2*u);
- };
- const count=Math.max(1,Math.ceil(mid/1.5));
- for(let i=0;i<count;i++){
-  const t=i/count,t1=(i+1)/count,u=(t+t1)/2;
-  const sx=lSrc+(sw-lSrc-rSrc)*t,ss=(sw-lSrc-rSrc)*(t1-t);
-  const dx=L+mid*t,dw=mid*(t1-t);
-  // Align the actual painted paper edge to the continuous curve while
-  // anchoring the original lower waves to the bottom of the footer.
-  const dh=(h-target(u))*sh/Math.max(1,sy+sh-edgeAt(sx+ss/2));
-  ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
- }
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
+ const height=r.width*art.naturalHeight/art.naturalWidth;
+ ctx.drawImage(art,0,r.height-height,r.width,height);
 }
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
@@ -222,9 +103,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    const loaded=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=()=>reject(Error('Tet stylesheet unavailable'));});
    document.head.append(link);
    if(!art){
-    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v9.png'),loaded]);
+    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-watercolor-approved.webp'),loaded]);
     // Remove only the baked lettering, retaining the original paper texture and ornament.
-    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:cleanApprovedFooter(foot)};
+    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:foot};
    }
    await loaded;
    if(ticket!==epoch||!isAdmin()){link.remove();if(sheet===link)stop(false);return;}
