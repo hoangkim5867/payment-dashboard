@@ -1,5 +1,5 @@
-/* Ngoc Xuan V12 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v12';
+/* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v9';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -58,51 +58,77 @@ function drawBand(el,art){
  el.style.setProperty('--pastel-copy-left',Math.max(12,215*s)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,w-215*s-rr-12)+'px');
 }
-// Keep all focal artwork at its original proportions. Extend the low
-// painted waves with a mirrored, uniformly scaled crop of the same image.
-// White margins are clipped; edges feather on the paper, never on the goat.
-const SVG_NS='http://www.w3.org/2000/svg';
-function drawApprovedFooter(el,art){
- const svg=el.querySelector('.pastel-footer-art'),r=el.getBoundingClientRect();
- if(!svg||!r.width||!r.height)return;
- const sw=2172,sh=724,top=221,cropH=423;
- const width=r.width/r.height*cropH,w=width<2700?sw:width;
- if(svg.dataset.layoutWidth===String(w))return;
- svg.dataset.layoutWidth=String(w);
- svg.setAttribute('viewBox','0 0 '+w+' '+cropH);
- const E=(tag,attrs={})=>{const node=document.createElementNS(SVG_NS,tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));return node;};
- const piece=(sx,sy,pw,ph,x,y)=>{
-  const clip=E('svg',{x,y,width:pw,height:ph,viewBox:sx+' '+sy+' '+pw+' '+ph,preserveAspectRatio:'xMidYMid meet',overflow:'hidden'});
-  clip.append(E('image',{href:art.src,x:0,y:0,width:sw,height:sh,preserveAspectRatio:'xMidYMid meet'}));return clip;
- };
- if(w===sw){svg.replaceChildren(piece(0,top,sw,cropH,0,0));return;}
- const defs=E('defs');
- function gradient(id,vertical,stops){
-  const g=E('linearGradient',{id,x1:'0%',y1:'0%',x2:vertical?'0%':'100%',y2:vertical?'100%':'0%'});
-  for(const [offset,color,opacity] of stops)g.append(E('stop',{offset,'stop-color':color,'stop-opacity':opacity}));defs.append(g);
+// Use the approved painting's actual contour. Remove its baked lettering once,
+// then retain the original proportions of the illustrated ends.
+function cleanApprovedFooter(img){
+ const W=2112,H=704,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,W,H);
+ // Inpaint the central text by interpolating the original paper rows on
+ // either side of each text zone; leave painted waves and animals untouched.
+ for(const [x,y,w,h] of [[890,357,365,103],[652,461,830,46],[752,509,623,57]]){
+  const id=ctx.getImageData(x,y,w,h),above=ctx.getImageData(x,y-5,w,1).data,below=ctx.getImageData(x,y+h+4,w,1).data;
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+   const k=(yy*w+xx)*4,q=xx*4,t=(yy+1)/(h+1);
+   const a=Math.min(1,(xx+1)/6,(w-xx)/6,(yy+1)/5,(h-yy)/5);
+   for(let ch=0;ch<3;ch++)id.data[k+ch]=Math.round(id.data[k+ch]*(1-a)+(above[q+ch]*(1-t)+below[q+ch]*t)*a);
+  }ctx.putImageData(id,x,y);
  }
- gradient('ngoc12-paper',true,[['0%','#fff',1],['10%','#fff',1],['20%','#fff7e7',1],['100%','#fff7e7',1]]);
- gradient('ngoc12-wave-fade',true,[['0%','#fff',0],['24%','#fff',1],['100%','#fff',1]]);
- gradient('ngoc12-left-fade',false,[['0%','#fff',1],['88%','#fff',1],['100%','#fff',0]]);
- gradient('ngoc12-center-fade',false,[['0%','#fff',0],['8%','#fff',1],['92%','#fff',1],['100%','#fff',0]]);
- gradient('ngoc12-right-fade',false,[['0%','#fff',0],['15%','#fff',1],['100%','#fff',1]]);
- function mask(id,g,x,y,pw,ph){
-  const m=E('mask',{id,maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x,y,width:pw,height:ph,'mask-type':'alpha'});
-  m.append(E('rect',{x,y,width:pw,height:ph,fill:'url(#'+g+')'}));defs.append(m);return 'url(#'+id+')';
+ // Locate the original gold upper contour per column. This follows the
+ // artist's actual wave, rather than inventing another sinusoid.
+ const id=ctx.getImageData(0,0,W,H),d=id.data,edge=[];
+ for(let x=0;x<W;x++){
+  let hit=-1;
+  for(let y=270;y<425;y++){
+   const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2];
+   if(r>150&&r-b>65&&g-b>20&&r-g>12){hit=y;break;}
+  }
+  edge.push(hit);
  }
- const waveY=540-top,waveH=644-540,tileW=970;
- const pattern=E('pattern',{id:'ngoc12-wave',patternUnits:'userSpaceOnUse',x:0,y:waveY,width:tileW*2,height:waveH,viewBox:'0 0 '+tileW*2+' '+waveH});
- pattern.append(piece(680,540,tileW,waveH,0,0));
- const mirror=E('g',{transform:'translate('+tileW*2+' 0) scale(-1 1)'});
- mirror.append(piece(680,540,tileW,waveH,0,0));pattern.append(mirror);defs.append(pattern);
- const waveMask=mask('ngoc12-wave-mask','ngoc12-wave-fade',0,waveY,w,waveH);
- const leftX=0,centerX=(w-1080)/2,rightX=w-542;
- const focal=(sx,pw,x,id)=>{
-  const group=E('g',{mask:mask('ngoc12-'+id+'-mask','ngoc12-'+id+'-fade',x,0,pw,cropH)});
-  group.append(piece(sx,top,pw,cropH,x,0));return group;
- };
- const left=focal(0,690,leftX,'left'),center=focal(620,1080,centerX,'center'),right=focal(1630,542,rightX,'right');
- svg.replaceChildren(defs,E('rect',{x:0,y:0,width:w,height:cropH,fill:'url(#ngoc12-paper)'}),E('rect',{x:0,y:waveY,width:w,height:waveH,fill:'url(#ngoc12-wave)',mask:waveMask}),left,center,right);
+ let last=350;for(let x=0;x<W;x++){if(edge[x]>=0)last=edge[x];else edge[x]=last;}
+ const smooth=edge.map((v,x)=>{let sum=0,n=0;for(let k=-5;k<=5;k++){const z=x+k;if(z>=0&&z<W){sum+=edge[z];n++;}}return sum/n;});
+ for(let x=0;x<W;x++)for(let y=0;y<H;y++){
+  const a=Math.max(0,Math.min(1,(y-smooth[x]+1)/3));
+  d[(y*W+x)*4+3]=Math.round(255*a);
+ }
+ ctx.putImageData(id,0,0);
+ return cv;
+}
+function drawFooter(el,art){
+ const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
+ const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
+ // Preserve the large left goat. The lower central strip is shallower,
+ // and the transition is a smooth interpolation of the same painting.
+ const sy=286,sh=385,sw=2112;
+ const s=Math.min(h/sh,w/2112),lSrc=520,rSrc=480,L=lSrc*s,R=rSrc*s;
+ const band=el.querySelector('.pastel-band-measure')?.getBoundingClientRect().height||80;
+ const centerH=Math.min(h,band+16),mid=w-L-R;
+ // Vertical warp changes gradually only in the empty paper/cloud transition.
+ // The goat and the entire branch are drawn uniformly, without stretching.
+ ctx.drawImage(art,0,sy,lSrc,sh,0,h-sh*s,L,sh*s);
+ ctx.drawImage(art,sw-rSrc,sy,rSrc,sh,w-R,h-sh*s,R,sh*s);
+ const count=Math.max(1,Math.ceil(mid/2));
+ for(let i=0;i<count;i++){
+  const t=i/count,t1=(i+1)/count;
+  const blend=Math.min(1,t*7,(1-t1)*7),f=blend*blend*(3-2*blend);
+  const dh=sh*s+(centerH-sh*s)*f;
+  const sx=lSrc+(sw-lSrc-rSrc)*t,ss=(sw-lSrc-rSrc)*(t1-t);
+  const dx=L+mid*t,dw=mid*(t1-t);
+  ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
+ }
+ el.style.setProperty('--pastel-copy-left',(L+8)+'px');
+ el.style.setProperty('--pastel-copy-width',Math.max(30,mid-16)+'px');
+}
+function makeFooterOrnament(){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 240 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','pastel-footer-ornament');
+ const add=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);svg.append(el);};
+ add('path',{d:'M2 12H108 M132 12H238',fill:'none',stroke:'#d7ab77','stroke-width':'.85','stroke-linecap':'round'});
+ add('path',{d:'M120 10 C115 7 116 2 120 2 C124 2 125 7 120 10 M122 12 C125 7 130 8 130 12 C130 16 125 17 122 12 M120 14 C125 17 124 22 120 22 C116 22 115 17 120 14 M118 12 C115 17 110 16 110 12 C110 8 115 7 118 12',fill:'none',stroke:'#c99458','stroke-width':'1.05','stroke-linecap':'round','stroke-linejoin':'round'});
+ add('circle',{cx:'120',cy:'12',r:'1.7',fill:'#c99458'});
+ return svg;
 }
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
@@ -114,9 +140,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
   if(controlsToggle){const name=c.lang==='vi'?'Tùy chọn':c.lang==='zh-Hans'?'设置':'Options';controlsToggle.setAttribute('aria-label',name);controlsToggle.title=name;controlsToggle.querySelector('.pastel-controls-label').textContent=name;}
   if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
-  if(footer){footer.lang='vi';}
+  if(footer){footer.lang=c.lang;footer.setAttribute('aria-label',[c.footerTitle,...c.footerWishes].join(' · '));footer.querySelector('.pastel-footer-title').textContent=c.footerTitle.normalize('NFC');footer.querySelectorAll('.pastel-footer-wish').forEach((el,i)=>{el.textContent=c.footerWishes[i].normalize('NFC');});}
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawApprovedFooter(footer,art.footer);}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
@@ -137,9 +163,9 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    const loaded=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=()=>reject(Error('Tet stylesheet unavailable'));});
    document.head.append(link);
    if(!art){
-    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v11.png'),loaded]);
+    const [head,foot]=await Promise.all([loadArt('header-original.webp'),loadArt('footer-approved-v9.png'),loaded]);
     // Remove only the baked lettering, retaining the original paper texture and ornament.
-    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:foot};
+    art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:cleanApprovedFooter(foot)};
    }
    await loaded;
    if(ticket!==epoch||!isAdmin()){link.remove();if(sheet===link)stop(false);return;}
@@ -157,7 +183,12 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    controlsToggle.addEventListener('keydown',e=>{if(e.key==='Escape'){setControls(false);controlsToggle.focus();}});
 
    footer=document.createElement('footer');footer.id='paymentPastelTetFooter';
-   const footerArt=document.createElementNS(SVG_NS,'svg');footerArt.setAttribute('class','pastel-footer-art');footerArt.setAttribute('preserveAspectRatio','xMidYMax meet');footerArt.setAttribute('aria-hidden','true');footer.setAttribute('aria-label','Tết 2027 · Xuân an khang · Vạn sự như ý · Phúc lộc đủ đầy');footer.append(footerArt);total.before(footer);
+   const footerCopy=document.createElement('div');footerCopy.className='pastel-footer-copy';
+   const line=document.createElement('div');line.className='pastel-footer-line';
+   const title=document.createElement('span');title.className='pastel-footer-title';line.append(title);
+   const divider=document.createElement('span');divider.className='pastel-footer-divider';divider.setAttribute('aria-hidden','true');line.append(divider);
+   for(let i=0;i<3;i++){if(i){const dot=document.createElement('span');dot.className='pastel-footer-dot';dot.textContent='·';dot.setAttribute('aria-hidden','true');line.append(dot);}const wish=document.createElement('span');wish.className='pastel-footer-wish';line.append(wish);}
+   footerCopy.append(line,makeFooterOrnament());const measure=document.createElement('span');measure.className='pastel-band-measure';measure.setAttribute('aria-hidden','true');footer.append(makeCanvas(),measure,footerCopy);total.before(footer);
    active=true;pending=false;root.dataset.theme=theme;render();repaint();
    if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(repaint);observer.observe(banner);observer.observe(footer);}else{resizeHandler=repaint;window.addEventListener('resize',resizeHandler);}
    window.dispatchEvent(new Event('resize'));
