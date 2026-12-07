@@ -1,8 +1,8 @@
 /* Session-only preview: never touches payment data, user settings, or Firestore. */
 export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}){
  const root=document.documentElement;
- let button=null,stylesheet=null,title=null,footer=null,active=false,pending=false,epoch=0,suspended=[];
- const theme="honey-tet-preview";
+ let button=null,artButton=null,stylesheet=null,title=null,footer=null,active=false,pending=false,epoch=0,suspended=[],variant="honey";
+ const theme=()=>variant==="art"?"illustrated-tet-preview":"honey-tet-preview";
  const messages=Object.freeze({
   vi:{lang:"vi",year:"TẾT NGUYÊN ĐÁN · 2027",heading:"Xuân Đinh Mùi",wishes:"Vạn sự như ý · Tài lộc dồi dào",label:"Lời chúc năm mới",on:"Tết vàng mật ong",off:"Thoát xem thử Tết",onTitle:"Xem thử Tết 2027 · Chỉ Admin",offTitle:"Trở về giao diện trước khi xem thử"},
   zh:{lang:"zh-Hans",year:"丁未 · 2027",heading:"羊年纳福",wishes:"万事顺遂 · 财源广进",label:"新春祝福",on:"蜜金新春",off:"退出新春预览",onTitle:"2027 新春预览 · 仅管理员",offTitle:"返回原主题"},
@@ -13,10 +13,17 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  function render(){
   const c=copy();
   if(button){
-   button.textContent=active?c.off:c.on;
-   button.title=active?c.offTitle:c.onTitle;
+   button.textContent=active&&variant==="honey"?c.off:c.on;
+   button.title=active&&variant==="honey"?c.offTitle:c.onTitle;
    button.disabled=pending;
-   button.setAttribute("aria-pressed",String(active));
+   button.setAttribute("aria-pressed",String(active&&variant==="honey"));
+  }
+  if(artButton){
+   const lang=languageSelect()?.value||"vi";
+   artButton.textContent=active&&variant==="art"?c.off:({vi:"Tết Mèo Rước Lộc",zh:"新春猫咪",en:"Lucky Cats 2027"}[lang]||"Tết Mèo Rước Lộc");
+   artButton.title=active&&variant==="art"?c.offTitle:c.onTitle;
+   artButton.disabled=pending;
+   artButton.setAttribute("aria-pressed",String(active&&variant==="art"));
   }
   if(title){
    title.lang=c.lang;
@@ -31,7 +38,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  }
  function stop(restore=false){
   epoch++;pending=false;const was=active;active=false;
-  if(was&&root.dataset.theme===theme)root.dataset.theme=getTheme()||"corporate";
+  if(was&&root.dataset.theme===theme())root.dataset.theme=getTheme()||"corporate";
   stylesheet?.remove();stylesheet=null;title?.remove();title=null;footer?.remove();footer=null;
   for(const [sheet,disabled] of suspended)sheet.disabled=disabled;
   suspended=[];
@@ -39,14 +46,20 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   if(was)window.dispatchEvent(new Event("resize"));
   render();
  }
- function clear(){languageSelect()?.removeEventListener("change",render);stop(false);button?.remove();button=null;}
- function start(){
-  if(!isAdmin()||active||pending)return;
+ function clear(){languageSelect()?.removeEventListener("change",render);stop(false);button?.remove();button=null;artButton?.remove();artButton=null;}
+ async function start(next="honey"){
+  if(!isAdmin()||pending)return;
+  if(active)stop(false);
+  variant=next;
   const brand=document.querySelector(".modern-app-header .brand-block");
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
+  if(next==="art"){
+   try{await Promise.all(["banner-left","banner-center","banner-right","footer-left","footer-right","footer-wave","paper","kpi-1","kpi-2","kpi-3","kpi-4"].map(name=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=`assets/tet-illustrated-2027/${name}.webp`;})));}catch{if(ticket===epoch){stop(false);restoreNoel();}return;}
+   if(ticket!==epoch||!isAdmin())return;
+  }
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
+  link.href=next==="art"?"assets/css/payment-illustrated-tet-2027.css?v=20261207-art01":"assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
@@ -65,19 +78,21 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    
    const wishes=document.createElement("strong");
    content.append(flower(),wishes,flower());footer.append(wave,content);totalBar.before(footer);
-   active=true;pending=false;root.dataset.theme=theme;
+   active=true;pending=false;root.dataset.theme=theme();
    render();window.dispatchEvent(new Event("resize"));
   };
-  link.onerror=()=>{if(ticket===epoch)stop(false);else link.remove();};
+  link.onerror=()=>{if(ticket===epoch){stop(false);restoreNoel();}else link.remove();};
   document.head.append(link);
  }
  function sync(){
   if(!isAdmin()){const was=active;clear();if(was)restoreNoel();return;}
-  if(button?.isConnected){render();return;}
+  if(button?.isConnected&&artButton?.isConnected){render();return;}
   const target=document.getElementById("themePickerWrap");if(!target)return;
   button=document.createElement("button");button.type="button";button.id="paymentHoneyPreviewBtn";button.className="theme-picker-trigger";
-  button.addEventListener("click",()=>{if(!isAdmin()){sync();return;}if(active)stop(true);else start();});
-  target.after(button);languageSelect()?.addEventListener("change",render);render();
+  button.addEventListener("click",()=>{if(!isAdmin()){sync();return;}if(active&&variant==="honey")stop(true);else start("honey");});
+  artButton=document.createElement("button");artButton.type="button";artButton.id="paymentIllustratedPreviewBtn";artButton.className="theme-picker-trigger";
+  artButton.addEventListener("click",()=>{if(!isAdmin()){sync();return;}if(active&&variant==="art")stop(true);else start("art");});
+  target.after(button,artButton);languageSelect()?.addEventListener("change",render);render();
  }
- return Object.freeze({sync,clear,isActive:()=>active});
+ return Object.freeze({sync,clear,isActive:()=>active,activeTheme:()=>active?theme():null});
 }
