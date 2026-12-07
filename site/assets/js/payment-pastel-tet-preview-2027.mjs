@@ -1,5 +1,5 @@
-/* Ngoc Xuan V4 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v4';
+/* Ngoc Xuan V5 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v5';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -57,60 +57,57 @@ function drawBand(el,art,leftSrc,rightSrc,kind){
  el.style.setProperty('--pastel-copy-left',(left+inset)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,mid-inset*2)+'px');
 }
-// Actual curved upper edge: all pixels above the edge remain transparent.
-function footerEdge(ctx,w,h,band){
- const rise=h-band;
- ctx.beginPath();ctx.moveTo(0,1);
- ctx.bezierCurveTo(w*.027,1,w*.042,rise*.10,w*.052,rise*.32);
- ctx.bezierCurveTo(w*.071,rise*.56,w*.113,rise*.78,w*.158,rise+4);
- ctx.bezierCurveTo(w*.193,rise+16,w*.225,rise-2,w*.258,rise+9);
- ctx.bezierCurveTo(w*.294,rise+21,w*.311,rise+22,w*.342,rise+10);
- ctx.bezierCurveTo(w*.389,rise-3,w*.435,rise+8,w*.49,rise+7);
- ctx.bezierCurveTo(w*.62,rise+9,w*.74,rise+4,w*.80,rise+2);
- ctx.bezierCurveTo(w*.85,rise,w*.86,rise-22,w*.89,rise-15);
- ctx.bezierCurveTo(w*.926,rise+4,w*.958,rise-4,w,rise+1);
+// A single graceful curve follows the artwork instead of clipping the animal.
+// The rise, goat size, and transition width are solved together.
+function footerGeometry(w,h,band,sw,sh){
+ const rise=h-band,sourceLeft=Math.min(450,Math.round(sw*.312));
+ const scale=Math.min((h-6)/sh,w*.245/sourceLeft);
+ const goatW=sourceLeft*scale,goatH=sh*scale,goatY=h-goatH;
+ const end=Math.min(w*.38,goatW*1.35);
+ const right=Math.min(w*.23,330*band/sh);
+ return {w,h,band,rise,sourceLeft,goatW,goatH,goatY,end,right};
 }
-function drawFooter(el,art,headerArt){
+function footerEdge(ctx,g){
+ const {w,rise,goatW,goatY,end}=g;
+ const high=Math.max(0,goatY-5),shoulder=Math.min(goatW*.89,end*.73);
+ ctx.beginPath();ctx.moveTo(0,high+2);
+ // Hold the edge above the entire head and horns; descend in the empty wave area.
+ ctx.bezierCurveTo(goatW*.20,high,goatW*.48,high,shoulder,high+3);
+ ctx.bezierCurveTo(goatW*.98,high+5,end*.85,rise-3,end,rise);
+ ctx.bezierCurveTo(end+(w-end)*.13,rise+4,w*.68,rise+2,w*.79,rise);
+ ctx.bezierCurveTo(w*.87,rise-4,w*.94,rise-10,w,rise-6);
+}
+function drawFooter(el,art){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
  const w=r.width,h=r.height,sw=art.width,sh=art.height,dpr=Math.min(window.devicePixelRatio||1,2);
- const band=Math.min(h,el.querySelector('.pastel-band-measure').getBoundingClientRect().height||Math.min(110,h*.42)),rise=h-band;
+ const band=Math.min(h,el.querySelector('.pastel-band-measure').getBoundingClientRect().height||90),g=footerGeometry(w,h,band,sw,sh);
+ const {sourceLeft,goatW,goatH,goatY,end,right}=g;
  canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- ctx.clearRect(0,0,w,h);
- ctx.save();footerEdge(ctx,w,h,band);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
+ ctx.save();footerEdge(ctx,g);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
  ctx.fillStyle='#fcf6eb';ctx.fillRect(0,0,w,h);
- const scale=Math.min(band/sh,w/sw),right=330*scale,left=Math.min(w*.25,405*scale),mid=w-left-right,dh=sh*scale,dy=h-dh;
- ctx.drawImage(art,405,0,sw-735,sh,left,dy,mid,dh);
- ctx.drawImage(art,sw-330,0,330,sh,w-right,dy,right,dh);
- const cornerW=Math.min(w*.31,Math.max(left+45,w*.21));
- const corner=document.createElement('canvas');corner.width=Math.ceil(cornerW*dpr);corner.height=Math.ceil(h*dpr);
+ // Original footer: retain both illustrated ends in their native proportions.
+ // Enlarge only the low-detail paper/wave centre.
+ const fadeW=Math.min(goatW*.10,28),left=Math.max(1,goatW-fadeW),mid=w-left-right;
+ ctx.drawImage(art,sourceLeft-12,0,sw-sourceLeft+12-330,sh,left,h-band,mid,band);
+ ctx.drawImage(art,sw-330,0,330,sh,w-right,h-band,right,band);
+ // Full original left crop. No second goat, no top fade over the horns.
+ const corner=document.createElement('canvas');corner.width=Math.ceil(goatW*dpr);corner.height=Math.ceil(goatH*dpr);
  const cc=corner.getContext('2d');
  if(cc){
   cc.setTransform(dpr,0,0,dpr,0,0);cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';
-  cc.fillStyle='#fcf6eb';cc.fillRect(0,0,cornerW,h);
-  const sx=Math.floor(headerArt.width*.36),cw=Math.floor(headerArt.width*.20),ch=headerArt.height;
-  const cloudScale=Math.max(cornerW/cw,(rise+band*.45)/ch);
-  cc.drawImage(headerArt,sx,0,cw,ch,0,0,cw*cloudScale,ch*cloudScale);
-  const goatScale=Math.min(cornerW/405,(band+rise*.47)/sh),gw=405*goatScale,gh=sh*goatScale;
-  const goat=document.createElement('canvas');goat.width=Math.ceil(gw*dpr);goat.height=Math.ceil(gh*dpr);
-  const gc=goat.getContext('2d');if(gc){
-   gc.setTransform(dpr,0,0,dpr,0,0);gc.imageSmoothingEnabled=true;gc.imageSmoothingQuality='high';
-   gc.drawImage(art,0,0,405,sh,0,0,gw,gh);
-   gc.globalCompositeOperation='destination-in';
-   const top=gc.createLinearGradient(0,0,0,gh*.12);top.addColorStop(0,'transparent');top.addColorStop(1,'#000');
-   gc.fillStyle=top;gc.fillRect(0,0,gw,gh);
-   gc.globalCompositeOperation='source-over';
-   cc.drawImage(goat,0,0,goat.width,goat.height,0,h-gh,gw,gh);
-  }
+  cc.drawImage(art,0,0,sourceLeft,sh,0,0,goatW,goatH);
   cc.globalCompositeOperation='destination-in';
-  const fade=cc.createLinearGradient(cornerW*.60,0,cornerW,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
-  cc.fillStyle=fade;cc.fillRect(0,0,cornerW,h);cc.globalCompositeOperation='source-over';
-  ctx.drawImage(corner,0,0,corner.width,corner.height,0,0,cornerW,h);
+  const fade=cc.createLinearGradient(goatW-fadeW,0,goatW,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
+  cc.fillStyle=fade;cc.fillRect(0,0,goatW,goatH);
+  cc.globalCompositeOperation='source-over';
+  ctx.drawImage(corner,0,0,corner.width,corner.height,0,goatY,goatW,goatH);
  }
  ctx.restore();
- footerEdge(ctx,w,h,band);ctx.strokeStyle='rgba(207,166,112,.60)';ctx.lineWidth=.9;ctx.stroke();
- const pad=Math.max(9,w*.012),safeLeft=Math.max(w*.22,left)+pad,safeRight=right+pad;
+ // Fine warm edge, deliberately very low contrast.
+ footerEdge(ctx,g);ctx.strokeStyle='rgba(198,154,106,.28)';ctx.lineWidth=.65;ctx.stroke();
+ const pad=Math.max(9,w*.009),safeLeft=Math.max(end*.90,goatW)+pad,safeRight=right+pad;
  el.style.setProperty('--pastel-copy-left',safeLeft+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(45,w-safeLeft-safeRight)+'px');
 }
@@ -125,20 +122,22 @@ function makeFooterOrnament(){
 }
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
- let button=null,sheet=null,banner=null,footer=null,active=false,pending=false,epoch=0,suspended=[],observer=null,resizeHandler=null,art=null;
+ let button=null,sheet=null,banner=null,footer=null,active=false,pending=false,epoch=0,suspended=[],observer=null,resizeHandler=null,art=null,originalHeader=null,controlsToggle=null;
  const langSelect=()=>document.getElementById('languageSelect');
  const strings=()=>COPY[langSelect()?.value]||COPY[root.lang?.split('-')[0]]||COPY.vi;
  function render(){
   const c=strings();
   if(button){button.textContent=active?c.off:c.on;button.disabled=pending;button.setAttribute('aria-pressed',String(active));}
+  if(controlsToggle){const name=c.lang==='vi'?'Tùy chọn':c.lang==='zh-Hans'?'设置':'Options';controlsToggle.setAttribute('aria-label',name);controlsToggle.title=name;controlsToggle.querySelector('.pastel-controls-label').textContent=name;}
   if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');}
   if(footer){footer.lang=c.lang;footer.setAttribute('aria-label',[c.footerTitle,...c.footerWishes].join(' · '));footer.querySelector('.pastel-footer-title').textContent=c.footerTitle.normalize('NFC');footer.querySelectorAll('.pastel-footer-wish').forEach((el,i)=>{el.textContent=c.footerWishes[i].normalize('NFC');});}
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header,215,610,'header');drawFooter(footer,art.footer,art.header);}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header,215,610,'header');drawFooter(footer,art.footer);}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
   if(root.dataset.theme===theme)root.dataset.theme=getTheme()||'corporate';
+  if(originalHeader&&banner?.contains(originalHeader)){banner.before(originalHeader);originalHeader.removeAttribute('data-pastel-controls-open');}controlsToggle?.remove();controlsToggle=null;originalHeader=null;
   sheet?.remove();sheet=null;banner?.remove();banner=null;footer?.remove();footer=null;
   for(const [el,disabled] of suspended)el.disabled=disabled;suspended=[];
   if(was&&restore)restoreNoel();if(was)window.dispatchEvent(new Event('resize'));render();
@@ -164,6 +163,15 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    suspended=['paymentChaletStyle','paymentWinterPastelStyle'].map(id=>document.getElementById(id)).filter(Boolean).map(el=>[el,el.disabled]);for(const [el] of suspended)el.disabled=true;
    banner=document.createElement('section');banner.id='paymentPastelTetBanner';
    const copy=document.createElement('div');copy.className='pastel-copy';const h=document.createElement('div');h.className='pastel-heading';const p=document.createElement('p');p.className='pastel-subtitle';copy.append(h,p);banner.append(makeCanvas(),copy);header.before(banner);
+   // Move the existing header, not a clone, retaining every control/listener.
+   originalHeader=header;banner.append(header);
+   controlsToggle=document.createElement('button');controlsToggle.type='button';controlsToggle.className='pastel-controls-toggle';controlsToggle.setAttribute('aria-expanded','false');
+   const mark=document.createElement('span');mark.className='pastel-controls-symbol';mark.textContent='⚙';mark.setAttribute('aria-hidden','true');
+   const label=document.createElement('span');label.className='pastel-controls-label';controlsToggle.append(mark,label);header.prepend(controlsToggle);
+   const setControls=open=>{header.toggleAttribute('data-pastel-controls-open',open);controlsToggle.setAttribute('aria-expanded',String(open));};
+   controlsToggle.addEventListener('click',()=>setControls(!header.hasAttribute('data-pastel-controls-open')));
+   controlsToggle.addEventListener('keydown',e=>{if(e.key==='Escape'){setControls(false);controlsToggle.focus();}});
+
    footer=document.createElement('footer');footer.id='paymentPastelTetFooter';
    const footerCopy=document.createElement('div');footerCopy.className='pastel-footer-copy';
    const line=document.createElement('div');line.className='pastel-footer-line';
