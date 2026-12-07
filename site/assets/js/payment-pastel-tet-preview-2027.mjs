@@ -139,6 +139,39 @@ function cleanApprovedFooter(img){
  cv.pastelPaperEdge=contour;
  return cv;
 }
+// Paint the brocade behind the paper so the goat, blossoms and lettering stay in front.
+function drawCloudRim(ctx,width,heightAt,scale){
+ const motifs=Math.max(6,Math.round(width/(62*scale)));
+ const span=width/motifs;
+ ctx.save();
+ ctx.globalCompositeOperation='destination-over';
+ ctx.lineJoin='round';
+ ctx.lineCap='round';
+ for(let i=-1;i<motifs;i++){
+  const start=(i+.48)*span;
+  // Map every control point to the rim so the curls follow its local slope.
+  const point=(u,v)=>{
+   const x=start+u*span;
+   const y=heightAt(Math.max(0,Math.min(width,x)));
+   return [x,y+v*Math.min(scale,Math.max(0,(y-1)/11))];
+  };
+  const curve=(...p)=>ctx.bezierCurveTo(...point(p[0],p[1]),...point(p[2],p[3]),...point(p[4],p[5]));
+  ctx.beginPath();ctx.moveTo(...point(0,.5));
+  curve(.10,.5,.14,-1,.21,-4);
+  curve(.25,-6,.31,-6.5,.35,-5);
+  curve(.39,-11,.54,-12,.61,-7.5);
+  curve(.67,-9,.75,-6.5,.76,-4);
+  curve(.81,-1,.88,.5,1,.5);
+  ctx.lineTo(...point(1,4));ctx.lineTo(...point(0,4));ctx.closePath();
+  ctx.fillStyle='#ffebcf';ctx.strokeStyle='#d9ae7b';ctx.lineWidth=.85*scale;ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(...point(.22,-1));
+  curve(.34,-1,.39,-2.5,.42,-5);
+  curve(.46,-8,.55,-8,.55,-5.5);
+  curve(.55,-4,.52,-3.8,.50,-4.3);
+  ctx.strokeStyle='#dbb488';ctx.lineWidth=.8*scale;ctx.stroke();
+ }
+ ctx.restore();
+}
 function drawFooter(el,art){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
  const w=r.width,h=r.height,dpr=Math.min(window.devicePixelRatio||1,2);
@@ -177,6 +210,14 @@ function drawFooter(el,art){
   const dh=(h-target(u))*sh/Math.max(1,sy+sh-edgeAt(sx+ss/2));
   ctx.drawImage(art,sx,sy,ss,sh,dx,h-dh,dw+.15,dh);
  }
+ const rimY=x=>{
+  if(x<L)return h-leftH+(edgeAt(x/s)-sy)*s;
+  if(x<=w-R)return target((x-L)/mid);
+  const t=(x-w+R)/R;
+  const cut=edgeAt(sw-rSrc)-9*t*t*(3-2*t);
+  return h-rightH+(Math.max(cut,edgeAt(sw-rSrc+t*rSrc))-sy)*rightScale;
+ };
+ drawCloudRim(ctx,w,rimY,Math.min(1.25,Math.max(.62,w/1440)));
  // Preserve the original V9 text alignment, independent of the smaller blossom.
  const originalR=rSrc*s;
  el.style.setProperty('--pastel-copy-left',(L+8)+'px');
