@@ -1,5 +1,5 @@
-/* Ngoc Xuan V6 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-pastel-v6';
+/* Ngoc Xuan V7 — Admin session only. Original artwork, no Firestore or persistence. */
+const VERSION='20261207-pastel-v7';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Tết 2027',subtitle:'Xuân mới an vui, khởi đầu hanh thông',footerTitle:'Tết 2027',footerWishes:['Xuân an khang','Vạn sự như ý','Phúc lộc đủ đầy']},
@@ -39,19 +39,20 @@ function cleanFooterArt(img){
  }
  ctx.putImageData(target,x,y);return cv;
 }
-// A soft alpha edge, not a hard painted border. Only the paper/waves are faded.
-function softBandMask(ctx,w,h,dpr,top,edge,feather){
+// Source artwork stays sharp; only alpha at the edges is softened.
+function waveMask(ctx,w,h,dpr,top,edge,feather){
  const mask=document.createElement('canvas');mask.width=Math.ceil(w*dpr);mask.height=Math.ceil(h*dpr);
- const m=mask.getContext('2d');if(!m)return;
- m.setTransform(dpr,0,0,dpr,0,0);
- for(let x=0;x<w;x+=2){
-  const y=edge(Math.min(1,(x+1)/w)),lo=Math.max(0,y-feather),hi=Math.min(h,y+feather);
-  if(hi<=lo)continue;
-  const g=m.createLinearGradient(0,lo,0,hi);
-  g.addColorStop(0,top?'transparent':'#000');g.addColorStop(1,top?'#000':'transparent');
-  m.fillStyle=g;m.fillRect(x,0,Math.min(2,w-x),h);
+ const mc=mask.getContext('2d');if(!mc)return;
+ mc.setTransform(dpr,0,0,dpr,0,0);
+ for(let x=0;x<w;x+=1){
+  const y=edge((x+.5)/w),lo=y-feather,hi=y+feather;
+  const gr=mc.createLinearGradient(0,lo,0,hi);
+  gr.addColorStop(0,top?'transparent':'#000');gr.addColorStop(1,top?'#000':'transparent');
+  mc.fillStyle=gr;mc.fillRect(x,0,Math.min(1,w-x),h);
  }
- ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0,mask.width,mask.height,0,0,w,h);ctx.globalCompositeOperation='source-over';
+ ctx.globalCompositeOperation='destination-in';
+ ctx.drawImage(mask,0,0,mask.width,mask.height,0,0,w,h);
+ ctx.globalCompositeOperation='source-over';
 }
 function drawBand(el,art,leftSrc,rightSrc){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -65,51 +66,58 @@ function drawBand(el,art,leftSrc,rightSrc){
  ctx.drawImage(art,0,0,leftSrc,sh,0,dy,left,drawnH);
  ctx.drawImage(art,leftSrc,0,sw-leftSrc-rightSrc,sh,left,dy,mid,drawnH);
  ctx.drawImage(art,sw-rightSrc,0,rightSrc,sh,left+mid,dy,right,drawnH);
- // A shallow silk-wave hem: retain full goat and flower sections, lift only
- // the paper/cloud centre by a few pixels. No clipping of text or controls.
- const feather=Math.min(5,h*.045);
- softBandMask(ctx,w,h,dpr,false,t=>h-3-8*Math.pow(Math.sin(Math.PI*t),2)-2*Math.sin(t*4*Math.PI),feather);
+ // Preserve both detailed ends; the hem curves mainly in the open cloud field.
+ const lift=Math.min(17,h*.105);
+ waveMask(ctx,w,h,dpr,false,t=>h-1-lift*Math.pow(Math.sin(Math.PI*t),2)*(0.72+0.28*Math.cos(4*Math.PI*t)),2.3);
  const inset=Math.min(20,w*.012);
  el.style.setProperty('--pastel-copy-left',(left+inset)+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(40,mid-inset*2)+'px');
 }
 function footerGeometry(w,h,band,sw,sh){
- const sourceLeft=Math.round(sw*450/1448),s=Math.min((h-3)/sh,w*.245/sourceLeft),goatW=sourceLeft*s,goatH=sh*s,goatY=h-goatH;
- const right=Math.min(w*.23,330*band/sh);
- return {sourceLeft,goatW,goatH,goatY,right,scale:s};
+ const sourceLeft=Math.round(sw*490/1448),s=Math.min((h-4)/sh,w*.32/sourceLeft);
+ const goatW=sourceLeft*s,goatH=sh*s,goatY=h-goatH;
+ const right=Math.min(w*.22,330*band/sh);
+ return {sourceLeft,goatW,goatH,goatY,right};
 }
-// Artwork-specific silhouette, authored in the original 1448x181 coordinates.
-// The boundary rises over the horn, follows the forehead and muzzle, and
-// returns into the painted cloud. Margins keep the animal's ink fully opaque.
+// Hand-traced against the original 1448 x 181 footer. The contour follows the
+// original watercolor horn, ear, forehead, nose and chin, then sweeps along
+// the cloud crest. No clipping across the face.
 function traceGoatMask(ctx){
- ctx.beginPath();ctx.moveTo(-15,37);
- ctx.bezierCurveTo(15,32,30,10,58,0);
- ctx.bezierCurveTo(90,-13,151,-13,187,-4);
- ctx.bezierCurveTo(205,4,209,8,226,7);
- ctx.bezierCurveTo(242,3,258,13,266,28);
- ctx.bezierCurveTo(282,34,305,36,323,50);
- ctx.bezierCurveTo(344,54,351,62,365,76);
- ctx.bezierCurveTo(382,83,405,85,430,90);
- ctx.bezierCurveTo(441,94,449,98,460,102);
- ctx.lineTo(460,200);ctx.lineTo(-15,200);ctx.closePath();
+ ctx.beginPath();ctx.moveTo(-4,38);
+ ctx.bezierCurveTo(15,34,26,37,42,30);
+ ctx.bezierCurveTo(58,12,77,1,104,-4);
+ ctx.bezierCurveTo(132,-9,163,-7,188,3);
+ ctx.bezierCurveTo(201,7,208,18,217,22);
+ ctx.bezierCurveTo(232,13,246,16,255,26);
+ ctx.bezierCurveTo(263,36,260,41,274,46);
+ ctx.bezierCurveTo(293,50,312,58,323,65);
+ ctx.bezierCurveTo(335,74,337,87,330,99);
+ ctx.bezierCurveTo(323,112,302,121,283,125);
+ ctx.bezierCurveTo(283,140,296,144,315,136);
+ ctx.bezierCurveTo(341,126,358,110,383,103);
+ ctx.bezierCurveTo(407,92,431,95,450,104);
+ ctx.bezierCurveTo(467,110,485,123,500,132);
+ ctx.lineTo(500,190);ctx.lineTo(-4,190);ctx.closePath();
 }
 function drawFooter(el,art){
  const canvas=el.querySelector('canvas'),r=el.getBoundingClientRect();if(!r.width||!r.height)return;
  const w=r.width,h=r.height,sw=art.width,sh=art.height,dpr=Math.min(window.devicePixelRatio||1,2);
- const band=Math.min(h,el.querySelector('.pastel-band-measure').getBoundingClientRect().height||80),g=footerGeometry(w,h,band,sw,sh);
+ const band=Math.min(h,el.querySelector('.pastel-band-measure').getBoundingClientRect().height||98),g=footerGeometry(w,h,band,sw,sh);
  const {sourceLeft,goatW,goatH,goatY,right}=g;
  canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,w,h);
- // Low and softly waved base layer, with original painted clouds at the bottom.
- const fadeW=Math.min(goatW*.22,48),left=Math.max(1,goatW-fadeW),mid=w-left-right;
- ctx.fillStyle='#fcf6eb';ctx.fillRect(0,h-band,w,band);
- ctx.drawImage(art,sourceLeft-12,0,sw-sourceLeft+12-330,sh,left,h-band,mid,band);
- ctx.drawImage(art,sw-330,0,330,sh,w-right,h-band,right,band);
- // Start the alpha transition on already-painted paper rather than a blank seam.
- const f=Math.min(7,band*.085);
- softBandMask(ctx,w,h,dpr,true,t=>h-band+f+3*Math.sin(t*2*Math.PI)+3*Math.sin(t*4*Math.PI),f);
- // Larger left art is masked to the true head silhouette, not a geometric wedge.
+ // Paper and flowing waves, a slightly higher crest on each side. The base
+ // remains low enough for the table and never contains a duplicate goat.
+ const waveStart=Math.round(sw*385/1448),rightSrc=Math.round(sw*330/1448);
+ const baseH=band+17,baseY=h-baseH;
+ ctx.fillStyle='#fcf6eb';ctx.fillRect(0,baseY,w,baseH);
+ ctx.drawImage(art,waveStart,0,sw-waveStart-rightSrc,sh,0,baseY,w-right,baseH);
+ ctx.drawImage(art,sw-rightSrc,0,rightSrc,sh,w-right,baseY,right,baseH);
+ const amp=Math.min(13,band*.13);
+ waveMask(ctx,w,h,dpr,true,t=>h-band+amp*(.52*Math.sin(4*Math.PI*t+.4)+.48*Math.sin(6*Math.PI*t+1.4))-3,3);
+ // Large, native-aspect cutout. All opaque detail is retained; feather only
+ // the cut edge and the far right cloud, after the muzzle is already complete.
  const corner=document.createElement('canvas');corner.width=Math.ceil(goatW*dpr);corner.height=Math.ceil(goatH*dpr);
  const cc=corner.getContext('2d');
  if(cc){
@@ -118,21 +126,18 @@ function drawFooter(el,art){
   const mask=document.createElement('canvas');mask.width=corner.width;mask.height=corner.height;
   const mc=mask.getContext('2d');
   if(mc){
-   // Blur only alpha of the mask, not the art. Source-normalized contour.
-   mc.setTransform(dpr*goatW/450,0,0,dpr*goatH/181,0,0);
-   mc.filter='blur('+Math.max(1,2.4*dpr)+'px)';
-   traceGoatMask(mc);mc.fillStyle='#000';mc.fill();
-   mc.filter='none';
+   mc.setTransform(dpr*goatW/490,0,0,dpr*goatH/181,0,0);
+   mc.filter='blur('+Math.max(1,1.6*dpr)+'px)';
+   traceGoatMask(mc);mc.fillStyle='#000';mc.fill();mc.filter='none';
    cc.globalCompositeOperation='destination-in';
    cc.drawImage(mask,0,0,mask.width,mask.height,0,0,goatW,goatH);
   }
   cc.globalCompositeOperation='destination-in';
-  const fade=cc.createLinearGradient(goatW-fadeW,0,goatW,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
+  const fade=cc.createLinearGradient(goatW*.76,0,goatW,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
   cc.fillStyle=fade;cc.fillRect(0,0,goatW,goatH);cc.globalCompositeOperation='source-over';
   ctx.drawImage(corner,0,0,corner.width,corner.height,0,goatY,goatW,goatH);
  }
- // No outline: painted edge blends into the table underneath.
- const pad=Math.max(9,w*.009),safeLeft=goatW+pad,safeRight=right+pad;
+ const pad=Math.max(9,w*.009),safeLeft=Math.max(goatW*.89,w*.22)+pad,safeRight=right+pad;
  el.style.setProperty('--pastel-copy-left',safeLeft+'px');
  el.style.setProperty('--pastel-copy-width',Math.max(45,w-safeLeft-safeRight)+'px');
 }
