@@ -31,9 +31,9 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    title.querySelector("strong").textContent=c.heading;
   }
   if(footer){
-   footer.lang=c.lang;
-   footer.setAttribute("aria-label",c.label);
-   footer.querySelector(".honey-footer-content strong").textContent=c.wishes;
+   footer.lang=variant==="art"?"vi":c.lang;
+   footer.setAttribute("aria-label",variant==="art"?"Lời chúc năm mới":c.label);
+   footer.querySelector(".honey-footer-content strong").textContent=variant==="art"?"Tài lộc rộn ràng · Cả năm vui vẻ":c.wishes;
   }
  }
  function stop(restore=false){
@@ -59,7 +59,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    if(ticket!==epoch||!isAdmin())return;
   }
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href=next==="art"?"assets/css/payment-illustrated-tet-2027.css?v=20261207-art01":"assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
+  link.href=next==="art"?"assets/css/payment-illustrated-tet-2027.css?v=20261207-art02-clean":"assets/css/payment-honey-tet-preview-2027.css?v=20261205-honey2-selected-greatvibes-zhimangxing";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
