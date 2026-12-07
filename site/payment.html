@@ -4099,11 +4099,13 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
 import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
 import {createPaymentHoneyTetPreview} from "./assets/js/payment-honey-tet-preview-2027.mjs?v=20261205-honey2-selected-greatvibes-zhimangxing";
+import {createPaymentPastelTetPreview} from "./assets/js/payment-pastel-tet-preview-2027.mjs?v=20261207-pastel-v1";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
 const noelTreePreview=createNoelTreePreview();
-const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>{paymentPastelPreview.stop(false);clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
 
@@ -4502,7 +4504,7 @@ function clearPaymentNoel(){
  paymentNoelLanguageHandler=paymentNoelOutsideHandler=paymentNoelEscapeHandler=null;
 }
 function syncPaymentChaletTheme(){
- if(paymentHoneyPreview.isActive())return;
+ if(paymentHoneyPreview.isActive()||paymentPastelPreview.isActive())return;
  if(!canUsePaymentChaletTheme()){clearPaymentNoel();return;}
  if(document.getElementById("paymentChaletToggle"))return;
  const target=document.getElementById("themePickerWrap");
@@ -9549,6 +9551,7 @@ function applyPaymentResultRoleUI(){
 
 function applyRoleUI(){
     paymentHoneyPreview.sync();
+    paymentPastelPreview.sync();
     renderPaymentContractReviewNotice();
 
     const loggedIn =
@@ -13357,6 +13360,7 @@ onAuthStateChanged(
         currentAuthUser =
             user || null;
         resetPaymentContractReviewSession("");
+        paymentPastelPreview.clear();
         paymentHoneyPreview.clear();
         clearPaymentNoel();
         noelTreePreview.unmount();
@@ -34219,7 +34223,7 @@ function applyTheme(theme,save=true){
         safeTheme;
 
     document.documentElement.dataset.theme =
-        paymentHoneyPreview.isActive() ? "honey-tet-preview" : safeTheme;
+        paymentPastelPreview.activeTheme() || (paymentHoneyPreview.isActive() ? "honey-tet-preview" : safeTheme);
 
     document
         .querySelectorAll(
