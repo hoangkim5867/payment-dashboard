@@ -89,7 +89,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
   if(banner){banner.lang=c.lang;banner.setAttribute('aria-label',c.heading);banner.querySelector('.pastel-heading').textContent=c.heading.normalize('NFC');banner.querySelector('.pastel-subtitle').textContent=c.subtitle.normalize('NFC');banner.querySelector('.pastel-subtitle').style.whiteSpace='pre-line';}
 
  }
- function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);const heading=banner.querySelector('.pastel-heading'),subtitle=banner.querySelector('.pastel-subtitle');const range=document.createRange();range.selectNodeContents(heading);const text=range.getBoundingClientRect();subtitle.style.marginLeft=Math.max(0,text.width-heading.getBoundingClientRect().height*.5)+'px';}
+ function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);const heading=banner.querySelector('.pastel-heading'),subtitle=banner.querySelector('.pastel-subtitle');const range=document.createRange();range.selectNodeContents(heading);const text=range.getBoundingClientRect();subtitle.style.left=(text.width+16)+'px';subtitle.style.top=(heading.getBoundingClientRect().height*.32)+'px';}
  function stop(restore=false){
   epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
