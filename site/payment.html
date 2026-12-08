@@ -4108,7 +4108,7 @@ const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),cl
 const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
-import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-context2";
+import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,sortHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-excel3";
 
 import {
     initializeApp
@@ -4298,9 +4298,11 @@ let editingUpdatedAtAtOpen = null;
 let selectedPaymentIds = new Set();
 let paymentHighlightFilter = "";
 let paymentHighlightColumnIndex = null;
+let paymentHighlightSort = "";
+let paymentHighlightSortColumnIndex = null;
 let paymentHighlightUI = null;
 function getHighlightViewPayments(skipIndex=null){return filterHighlight(getFilteredPayments(skipIndex),paymentHighlightFilter);}
-function resetPaymentHighlightFilter(){paymentHighlightFilter="";paymentHighlightColumnIndex=null;paymentHighlightUI?.reset();}
+function resetPaymentHighlightFilter(){paymentHighlightFilter="";paymentHighlightColumnIndex=null;paymentHighlightSort="";paymentHighlightSortColumnIndex=null;paymentHighlightUI?.reset();}
 function getSelectedHighlightPayments(){return getHighlightViewPayments().filter(item=>selectedPaymentIds.has(item.id)&&canSelectPaymentRow(item));}
 async function savePaymentHighlights(rows,color){
     if(!isAdmin())throw Error(t("adminOnly"));
@@ -15827,6 +15829,8 @@ function renderPayments(){
                 filtered
             );
     }
+
+    rowsToRender=sortHighlight(rowsToRender,paymentHighlightSort);
 
     /* Build rows off-DOM, then attach once to avoid repeated table reflow. */
     const rowsFragment =
@@ -32675,7 +32679,7 @@ function renderHeaderColumnFilterIndicators(){
                 if(trigger){
                     trigger.classList.toggle(
                         "filter-active",
-                        headerColumnFilters.has(index)||(!!paymentHighlightFilter&&paymentHighlightColumnIndex===index)
+                        headerColumnFilters.has(index)||(!!paymentHighlightFilter&&paymentHighlightColumnIndex===index)||(!!paymentHighlightSort&&paymentHighlightSortColumnIndex===index)
                     );
                 }
             }
@@ -32695,6 +32699,7 @@ function setPaymentSortFromColumnMenu(index,direction){
         return;
     }
 
+    if(direction||paymentHighlightSortColumnIndex===index){paymentHighlightSort="";paymentHighlightSortColumnIndex=null;}
     const remaining =
         getActivePaymentSorts()
             .filter(item => item.key !== key);
@@ -32986,7 +32991,7 @@ clearHeaderColumnFilterBtn.addEventListener(
             headerColumnFilters.delete(
                 activeHeaderColumnIndex
             );
-            if(paymentHighlightColumnIndex===activeHeaderColumnIndex)resetPaymentHighlightFilter();
+            if(paymentHighlightColumnIndex===activeHeaderColumnIndex){paymentHighlightFilter="";paymentHighlightColumnIndex=null;}
         }
 
         closeHeaderColumnMenu();
@@ -33567,7 +33572,7 @@ function buildDataFirstLayout(){
     );
 
 
-    paymentHighlightUI=createPaymentHighlightUI({headerMenu:columnHeaderMenu,filterBefore:columnFilterSearch.closest(".column-filter-search-wrap"),language:()=>currentLanguage,canEdit:()=>isAdmin(),canView:()=>isAdmin()||isStaff(),scopeRows:()=>getFilteredPayments(),getFilter:()=>paymentHighlightFilter,setFilter:value=>{paymentHighlightFilter=value;paymentHighlightColumnIndex=value?activeHeaderColumnIndex:null;closeHeaderColumnMenu();selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();},save:savePaymentHighlights,formatMoney});
+    paymentHighlightUI=createPaymentHighlightUI({headerMenu:columnHeaderMenu,filterBefore:columnFilterSearch.closest(".column-filter-search-wrap"),language:()=>currentLanguage,canEdit:()=>isAdmin(),canView:()=>isAdmin()||isStaff(),scopeRows:()=>getFilteredPayments(),getFilter:()=>paymentHighlightFilter,setFilter:value=>{paymentHighlightFilter=value;paymentHighlightColumnIndex=value?activeHeaderColumnIndex:null;closeHeaderColumnMenu();selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();},getSort:()=>paymentHighlightSort,setSort:value=>{paymentHighlightSort=value;paymentHighlightSortColumnIndex=value?activeHeaderColumnIndex:null;closeHeaderColumnMenu();renderPayments();updateBatchSelectionUI();},save:savePaymentHighlights});
     bulkWrap.appendChild(
         bulkTrigger
     );
