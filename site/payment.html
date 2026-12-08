@@ -4099,13 +4099,15 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
 import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
 import {createPaymentHoneyTetPreview} from "./assets/js/payment-honey-tet-preview-2027.mjs?v=20261208-auto-greeting";
+import {createPaymentRedVintagePreview} from "./assets/js/payment-red-vintage-tet-2027.mjs?v=20261208-v1";
 import {createPaymentPastelTetPreview} from "./assets/js/payment-pastel-tet-preview-2027.mjs?v=20261207-pastel-v9-descending-left-wave";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
 const noelTreePreview=createNoelTreePreview();
-const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>{paymentPastelPreview.stop(false);clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
-const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
+const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>{paymentRedVintagePreview.stop(false);paymentPastelPreview.stop(false);clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentRedVintagePreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
+const paymentRedVintagePreview=createPaymentRedVintagePreview({isAdmin:()=>isAdmin(),stopOthers:()=>{paymentPastelPreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
 import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,sortHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-excel3";
@@ -4531,7 +4533,7 @@ function clearPaymentNoel(){
  paymentNoelLanguageHandler=paymentNoelOutsideHandler=paymentNoelEscapeHandler=null;
 }
 function syncPaymentChaletTheme(){
- if(paymentHoneyPreview.isActive()||paymentPastelPreview.isActive())return;
+ if(paymentHoneyPreview.isActive()||paymentPastelPreview.isActive()||paymentRedVintagePreview.isActive())return;
  if(!canUsePaymentChaletTheme()){clearPaymentNoel();return;}
  if(document.getElementById("paymentChaletToggle"))return;
  const target=document.getElementById("themePickerWrap");
@@ -9581,6 +9583,7 @@ function applyRoleUI(){
     paymentHighlightUI?.sync();
     paymentHoneyPreview.sync();
     paymentPastelPreview.sync();
+    paymentRedVintagePreview.sync();
     renderPaymentContractReviewNotice();
 
     const loggedIn =
@@ -13390,6 +13393,7 @@ onAuthStateChanged(
             user || null;
         resetPaymentHighlightFilter();
         resetPaymentContractReviewSession("");
+        paymentRedVintagePreview.clear();
         paymentPastelPreview.clear();
         paymentHoneyPreview.clear();
         clearPaymentNoel();
@@ -34270,7 +34274,7 @@ function applyTheme(theme,save=true){
         safeTheme;
 
     document.documentElement.dataset.theme =
-        paymentPastelPreview.activeTheme() || (paymentHoneyPreview.isActive() ? "honey-tet-preview" : safeTheme);
+        paymentRedVintagePreview.activeTheme() || paymentPastelPreview.activeTheme() || (paymentHoneyPreview.isActive() ? "honey-tet-preview" : safeTheme);
 
     document
         .querySelectorAll(
