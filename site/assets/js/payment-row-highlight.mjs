@@ -41,68 +41,85 @@ const COPY={
  en:{mark:"Highlight rows",filter:"Filter by color",all:"All colors",marked:"Highlighted",none:"Not highlighted",clear:"Clear color",apply:"Apply",close:"Close",custom:"Custom color",selected:"Selected",count:"rows",total:"Planned total",empty:"Select at least one visible payment.",saving:"Saving…",failed:"Could not save color.",active:"Color filter",done:"Color saved"},
  zh:{mark:"标记颜色",filter:"按颜色筛选",all:"全部颜色",marked:"已标色",none:"未标色",clear:"清除颜色",apply:"应用",close:"关闭",custom:"自选颜色",selected:"已选择",count:"笔",total:"计划金额合计",empty:"请至少选择一条当前显示的付款记录。",saving:"保存中…",failed:"颜色保存失败。",active:"颜色筛选",done:"颜色已保存"}
 };
-export function createPaymentHighlightUI({menu,trigger,language,canEdit,canView,selectedRows,scopeRows,getFilter,setFilter,save,formatMoney}){
+const COLOR_NAMES={
+  vi:["Vàng","Cam","Xanh lá","Xanh dương","Hồng","Tím","Đỏ","Xanh ngọc"],
+  en:["Yellow","Orange","Green","Blue","Pink","Purple","Red","Teal"],
+  zh:["黄色","橙色","绿色","蓝色","粉色","紫色","红色","青色"]
+};
+export function createPaymentHighlightUI({headerMenu,filterBefore,language,canEdit,canView,scopeRows,getFilter,setFilter,save,formatMoney}){
   const copy=()=>COPY[language()]||COPY.vi;
+  const colorName=value=>(COLOR_NAMES[language()]||COLOR_NAMES.vi)[PALETTE.indexOf(value)]||value;
   const make=(tag,txt,cls)=>{const el=document.createElement(tag);if(txt)el.textContent=txt;if(cls)el.className=cls;return el;};
-  const button=(txt,fn)=>{const b=make("button",txt);b.type="button";if(fn)b.addEventListener("click",fn);return b;};
-  const mark=button("",()=>open("mark"));mark.id="paymentHighlightMark";
-  const filter=button("",()=>open("filter"));filter.id="paymentHighlightFilter";
-  menu.append(mark,filter);
-  const dialog=make("dialog","","payment-highlight-dialog");dialog.setAttribute("aria-labelledby","paymentHighlightTitle");
-  const style=make("style");style.textContent=".payment-highlight-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:85vh;overflow:auto;border:1px solid #d7cbb9;border-radius:12px;padding:18px;background:#fffdf7;color:#352c24;box-shadow:0 12px 45px #0003;font:13px system-ui,sans-serif;z-index:2147483647}.payment-highlight-dialog::backdrop{background:#20190f55}.payment-highlight-dialog h3{font-size:17px;margin:0 0 12px}.payment-highlight-dialog p{margin:8px 0}.payment-highlight-dialog .ph-palette{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.payment-highlight-dialog button{box-sizing:border-box;cursor:pointer;border:1px solid #d9c9b1;border-radius:6px;padding:7px 10px;background:#fffdf7;color:#352c24;font:inherit;min-height:30px}.payment-highlight-dialog button:disabled{opacity:.5;cursor:default}.payment-highlight-dialog .ph-swatch{width:31px;height:31px;min-height:31px;padding:0;border-radius:50%}.payment-highlight-dialog .ph-swatch[aria-pressed=true]{outline:2px solid #855627;outline-offset:2px}.payment-highlight-dialog .ph-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}.payment-highlight-dialog .ph-primary{background:#785125;color:#fff;border-color:#785125}.payment-highlight-dialog .ph-option{width:100%;display:flex;align-items:center;gap:8px;text-align:left;margin:5px 0}.payment-highlight-dialog .ph-option[aria-pressed=true]{border-color:#855627;box-shadow:inset 0 0 0 1px #855627}.payment-highlight-dialog .ph-dot{width:15px;height:15px;flex:0 0 15px;border:1px solid #b8a991;border-radius:4px}.payment-highlight-dialog .ph-total{margin-left:auto;font-variant-numeric:tabular-nums}.payment-highlight-dialog .ph-custom{display:flex;align-items:center;gap:8px}.payment-highlight-dialog .ph-error{color:#a42620;white-space:pre-wrap}.payment-highlight-dialog .ph-muted{color:#706052}";
-  document.head.append(style);document.body.append(dialog);
-  let busy=false,mode="",markRows=[],chosen=PALETTE[0];
+  const button=(txt,fn)=>{const b=make("button",txt);b.type="button";b.addEventListener("click",fn);return b;};
+  const filterField=make("label","","ph-header-filter");
+  const filterLabel=make("span"),filterSelect=make("select"),filterDot=make("span","","ph-dot");
+  filterSelect.id="paymentHighlightFilter";
+  filterField.append(filterLabel,filterDot,filterSelect);
+  headerMenu.insertBefore(filterField,filterBefore);
+  const popup=make("div","","ph-context-menu");popup.hidden=true;popup.setAttribute("role","group");
+  const style=make("style");
+  style.textContent=".ph-header-filter{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 7px;margin:8px 0;font:inherit}.ph-header-filter>span:first-child{grid-column:1/-1;font-size:12px}.ph-header-filter select{min-width:0;width:100%;font:inherit;padding:5px;border:1px solid #c9c9c9;border-radius:5px;background:var(--surface,#fff);color:var(--text,#333)}.ph-header-filter[hidden],.ph-context-menu[hidden]{display:none!important}.ph-dot{display:inline-block;width:14px;height:14px;border:1px solid #b8a991;border-radius:4px}.ph-context-menu{position:fixed;z-index:2147483647;box-sizing:border-box;width:min(258px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:11px;border:1px solid #d6d1c7;border-radius:9px;background:#fff;color:#352c24;box-shadow:0 8px 28px #0003;font:13px system-ui,sans-serif}.ph-context-menu p{margin:0 0 9px}.ph-context-menu button{cursor:pointer;font:inherit;color:inherit;background:#fff;border:1px solid #d6d1c7;border-radius:5px;padding:5px 8px;min-height:29px}.ph-context-menu button:disabled,.ph-context-menu input:disabled{opacity:.55;cursor:default}.ph-context-menu .ph-palette{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0}.ph-context-menu .ph-swatch{width:100%;height:25px;min-height:25px;padding:0}.ph-context-menu .ph-swatch[aria-pressed=true]{outline:2px solid #855627;outline-offset:1px}.ph-context-menu .ph-custom,.ph-context-menu .ph-actions{display:flex;align-items:center;gap:7px;margin-top:8px}.ph-context-menu .ph-custom input{width:35px;height:27px;padding:1px}.ph-context-menu .ph-error{margin-top:8px;color:#a42620;white-space:pre-wrap;overflow-wrap:anywhere}.ph-context-menu .ph-muted{color:#706052;font-size:12px}";
+  document.head.append(style);document.body.append(popup);
+  let busy=false,markRows=[];
   function sync(){
-    const c=copy(),value=getFilter();
-    mark.textContent="🎨 "+c.mark;mark.hidden=!canEdit();mark.style.display=canEdit()?"":"none";
-    filter.textContent="◈ "+c.filter+(value?" ✓":"");filter.hidden=!canView();filter.style.display=canView()?"":"none";
-    trigger.dataset.paymentHighlightFilter=value||"";
-    if(!canView()&&dialog.open&&!busy)dialog.close();
+    const c=copy();filterLabel.textContent=c.filter;filterSelect.setAttribute("aria-label",c.filter);
+    filterField.hidden=!canView();filterDot.style.background=normalizeHighlight(getFilter())||"#fff";
+    if(!canEdit())close();
   }
-  function open(nextMode){
-    if(busy||!canView()||(nextMode==="mark"&&!canEdit()))return;
-    menu.classList.remove("show");mode=nextMode;markRows=nextMode==="mark"?selectedRows():[];
-    if(nextMode==="mark"&&!markRows.length){alert(copy().empty);return;}
-    if(nextMode==="mark"){chosen=normalizeHighlight(markRows[0]?.[HIGHLIGHT_FIELD])||PALETTE[0];}
-    draw();if(!dialog.open)dialog.showModal();
+  function refreshFilter(){
+    sync();if(!canView())return;
+    const c=copy(),rows=scopeRows(),groups=summarizeHighlights(rows),active=getFilter(),total=rs=>rs.reduce((sum,r)=>sum+(Number(r.amount)||0),0);
+    filterSelect.replaceChildren();
+    const add=(value,label,count,sum)=>{
+      const option=make("option",label+" ("+count+") · "+formatMoney(sum));
+      option.value=value;
+      const color=normalizeHighlight(value);if(color)option.style.background=color;
+      filterSelect.append(option);
+    };
+    add("",c.all,rows.length,total(rows));
+    const marked=filterHighlight(rows,"marked");add("marked",c.marked,marked.length,total(marked));
+    const colored=groups.filter(g=>g.color!=="none");
+    for(const group of colored)add(group.color,colorName(group.color),group.count,group.total);
+    if(normalizeHighlight(active)&&!colored.some(g=>g.color===active))add(active,colorName(active),0,0);
+    const none=groups.find(g=>g.color==="none");add("none",c.none,none?.count||0,none?.total||0);
+    filterSelect.value=active;
   }
-  function draw(){
-    const c=copy();dialog.replaceChildren();
-    const h=make("h3",mode==="mark"?c.mark:c.filter);h.id="paymentHighlightTitle";dialog.append(h);
-    const error=make("p","","ph-error");error.setAttribute("role","status");
-    const actions=make("div","","ph-actions");
-    const close=button(c.close,()=>dialog.close());actions.append(close);
-    if(mode==="mark"){
-      dialog.append(make("p",c.selected+": "+markRows.length+" "+c.count,"ph-muted"));
-      const palette=make("div","","ph-palette"),custom=make("input");custom.type="color";custom.value=chosen;
-      const refresh=()=>{for(const b of palette.children)b.setAttribute("aria-pressed",String(b.dataset.color===chosen));custom.value=chosen;};
-      for(const color of PALETTE){
-        const sw=button("",()=>{chosen=color;refresh();});sw.className="ph-swatch";sw.dataset.color=color;sw.style.background=color;sw.title=color;sw.setAttribute("aria-label",color);palette.append(sw);
-      }
-      const label=make("label",c.custom,"ph-custom");label.append(custom);custom.addEventListener("input",()=>{chosen=normalizeHighlight(custom.value)||PALETTE[0];refresh();});
-      dialog.append(palette,label);refresh();
-      const commit=async(value)=>{
-        if(busy||!canEdit())return;
-        busy=true;error.textContent=c.saving;dialog.querySelectorAll("button,input").forEach(x=>x.disabled=true);
-        try{await save(markRows,value);dialog.close();}
-        catch(e){error.textContent=c.failed+" "+(e?.message||"");}
-        finally{busy=false;dialog.querySelectorAll("button,input").forEach(x=>x.disabled=false);sync();}
-      };
-      actions.prepend(button(c.clear,()=>commit("")));const apply=button(c.apply,()=>commit(chosen));apply.className="ph-primary";actions.append(apply);
-    }else{
-      const rows=scopeRows(),groups=summarizeHighlights(rows),total=rs=>rs.reduce((s,r)=>s+(Number(r.amount)||0),0);
-      const addOption=(value,label,count,sum)=>{
-        const b=button("",()=>{setFilter(value);dialog.close();sync();});b.className="ph-option";
-        b.setAttribute("aria-pressed",String(getFilter()===value));const dot=make("span","","ph-dot");dot.style.background=normalizeHighlight(value)||"#fff";
-        const name=make("span",label+" ("+count+")");const amount=make("span",formatMoney(sum),"ph-total");b.append(dot,name,amount);dialog.append(b);
-      };
-      dialog.append(make("p",c.total,"ph-muted"));
-      addOption("",c.all,rows.length,total(rows));const markedRows=filterHighlight(rows,"marked");addOption("marked",c.marked,markedRows.length,total(markedRows));
-      for(const group of groups.filter(g=>g.color!=="none"))addOption(group.color,group.color,group.count,group.total);
-      const none=groups.find(g=>g.color==="none");addOption("none",c.none,none?.count||0,none?.total||0);
+  filterSelect.addEventListener("change",()=>{if(canView()){setFilter(filterSelect.value);sync();}});
+  function close(){if(!busy){popup.hidden=true;markRows=[];}}
+  function openMark(event,rows){
+    if(busy||!canEdit()||!rows.length)return;
+    event.preventDefault();event.stopPropagation();
+    const c=copy();markRows=rows.slice();popup.replaceChildren();
+    popup.setAttribute("aria-label",c.mark);
+    popup.append(make("p",c.mark),make("p",c.selected+": "+rows.length+" "+c.count,"ph-muted"));
+    const palette=make("div","","ph-palette"),custom=make("input");custom.type="color";
+    const chosen=normalizeHighlight(rows[0]?.[HIGHLIGHT_FIELD])||PALETTE[0];custom.value=chosen;
+    const error=make("p","","ph-error");error.hidden=true;error.setAttribute("role","status");
+    async function commit(value){
+      if(busy||!canEdit())return;
+      busy=true;error.hidden=false;error.textContent=c.saving;
+      popup.querySelectorAll("button,input").forEach(x=>x.disabled=true);
+      try{await save(markRows,value);popup.hidden=true;markRows=[];}
+      catch(e){error.textContent=c.failed+" "+(e?.message||"");}
+      finally{busy=false;popup.querySelectorAll("button,input").forEach(x=>x.disabled=false);sync();}
     }
-    dialog.append(error,actions);
+    for(const color of PALETTE){
+      const sw=button("",()=>commit(color));sw.className="ph-swatch";sw.style.background=color;sw.title=colorName(color);
+      sw.setAttribute("aria-label",colorName(color));sw.setAttribute("aria-pressed",String(rows.every(r=>normalizeHighlight(r[HIGHLIGHT_FIELD])===color)));palette.append(sw);
+    }
+    const label=make("label",c.custom,"ph-custom");label.append(custom,button(c.apply,()=>commit(custom.value)));
+    const actions=make("div","","ph-actions");actions.append(button(c.clear,()=>commit("")),button(c.close,close));
+    popup.append(palette,label,actions,error);
+    popup.hidden=false;
+    const anchor=event.target?.getBoundingClientRect?.();
+    const x=event.clientX||anchor?.left||8,y=event.clientY||anchor?.bottom||8;
+    const rect=popup.getBoundingClientRect();
+    popup.style.left=Math.max(8,Math.min(x,window.innerWidth-rect.width-8))+"px";
+    popup.style.top=Math.max(8,Math.min(y,window.innerHeight-rect.height-8))+"px";
   }
-  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
-  sync();return {sync,reset(){if(dialog.open&&!busy)dialog.close();sync();}};
+  document.addEventListener("pointerdown",e=>{if(!popup.contains(e.target))close();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
+  window.addEventListener("resize",close);
+  document.addEventListener("scroll",e=>{if(!popup.contains(e.target))close();},true);
+  sync();return {sync,refreshFilter,openMark,reset(){close();sync();}};
 }
