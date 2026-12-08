@@ -48,7 +48,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261208-honey-approved-single-image";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261208-paper-greeting";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
@@ -66,12 +66,10 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    const heading=document.createElement("strong");
    title.append(top,heading);brand.append(title);
    footer=document.createElement("footer");footer.id="paymentHoneyTetFooter";
-   const wave=document.createElement("div");wave.className="honey-footer-wave";wave.setAttribute("aria-hidden","true");
    const content=document.createElement("div");content.className="honey-footer-content";
-   const flower=()=>{const el=document.createElement("span");el.className="honey-footer-flower";el.setAttribute("aria-hidden","true");return el;};
    
    const wishes=document.createElement("strong");
-   content.append(flower(),wishes,flower());footer.append(wave,content);totalBar.before(footer);
+   content.append(wishes);footer.append(content);totalBar.before(footer);
    active=true;pending=false;root.dataset.theme=theme;
    render();window.dispatchEvent(new Event("resize"));
   };
