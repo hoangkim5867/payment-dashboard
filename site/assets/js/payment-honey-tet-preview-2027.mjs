@@ -30,7 +30,29 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    footer.querySelector(".honey-footer-content strong").textContent=c.wishes;
   }
  }
+ const clickFlowers=new Set();
+ function clearClickFlowers(){
+  for(const flower of clickFlowers){for(const animation of flower.getAnimations())animation.cancel();flower.remove();}
+  clickFlowers.clear();
+ }
+ function bloomOnClick(event){
+  if(!active||root.dataset.theme!==theme||!isAdmin()||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const target=event.target instanceof Element?event.target.closest('.data-first-topbar .project-workspace-tab,.data-first-topbar .enterprise-actions :is(#addPaymentBtn,#pasteExcelBtn,#exportExcelBtn,#columnSettingsBtn,#hiddenRowsToggleBtn,#toolsMenuBtn,.enterprise-bulk-trigger)'):null;
+  if(!target||target.matches(':disabled,[aria-disabled="true"]'))return;
+  const source=footer?.querySelector('.honey-footer-flower');if(!source||typeof Element.prototype.animate!=='function')return;
+  const art=getComputedStyle(source).backgroundImage,rect=target.getBoundingClientRect();if(!art||art==='none'||!rect.width||!rect.height)return;
+  clearClickFlowers();
+  const size=16;
+  const flower=document.createElement('span');flower.className='honey-click-bloom';flower.setAttribute('aria-hidden','true');
+  const left=Math.max(0,Math.min(window.innerWidth-size,rect.right-4));
+  const top=Math.max(0,rect.top-size-2);
+  Object.assign(flower.style,{position:'fixed',left:left+'px',top:top+'px',width:size+'px',height:size+'px',backgroundImage:art,backgroundSize:'contain',backgroundRepeat:'no-repeat',pointerEvents:'none',zIndex:'99989',transformOrigin:'center'});
+  document.body.append(flower);clickFlowers.add(flower);
+  const animation=flower.animate([{opacity:0,transform:'scale(.15) rotate(-25deg)'},{opacity:1,transform:'scale(1) rotate(0deg)',offset:.38},{opacity:1,transform:'scale(1)',offset:.60},{opacity:0,transform:'translateY(-4px) scale(.7)'}],{duration:560,easing:'ease-out',fill:'both'});
+  const remove=()=>{flower.remove();clickFlowers.delete(flower);};animation.onfinish=remove;animation.oncancel=remove;
+ }
  function stop(restore=false){
+  document.removeEventListener("click",bloomOnClick,true);clearClickFlowers();
   epoch++;pending=false;const was=active;active=false;
   if(was&&root.dataset.theme===theme)root.dataset.theme=getTheme()||"corporate";
   controls?.remove();controls=null;header?.removeAttribute('data-honey-controls-open');header=null;
@@ -48,7 +70,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261208-honey-selected-plaque";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261208-honey-plaque-small-bloom";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
@@ -73,6 +95,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    const wishes=document.createElement("strong");
    content.append(flower(),wishes,flower());footer.append(wave,content);totalBar.before(footer);
    active=true;pending=false;root.dataset.theme=theme;
+   document.addEventListener("click",bloomOnClick,true);
    render();window.dispatchEvent(new Event("resize"));
   };
   link.onerror=()=>{if(ticket===epoch)stop(false);else link.remove();};
