@@ -4108,6 +4108,7 @@ const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),cl
 const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
+import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208";
 
 import {
     initializeApp
@@ -4295,6 +4296,29 @@ let mepBankEditFormBaseline = null;
 let editMasterVerifiedKey = "";
 let editingUpdatedAtAtOpen = null;
 let selectedPaymentIds = new Set();
+let paymentHighlightFilter = "";
+let paymentHighlightUI = null;
+function getHighlightViewPayments(skipIndex=null){return filterHighlight(getFilteredPayments(skipIndex),paymentHighlightFilter);}
+function resetPaymentHighlightFilter(){paymentHighlightFilter="";paymentHighlightUI?.reset();}
+function getSelectedHighlightPayments(){return getHighlightViewPayments().filter(item=>selectedPaymentIds.has(item.id)&&canSelectPaymentRow(item));}
+async function savePaymentHighlights(rows,color){
+    if(!isAdmin())throw Error(t("adminOnly"));
+    const uid=currentAuthUser?.uid,scope=activePaymentsScopeKey;
+    const safe=normalizeHighlight(color);if(color&&!safe)throw Error("Invalid highlight color");
+    const visible=new Map(getSelectedHighlightPayments().map(item=>[item.id,item]));
+    const changes=[...new Set(rows.map(item=>item.id))].map(id=>visible.get(id)).filter(item=>item&&normalizeHighlight(item[HIGHLIGHT_FIELD])!==safe);
+    let done=0;
+    try{
+        for(let i=0;i<changes.length;i+=400){
+            if(!isAdmin()||currentAuthUser?.uid!==uid||activePaymentsScopeKey!==scope)throw Error("Session or month changed");
+            const chunk=changes.slice(i,i+400),batch=writeBatch(db);
+            // Index-neutral write: do not touch updatedAt, amount, plan or workflow fields.
+            for(const item of chunk)batch.update(doc(db,"payments",item.id),{[HIGHLIGHT_FIELD]:safe});
+            await batch.commit();done+=chunk.length;
+        }
+        if(currentAuthUser?.uid===uid&&activePaymentsScopeKey===scope){selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();}
+    }catch(error){throw Error(`${done}/${changes.length}: ${error.message||error}`);}
+}
 
 const HIDDEN_PAYMENT_ROWS_KEY = "paymentPlanHiddenRowsV1";
 let hiddenPaymentIds = new Set(JSON.parse(localStorage.getItem(HIDDEN_PAYMENT_ROWS_KEY) || "[]"));
@@ -8638,6 +8662,7 @@ function startPaymentsRealtime(
     stopPaymentsRealtime();
 
     activePaymentsScopeKey = nextScopeKey;
+    resetPaymentHighlightFilter();
 
     const listenerGeneration =
         ++paymentsListenerGeneration;
@@ -9550,6 +9575,7 @@ function applyPaymentResultRoleUI(){
 
 
 function applyRoleUI(){
+    paymentHighlightUI?.sync();
     paymentHoneyPreview.sync();
     paymentPastelPreview.sync();
     renderPaymentContractReviewNotice();
@@ -13359,6 +13385,7 @@ onAuthStateChanged(
 
         currentAuthUser =
             user || null;
+        resetPaymentHighlightFilter();
         resetPaymentContractReviewSession("");
         paymentPastelPreview.clear();
         paymentHoneyPreview.clear();
@@ -15588,7 +15615,7 @@ function updatePaymentLiveTotalBar(rows){
     const bar = document.getElementById("paymentLiveTotalBar");
     if(!bar) return;
 
-    const visibleRows = Array.isArray(rows) ? rows : getFilteredPayments();
+    const visibleRows = Array.isArray(rows) ? rows : getHighlightViewPayments();
     const copy = paymentBottomBarCopy();
 
     const totalPlan = visibleRows.reduce(
@@ -15654,8 +15681,9 @@ function renderPayments(){
     renderPaymentStatusSegments();
 
 
+    paymentHighlightUI?.sync();
     const filtered =
-        getFilteredPayments();
+        getHighlightViewPayments();
 
     updatePaymentLiveTotalBar(filtered);
 
@@ -16255,6 +16283,7 @@ function renderPayments(){
             `;
 
 
+            paintHighlight(tr,item[HIGHLIGHT_FIELD]);
             rowsFragment.appendChild(
                 tr
             );
@@ -17298,7 +17327,7 @@ function updateBatchSelectionUI(){
     batchPaymentBtn.disabled = unpaidSelectedCount === 0;
 
     updateBatchSelectAllState(
-        getFilteredPayments()
+        getHighlightViewPayments()
     );
 }
 
@@ -17442,7 +17471,7 @@ batchSelectAll.addEventListener(
             return;
         }
 
-        const filtered = getFilteredPayments();
+        const filtered = getHighlightViewPayments();
 
         filtered
         .filter(item => canSelectPaymentRow(item))
@@ -32491,7 +32520,7 @@ function matchesHeaderColumnFilters(item,skipIndex = null){
 function getHeaderColumnAvailableValues(index){
     const unique =
         new Set(
-            getFilteredPayments(index)
+            getHighlightViewPayments(index)
                 .map(
                     item =>
                         getHeaderColumnFilterKey(
@@ -33267,6 +33296,7 @@ function enterpriseUIText(){
 
 
 function updateEnterpriseUITranslations(){
+    paymentHighlightUI?.sync();
 
     const copy =
         enterpriseUIText();
@@ -33278,7 +33308,7 @@ function updateEnterpriseUITranslations(){
 
     if(bulkTrigger){
         bulkTrigger.textContent =
-            copy.bulk + " ▾";
+            copy.bulk + (paymentHighlightFilter ? " ◈" : "") + " ▾";
     }
 
     const advancedTrigger =
@@ -33527,6 +33557,7 @@ function buildDataFirstLayout(){
     );
 
 
+    paymentHighlightUI=createPaymentHighlightUI({menu:bulkMenu,trigger:bulkTrigger,language:()=>currentLanguage,canEdit:()=>isAdmin(),canView:()=>isAdmin()||isStaff(),selectedRows:getSelectedHighlightPayments,scopeRows:()=>getFilteredPayments(),getFilter:()=>paymentHighlightFilter,setFilter:value=>{paymentHighlightFilter=value;selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();updateEnterpriseUITranslations();},save:savePaymentHighlights,formatMoney});
     bulkWrap.appendChild(
         bulkTrigger
     );
@@ -34020,6 +34051,7 @@ function buildDataFirstLayout(){
 
             headerColumnFilters.clear();
             closeHeaderColumnMenu();
+            resetPaymentHighlightFilter();
 
             /* Daily work starts with active items, not the full archive. */
             paymentStatusFilter.value = "unpaid";
