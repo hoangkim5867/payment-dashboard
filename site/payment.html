@@ -4108,7 +4108,7 @@ const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),cl
 const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
-import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208";
+import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-context2";
 
 import {
     initializeApp
@@ -4297,15 +4297,16 @@ let editMasterVerifiedKey = "";
 let editingUpdatedAtAtOpen = null;
 let selectedPaymentIds = new Set();
 let paymentHighlightFilter = "";
+let paymentHighlightColumnIndex = null;
 let paymentHighlightUI = null;
 function getHighlightViewPayments(skipIndex=null){return filterHighlight(getFilteredPayments(skipIndex),paymentHighlightFilter);}
-function resetPaymentHighlightFilter(){paymentHighlightFilter="";paymentHighlightUI?.reset();}
+function resetPaymentHighlightFilter(){paymentHighlightFilter="";paymentHighlightColumnIndex=null;paymentHighlightUI?.reset();}
 function getSelectedHighlightPayments(){return getHighlightViewPayments().filter(item=>selectedPaymentIds.has(item.id)&&canSelectPaymentRow(item));}
 async function savePaymentHighlights(rows,color){
     if(!isAdmin())throw Error(t("adminOnly"));
     const uid=currentAuthUser?.uid,scope=activePaymentsScopeKey;
     const safe=normalizeHighlight(color);if(color&&!safe)throw Error("Invalid highlight color");
-    const visible=new Map(getSelectedHighlightPayments().map(item=>[item.id,item]));
+    const visible=new Map(getHighlightViewPayments().filter(canSelectPaymentRow).map(item=>[item.id,item]));
     const changes=[...new Set(rows.map(item=>item.id))].map(id=>visible.get(id)).filter(item=>item&&normalizeHighlight(item[HIGHLIGHT_FIELD])!==safe);
     let done=0;
     try{
@@ -16284,6 +16285,13 @@ function renderPayments(){
 
 
             paintHighlight(tr,item[HIGHLIGHT_FIELD]);
+            tr.addEventListener("contextmenu",event=>{
+                if(!isAdmin()||!canSelectPaymentRow(item))return;
+                const rows=selectedPaymentIds.has(item.id)?getSelectedHighlightPayments():[item];
+                if(!rows.length)return;
+                closeHeaderColumnMenu();
+                paymentHighlightUI?.openMark(event,rows);
+            });
             rowsFragment.appendChild(
                 tr
             );
@@ -32667,7 +32675,7 @@ function renderHeaderColumnFilterIndicators(){
                 if(trigger){
                     trigger.classList.toggle(
                         "filter-active",
-                        headerColumnFilters.has(index)
+                        headerColumnFilters.has(index)||(!!paymentHighlightFilter&&paymentHighlightColumnIndex===index)
                     );
                 }
             }
@@ -32785,6 +32793,7 @@ function openHeaderColumnMenu(index, trigger){
         activeSort?.direction === "desc"
     );
 
+    paymentHighlightUI?.refreshFilter();
     columnHeaderMenu.classList.add("show");
 
     const rect = trigger.getBoundingClientRect();
@@ -32977,6 +32986,7 @@ clearHeaderColumnFilterBtn.addEventListener(
             headerColumnFilters.delete(
                 activeHeaderColumnIndex
             );
+            if(paymentHighlightColumnIndex===activeHeaderColumnIndex)resetPaymentHighlightFilter();
         }
 
         closeHeaderColumnMenu();
@@ -33308,7 +33318,7 @@ function updateEnterpriseUITranslations(){
 
     if(bulkTrigger){
         bulkTrigger.textContent =
-            copy.bulk + (paymentHighlightFilter ? " ◈" : "") + " ▾";
+            copy.bulk + " ▾";
     }
 
     const advancedTrigger =
@@ -33557,7 +33567,7 @@ function buildDataFirstLayout(){
     );
 
 
-    paymentHighlightUI=createPaymentHighlightUI({menu:bulkMenu,trigger:bulkTrigger,language:()=>currentLanguage,canEdit:()=>isAdmin(),canView:()=>isAdmin()||isStaff(),selectedRows:getSelectedHighlightPayments,scopeRows:()=>getFilteredPayments(),getFilter:()=>paymentHighlightFilter,setFilter:value=>{paymentHighlightFilter=value;selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();updateEnterpriseUITranslations();},save:savePaymentHighlights,formatMoney});
+    paymentHighlightUI=createPaymentHighlightUI({headerMenu:columnHeaderMenu,filterBefore:columnFilterSearch.closest(".column-filter-search-wrap"),language:()=>currentLanguage,canEdit:()=>isAdmin(),canView:()=>isAdmin()||isStaff(),scopeRows:()=>getFilteredPayments(),getFilter:()=>paymentHighlightFilter,setFilter:value=>{paymentHighlightFilter=value;paymentHighlightColumnIndex=value?activeHeaderColumnIndex:null;closeHeaderColumnMenu();selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();},save:savePaymentHighlights,formatMoney});
     bulkWrap.appendChild(
         bulkTrigger
     );
