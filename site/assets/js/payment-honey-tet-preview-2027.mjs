@@ -30,36 +30,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    footer.querySelector(".honey-footer-content strong").textContent=c.wishes;
   }
  }
- let bloomStyle=null,lastBloomAction=null;
- const bloomProjectSelector='.data-first-topbar .project-workspace-tab';
- const bloomActionSelector='.data-first-topbar .enterprise-actions :is(#addPaymentBtn,#pasteExcelBtn,#exportExcelBtn,#columnSettingsBtn,#hiddenRowsToggleBtn,#toolsMenuBtn,.enterprise-bulk-trigger)';
- function clearBloomAction(){
-  lastBloomAction?.removeAttribute('data-honey-bloom-action');lastBloomAction=null;
- }
- function bloomOnClick(event){
-  if(!active||root.dataset.theme!==theme||!isAdmin())return;
-  const target=event.target instanceof Element?event.target.closest(bloomProjectSelector+','+bloomActionSelector):null;
-  if(!target||target.matches(':disabled,[aria-disabled="true"]'))return;
-  clearBloomAction();
-  if(target.matches(bloomActionSelector)){lastBloomAction=target;target.setAttribute('data-honey-bloom-action','');}
- }
- function installBloom(){
-  const source=footer?.querySelector('.honey-footer-flower');if(!source)return;
-  const art=getComputedStyle(source).backgroundImage;if(!art||art==='none')return;
-  const scope='html[data-theme="honey-tet-preview"] body ';
-  const project=scope+bloomProjectSelector+':is(.active,[aria-selected="true"],[aria-pressed="true"])';
-  const action=scope+bloomActionSelector+'[data-honey-bloom-action]';
-  bloomStyle=document.createElement('style');bloomStyle.id='paymentHoneyBloomStyle';
-  bloomStyle.textContent=project+','+action+'{position:relative!important;}'
-   +project+'::after,'+action+'::after{content:"";position:absolute;top:-3px;right:-2px;width:19px;height:19px;background-image:'+art+';background-size:contain;background-repeat:no-repeat;pointer-events:none;z-index:2;filter:drop-shadow(0 1px 1px #b8782945);transform-origin:center;animation:honey-bloom-open .42s cubic-bezier(.2,.8,.25,1.15) both;}'
-   +'@keyframes honey-bloom-open{0%{opacity:0;transform:scale(.15) rotate(-25deg)}65%{opacity:1;transform:scale(1.09) rotate(5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}'
-   +'@media(prefers-reduced-motion:reduce){'+project+'::after,'+action+'::after{animation:none;}}';
-  document.head.append(bloomStyle);
-  document.addEventListener('click',bloomOnClick,true);
- }
  function stop(restore=false){
-  document.removeEventListener("click",bloomOnClick,true);
-  clearBloomAction();bloomStyle?.remove();bloomStyle=null;
   epoch++;pending=false;const was=active;active=false;
   if(was&&root.dataset.theme===theme)root.dataset.theme=getTheme()||"corporate";
   controls?.remove();controls=null;header?.removeAttribute('data-honey-controls-open');header=null;
@@ -77,7 +48,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261207-honey-options";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261208-honey-selected-plaque";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
@@ -102,7 +73,6 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
    const wishes=document.createElement("strong");
    content.append(flower(),wishes,flower());footer.append(wave,content);totalBar.before(footer);
    active=true;pending=false;root.dataset.theme=theme;
-   installBloom();
    render();window.dispatchEvent(new Event("resize"));
   };
   link.onerror=()=>{if(ticket===epoch)stop(false);else link.remove();};
