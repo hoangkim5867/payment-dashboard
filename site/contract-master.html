@@ -742,6 +742,10 @@
             </option>
 
         </select>
+        <select id="contractReviewFilter" aria-label="Contract review"><option value="">Tất cả kiểm tra</option><option value="pending">Chưa kiểm tra</option><option value="reviewed">Đã kiểm tra</option></select>
+        <button id="contractReviewNotice" type="button" class="btn-gray" hidden style="display:none;font-size:12px;white-space:normal" aria-live="polite"></button>
+        <button id="activateReviewIndexBtn" type="button" class="btn-gray" hidden style="display:none!important;">Bật đếm nhanh hợp đồng</button>
+        <button id="disableReviewIndexBtn" type="button" class="btn-gray" hidden style="display:none!important;">Tắt đếm nhanh</button>
 
         <button
             class="btn-gray"
@@ -1215,6 +1219,7 @@
 
 
 <script type="module">
+import {contractReviewFingerprint,contractNeedsClassification,contractReviewState,countPendingContracts,contractReviewPatch,isPaymentReviewCandidate,expectedContractReviewPending,CONTRACT_REVIEW_INDEX_MARKER,CONTRACT_REVIEW_INDEX_VERSION} from "./assets/js/payment-review-order.mjs";
 
 
 /* =====================================================
@@ -1232,6 +1237,10 @@ import {
     collection,
     addDoc,
     getDocs,
+    getDocsFromServer,
+    query,
+    where,
+    setDoc,
     getDoc,
     getDocFromServer,
     documentId,
@@ -1239,6 +1248,7 @@ import {
     updateDoc,
     deleteDoc,
     writeBatch,
+    runTransaction,
     serverTimestamp
 }
 from
@@ -1520,7 +1530,7 @@ const formCostType =
     document.getElementById("formCostType");
 const costTypeToggle=document.getElementById("costTypeToggle");
 const costTypeMenu=document.getElementById("costTypeMenu");
-const COST_TYPE_OPTIONS=["劳务款","分包款","材料款","预付款","间接费","设计费","设备款","工程款","服务费","租赁费","运输费","其他"];
+const COST_TYPE_OPTIONS=["劳务款","分包款","材料款","机械款","设计费","租赁费","其他直接费","间接费","其他 / 待分类","预付款","设备款","工程款","服务费","运输费","其他"];
 
 function renderCostTypeOptions(filter=""){
  const key=String(filter||"").trim().toLowerCase();
@@ -3609,6 +3619,7 @@ importBtn.addEventListener(
                             serverTimestamp();
 
 
+                        Object.assign(updateData,contractReviewPatch({...oldData,id:existing.id},updateData));
                         await updateDoc(
 
                             doc(
@@ -4851,7 +4862,121 @@ function updateProjectFilter(){
    RENDER CONTRACTS
 ===================================================== */
 
+function contractReviewText(key){
+    const labels={all:["Tất cả kiểm tra","全部核对状态","All review statuses"],pending:["Chưa kiểm tra","待核对","Pending review"],classification:["Chờ phân loại","待分类","Pending classification"],classifyFirst:["Hãy sửa loại chi phí và loại hợp đồng trước khi xác nhận.","请先修改费用类别和合同类型，再确认核对。","Set the cost and contract type before confirming review."],reviewed:["Đã kiểm tra","已核对","Reviewed"],action:["Xác nhận đã kiểm tra","确认已核对","Confirm reviewed"],confirm:["Đã đối chiếu thông tin hợp đồng với hồ sơ thực tế?","已按实际合同资料核对信息？","Have you checked this contract against the original documents?"],changed:["Hợp đồng vừa thay đổi. Hãy làm mới và kiểm tra lại.","合同已更改，请刷新后重新核对。","Contract changed. Refresh and review again."]};
+    return labels[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
+}
+function updateContractReviewLabels(){
+    renderReviewIndexMaintenance();
+    const filter=document.getElementById("contractReviewFilter");
+    ["all","pending","reviewed"].forEach((key,i)=>filter.options[i].textContent=contractReviewText(key));
+    const count=countPendingContracts(allContracts);
+    filter.options[1].textContent+=" ("+count+")";
+    const notice=document.getElementById("contractReviewNotice");
+    const allowed=!!currentAdminUser&&isAdminProfile(currentAdminProfile);
+    notice.hidden=!allowed;notice.style.display=allowed?"inline-flex":"none";
+    notice.textContent=allowed?contractReviewText("pending")+" ("+count+") ›":"";
+    notice.style.color=count>0?"#92400e":"";
+    notice.style.background=count>0?"#fff4dc":"";
+    notice.style.borderColor=count>0?"#e7bd76":"";
+
+}
+async function confirmContractReview(id,button){
+    if(!currentAdminUser||!isAdminProfile(currentAdminProfile))return;
+    const item=allContracts.find(x=>x.id===id);
+    if(!item||contractReviewState(item)!=="pending")return;
+    if(contractNeedsClassification(item)){alert(contractReviewText("classifyFirst"));return;}
+    const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType","personInCharge"];
+    if(!confirm(contractReviewText("confirm")+"\n\n"+fields.map(k=>String(item[k]||"—")).join("\n")))return;
+    button.disabled=true;
+    try{
+        await runTransaction(db,async tx=>{
+            const ref=doc(db,"contracts",id),snap=await tx.get(ref);
+            if(!snap.exists())throw Error(contractReviewText("changed"));
+            const live=snap.data();
+            if(fields.some(k=>String(live[k]||"")!==String(item[k]||"")))throw Error(contractReviewText("changed"));
+            if(contractReviewState({...live,id})!=="reviewed")tx.update(ref,{contractReviewed:true,contractReviewPending:false,contractReviewFingerprint:contractReviewFingerprint(live),contractReviewedAt:serverTimestamp(),contractReviewedByUid:currentAdminUser.uid,updatedAt:serverTimestamp()});
+        });
+        item.contractReviewed=true;
+        item.contractReviewPending=false;
+        item.contractReviewFingerprint=contractReviewFingerprint(item);
+        renderContracts();
+    }catch(error){alert(error.message);}
+    finally{button.disabled=false;}
+}
+// Explicit Admin maintenance only. Strict Rules are the server-side activation gate.
+function renderReviewIndexMaintenance(){
+    const allowed=!!currentAdminUser&&isAdminProfile(currentAdminProfile)&&new URLSearchParams(location.search).get("review-index")==="1";
+    for(const id of ["activateReviewIndexBtn","disableReviewIndexBtn"]){
+        const el=document.getElementById(id);el.hidden=!allowed;el.style.setProperty("display",allowed?"inline-flex":"none","important");
+    }
+}
+async function setContractReviewIndexReady(ready){
+    const uid=currentAdminUser?.uid;
+    if(!uid||!isAdminProfile(currentAdminProfile))return;
+    const allowed=()=>currentAdminUser?.uid===uid&&isAdminProfile(currentAdminProfile);
+    const requireAdmin=()=>{if(!allowed())throw Error("Admin session changed");};
+    if(!confirm(ready?"Chỉ bật sau khi đã xuất bản Strict Rules và làm mới tất cả trang Payment. Bổ sung cờ chờ kiểm tra, không đổi thông tin hợp đồng. Tiếp tục?":"Tắt đếm nhanh và trở về cách đếm đầy đủ?"))return;
+    const buttons=["activateReviewIndexBtn","disableReviewIndexBtn"].map(id=>document.getElementById(id));
+    buttons.forEach(b=>b.disabled=true);
+    const marker=doc(db,"systemConfig",CONTRACT_REVIEW_INDEX_MARKER);
+    try{
+        requireAdmin();
+        await setDoc(marker,{ready:false,version:CONTRACT_REVIEW_INDEX_VERSION,updatedAt:serverTimestamp(),updatedByUid:uid});
+        if(!ready){alert("Đã tắt đếm nhanh.");return;}
+        const scope=query(contractsRef,where("source","==","payment_excel_paste"));
+        const initial=await getDocsFromServer(scope);
+        let changed=0;
+        for(const snap of initial.docs){
+            requireAdmin();
+            const row={...snap.data(),id:snap.id};
+            if(!isPaymentReviewCandidate(row)||row.contractReviewPending===expectedContractReviewPending(row))continue;
+            const written=await runTransaction(db,async tx=>{
+                requireAdmin();
+                const live=await tx.get(snap.ref);
+                if(!live.exists())return false;
+                const item={...live.data(),id:live.id};
+                if(!isPaymentReviewCandidate(item))return false;
+                const pending=expectedContractReviewPending(item);
+                if(item.contractReviewPending===pending)return false;
+                tx.update(snap.ref,{contractReviewPending:pending});
+                return true;
+            });
+            if(written)changed++;
+        }
+        requireAdmin();
+        const verified=await getDocsFromServer(scope);
+        let pendingCount=0;
+        for(const snap of verified.docs){
+            const row={...snap.data(),id:snap.id};
+            if(!isPaymentReviewCandidate(row))continue;
+            if(row.contractReviewPending!==expectedContractReviewPending(row))throw Error("Dữ liệu còn thiếu cờ chờ kiểm tra. Chưa kích hoạt.");
+            if(row.contractReviewPending)pendingCount++;
+        }
+        requireAdmin();
+        // Transition Rules deny ready:true. Only the strict server policy permits it.
+        await setDoc(marker,{ready:true,version:CONTRACT_REVIEW_INDEX_VERSION,updatedAt:serverTimestamp(),updatedByUid:uid});
+        alert("Đã bật đếm nhanh. Bổ sung "+changed+" hợp đồng; kiểm tra thấy "+pendingCount+" đang chờ.");
+        await loadContracts();
+    }catch(error){console.error("Contract review index maintenance",error);alert("Không thể hoàn tất đếm nhanh: "+error.message);}
+    finally{buttons.forEach(b=>b.disabled=false);}
+}
+document.getElementById("activateReviewIndexBtn").addEventListener("click",()=>setContractReviewIndexReady(true));
+document.getElementById("disableReviewIndexBtn").addEventListener("click",()=>setContractReviewIndexReady(false));
+function showPendingContractReviews(){
+    if(!currentAdminUser||!isAdminProfile(currentAdminProfile))return;
+    switchMasterView("contracts");
+    searchInput.value="";projectFilter.value="";statusFilter.value="";
+    Object.keys(contractValueFilters).forEach(key=>delete contractValueFilters[key]);
+    closeContractFilterPopup();updateContractFilterIndicators();
+    document.getElementById("contractReviewFilter").value="pending";
+    renderContracts();
+}
+document.getElementById("contractReviewNotice").addEventListener("click",showPendingContractReviews);
+document.getElementById("contractReviewFilter").addEventListener("change",renderContracts);
+
 function renderContracts(){
+    updateContractReviewLabels();
 
     const search =
         normalize(
@@ -4913,6 +5038,7 @@ function renderContracts(){
                 matchSearch &&
                 matchProject &&
                 matchStatus &&
+                (!document.getElementById("contractReviewFilter").value || contractReviewState(item)===document.getElementById("contractReviewFilter").value) &&
                 matchColumnValues
             );
 
@@ -5028,6 +5154,7 @@ function renderContracts(){
 
             <td>
                 ${statusBadge}
+                ${contractReviewState(item)?`<div style="font-size:11px;margin-top:4px;color:${contractReviewState(item)==="pending"?"#b7791f":"#23804d"}">${escapeHTML(contractReviewText(contractNeedsClassification(item)?"classification":contractReviewState(item)))}</div>`:""}
             </td>
 
 
@@ -5102,6 +5229,7 @@ function renderContracts(){
                 >
                     Edit
                 </button>
+                ${contractReviewState(item)==="pending"?`<span style="display:inline-block;font-size:11px;color:#92400e;background:#fff4dc;border:1px solid #e7bd76;border-radius:5px;padding:3px 6px;margin:2px 0">${escapeHTML(contractReviewText(contractNeedsClassification(item)?"classification":"pending"))}</span><button type="button" class="btn-gray contract-review-btn" data-id="${escapeHTML(item.id)}">${escapeHTML(contractReviewText("action"))}</button>`:contractReviewState(item)==="reviewed"?`<span style="display:inline-block;font-size:11px;color:#17613a;background:#e8f5ec;border-radius:5px;padding:3px 6px;margin:2px 0">${escapeHTML(contractReviewText("reviewed"))}</span>`:""}
 
                 <button
                     class="btn-gray toggle-btn"
@@ -5143,6 +5271,8 @@ function renderContracts(){
 
     });
 
+
+    contractBody.querySelectorAll(".contract-review-btn").forEach(button=>button.addEventListener("click",()=>confirmContractReview(button.dataset.id,button)));
 
     /*
        EDIT BUTTONS
@@ -5322,6 +5452,7 @@ normalizeContractNosBtn.addEventListener(
                             doc(db,"contracts",entry.item.id),
                             {
                                 contractNo:entry.contractNo,
+                                ...contractReviewPatch(entry.item,{contractNo:entry.contractNo}),
                                 updatedAt:serverTimestamp()
                             }
                         );
@@ -5339,7 +5470,7 @@ normalizeContractNosBtn.addEventListener(
 
             allContracts = allContracts.map(item =>
                 cleanById.has(item.id)
-                    ? {...item,contractNo:cleanById.get(item.id)}
+                    ? {...item,contractNo:cleanById.get(item.id),...contractReviewPatch(item,{contractNo:cleanById.get(item.id)})}
                     : item
             );
 
@@ -5879,6 +6010,7 @@ saveContractBtn.addEventListener(
                         ),
                         {
                             ...data,
+                            ...contractReviewPatch(duplicate,data),
                             updatedAt:
                                 serverTimestamp()
                         }
@@ -5897,7 +6029,7 @@ saveContractBtn.addEventListener(
                     allContracts = allContracts
                         .filter(item => item.id !== editingId)
                         .map(item => item.id === duplicate.id
-                            ? {...item,...data}
+                            ? {...item,...data,...contractReviewPatch(item,data)}
                             : item
                         );
 
@@ -5982,6 +6114,7 @@ saveContractBtn.addEventListener(
                     );
 
 
+                const reviewPatch=contractReviewPatch(allContracts.find(item=>item.id===savedId),data);
                 await updateDoc(
 
                     contractDoc,
@@ -5989,6 +6122,7 @@ saveContractBtn.addEventListener(
                     {
 
                         ...data,
+                        ...reviewPatch,
 
                         updatedAt:
                             serverTimestamp()
@@ -5999,7 +6133,7 @@ saveContractBtn.addEventListener(
 
                 allContracts = allContracts.map(item =>
                     item.id === savedId
-                        ? {...item,...data}
+                        ? {...item,...data,...reviewPatch}
                         : item
                 );
 
@@ -6192,6 +6326,7 @@ resetColumnsBtn.addEventListener(
 clearFiltersBtn.addEventListener(
     "click",
     () => {
+        document.getElementById("contractReviewFilter").value="";
         Object.keys(contractValueFilters).forEach(
             key => delete contractValueFilters[key]
         );
@@ -6452,6 +6587,7 @@ const UI_TEXT = {
 };
 
 function applyLanguage(){
+    updateContractReviewLabels();
     const L=UI_TEXT[currentLanguage] || UI_TEXT.vi;
     document.documentElement.lang=currentLanguage;
     document.querySelector(".header h1").textContent=L.title;
@@ -6597,6 +6733,7 @@ function resetSessionData(){
     mepPaymentsLoaded = false;
     mepPaymentsLoading = false;
     authUserBox.hidden = true;
+    updateContractReviewLabels();
 }
 
 async function authorizeAdmin(user){
@@ -6633,6 +6770,7 @@ async function authorizeAdmin(user){
     authOverlay.hidden = true;
 
     await loadContracts();
+    if(new URLSearchParams(location.search).get("review")==="pending")showPendingContractReviews();
 }
 
 authForm.addEventListener("submit",async event => {

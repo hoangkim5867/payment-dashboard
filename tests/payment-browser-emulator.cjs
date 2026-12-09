@@ -37,6 +37,7 @@ const server=http.createServer((req,res)=>{
   project:'TEST PROJECT',contractNo:'TEST-PR11-MEP-SUPL-001',company:'SYNTHETIC COMPANY',
   bankAccount:'12345678',contractName:'Synthetic test contract',costType:'材料款',contractType:'材料款',status:'Active'
  });
+ await db.doc('contracts/pr11-test-prefix').set({project:'TEST PROJECT',contractNo:'CSCECVN-S.E.A-TEST-MEP-LAB-001',company:'SYNTHETIC COMPANY',bankAccount:'12345678',contractName:'Synthetic prefix fixture',costType:'劳务款',contractType:'劳务-001',status:'Active'});
  await new Promise(resolve=>server.listen(4178,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,...(process.env.PAYMENT_TEST_BROWSER_CHANNEL?{channel:process.env.PAYMENT_TEST_BROWSER_CHANNEL}:{})});
  try{
@@ -85,6 +86,68 @@ const server=http.createServer((req,res)=>{
    assert.equal(row.amount,15203);
    assert.equal(row.company,'SYNTHETIC COMPANY');
    for(const key of ['duplicateKeyV1','mepLookupV1','paymentLookupSchemaV1'])assert.equal(row[key],undefined);
+   // New contract UI: actual desktop/mobile DOM, supplier options, no redundant checkbox,
+   // cancellation is side-effect free and existing-contract selection works afterwards.
+   const freshContract='TEST-PR11-'+ipc+'-MEP-SUPL-042';
+   await page.locator('#addPaymentBtn').click();
+   await page.locator('#paymentModal.show').waitFor();
+   await page.locator('#formPerson').fill('Synthetic Test User');
+   await page.locator('#formProject').selectOption('TEST PROJECT');
+   await page.locator('#newPaymentContractToggle').click();
+   await page.locator('#newPaymentContractPanel').waitFor({state:'visible'});
+   // Responsive layout: new contract panel occupies the whole parent grid,
+   // rather than expanding just the contract-number column.
+   const checkNewContractLayout=()=>page.locator('#newPaymentContractPanel').evaluate(el=>{
+    const box=el.getBoundingClientRect(),parent=el.parentElement;
+    const bounds=parent.getBoundingClientRect(),style=getComputedStyle(parent);
+    const usable=bounds.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth);
+    const field=id=>document.getElementById('newPaymentContract'+id).getBoundingClientRect();
+    return {fullWidth:Math.abs(box.width-usable)<3,columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,
+     companyBankSameRow:Math.abs(field('Company').top-field('Bank').top)<3,
+     noOverflow:el.scrollWidth<=el.clientWidth+1};
+   });
+   const wideLayout=await checkNewContractLayout();
+   assert(wideLayout.fullWidth&&wideLayout.columns===2&&wideLayout.companyBankSameRow&&wideLayout.noOverflow,JSON.stringify(wideLayout));
+   await page.setViewportSize({width:390,height:844});
+   const narrowLayout=await checkNewContractLayout();
+   assert(narrowLayout.fullWidth&&narrowLayout.columns===1&&!narrowLayout.companyBankSameRow&&narrowLayout.noOverflow,JSON.stringify(narrowLayout));
+   await page.setViewportSize({width:1440,height:960});
+   assert.equal(await page.locator('#formIPC').inputValue(),'01');
+   assert.equal(await page.locator('#newPaymentContractNo').inputValue(),'CSCECVN-S.E.A-TEST-MEP-');
+   await page.locator('#newPaymentContractNo').fill(freshContract);
+   await page.locator('#newPaymentContractCompany').fill('SYNTHETIC COMPANY');
+   await page.locator('#newPaymentContractName').fill('Synthetic new contract');
+   await page.locator('#newPaymentContractCost').selectOption('材料款');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'材料-042');
+   assert.equal(await page.locator('#newPaymentContractType').isEditable(),true);
+   assert.equal(await page.locator('#newPaymentContractCost option').count(),10);
+   await page.locator('#newPaymentContractCost').selectOption('设计费');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'设计-042');
+   await page.locator('#newPaymentContractCost').selectOption('机械款');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'机械-042');
+   await page.locator('#newPaymentContractCost').selectOption('租赁费');
+   await page.locator('#newPaymentContractName').fill('租赁办公室集装箱');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'临建费-042');
+   await page.locator('#newPaymentContractType').fill('自定义-042');
+   await page.locator('#newPaymentContractName').fill('租赁办公室集装箱 test');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'自定义-042');
+   await page.locator('#newPaymentContractCost').selectOption('其他 / 待分类');
+   assert.equal(await page.locator('#newPaymentContractType').inputValue(),'');
+   await page.locator('#newPaymentContractCost').selectOption('材料款');
+   assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'12345678');
+   assert.equal(await page.locator('#newPaymentContractChecked').count(),0);
+   await page.locator('#newPaymentContractBank').fill('11111111');
+   assert.equal(await page.locator('#newPaymentContractBank').inputValue(),'11111111');
+   await page.locator('#cancelBtn').click();
+   await page.locator('#paymentModal.show').waitFor({state:'hidden'});
+   assert.equal((await db.collection('contracts').where('contractNo','==',freshContract).get()).size,0);
+   assert.equal((await db.collection('payments').where('contractNo','==',freshContract).get()).size,0);
+   await page.locator('#addPaymentBtn').click();
+   await page.locator('#paymentModal.show').waitFor();
+   await page.locator('#formProject').selectOption('TEST PROJECT');
+   assert.equal(await page.locator('#newPaymentContractPanel').isVisible(),false);
+   assert.equal(await page.locator('#formContractNo').isVisible(),true);
+   await page.locator('#cancelBtn').click();
    const excelIpc=ipc+'9';
    const clipboard='Project\tContract No\tIPC No\tAmount\tCompany\tContract Name\nTEST PROJECT\tTEST-PR11-MEP-SUPL-001\t'+excelIpc+'\t500\tSYNTHETIC COMPANY\tSynthetic test contract';
    async function preview(){
@@ -116,7 +179,10 @@ const server=http.createServer((req,res)=>{
     const snap=await sdk.getDocsFromServer(sdk.collection(browserDb,'payments'));
     return snap.docs.some(d=>String(d.data().ipcNo||'').endsWith(suffix));
    },excelIpc,{timeout:30000});
+   // Wait for the import commit acknowledgement before independent Admin readback.
+   await page.locator('#closePasteExcelModal').waitFor({state:'hidden',timeout:30000});
    const imported=await readImported();assert.equal(imported.length,1);assert.equal(imported[0].data().amount,500);
+   assert.equal(imported[0].data().contractId,'pr11-test-contract');
    for(const key of ['duplicateKeyV1','mepLookupV1','paymentLookupSchemaV1'])assert.equal(imported[0].data()[key],undefined);
    await page.locator('#closePasteExcelModal').waitFor({state:'hidden',timeout:30000});
    await preview();
@@ -135,6 +201,61 @@ const server=http.createServer((req,res)=>{
     return !snap.docs.some(d=>String(d.data().ipcNo||'').endsWith(suffix));
    },excelIpc,{timeout:30000});
    assert.equal((await readImported()).length,0);
+   }
+   // Reproduce a legacy post-save import failure: Payment exists without a Master.
+   const orphanId='legacy-orphan-'+caseIndex+'-'+runId;
+   const orphanNo='RECOVERY-'+runId+'-LAB-'+(100+caseIndex);
+   const orphan={...row,contractId:'',contractNo:orphanNo,contractKey:'test project||'+orphanNo.toLowerCase(),contractName:'Synthetic missing master',company:'SYNTHETIC RECOVERY COMPANY',bankAccount:'987654321',costType:'劳务款',contractType:'劳务-'+(100+caseIndex),amount:147162947,ipcNo:'IPC001',source:'excel-paste',deleted:false,contractDigitsV2:orphanNo.replace(/\D/g,'')};
+   await db.doc('payments/'+orphanId).set(orphan);
+   await page.locator('.edit-btn[data-id="'+orphanId+'"]').waitFor({state:'visible',timeout:30000});
+   await page.locator('.edit-btn[data-id="'+orphanId+'"]').click();
+   await page.locator('#paymentModal.show').waitFor();
+   assert.equal(await page.locator('#formContractNo').inputValue(),orphanNo);
+   assert(await page.locator('#contractInfo').isVisible(),'Saved Payment details must remain visible');
+   assert(await page.locator('#missingEditMasterWarning').isVisible());
+   if(role==='admin'){
+    await page.locator('#repairPaymentContractBtn').click();
+    await page.locator('#repairPaymentContractBtn').waitFor({state:'hidden',timeout:30000});
+    const masters=await db.collection('contracts').where('contractNo','==',orphanNo).get();
+    assert.equal(masters.size,1);assert.equal(masters.docs[0].data().contractReviewPending,true);
+    assert.equal((await db.doc('payments/'+orphanId).get()).data().amount,147162947);
+    assert.equal((await db.collection('payments').where('contractNo','==',orphanNo).get()).size,1);
+    await page.locator('#savePaymentBtn').click();
+    await page.locator('#paymentModal.show').waitFor({state:'hidden',timeout:30000});
+    const saved=(await db.doc('payments/'+orphanId).get()).data();
+    assert.equal(saved.contractId,masters.docs[0].id);
+    assert.equal(saved.amount,147162947);
+    assert.equal((await db.collection('payments').where('contractNo','==',orphanNo).get()).size,1);
+   }else{
+    assert.equal(await page.locator('#repairPaymentContractBtn').isVisible(),false);
+    await page.locator('#cancelBtn').click();
+    assert.equal((await db.collection('contracts').where('contractNo','==',orphanNo).get()).size,0);
+   }
+   // Master existed when Payment loaded its cache, then disappeared on the server.
+   // An Admin must still get the on-demand check even if the cached row matches.
+   if(role==='admin'){
+    const cachedNo='CSCECVN-S.E.A-TEST-MEP-SUPL-'+(770+caseIndex);
+    const cachedId='cached-master-'+runId+'-'+caseIndex;
+    const cachedPaymentId='cached-payment-'+runId+'-'+caseIndex;
+    const cachedPayment={...orphan,contractNo:cachedNo,contractId:cachedId,contractKey:'test project||'+cachedNo.toLowerCase(),contractDigitsV2:cachedNo.replace(/\D/g,''),contractType:'材料-'+(770+caseIndex),costType:'材料款'};
+    const {project,contractNo,company,bankAccount,contractName,costType,contractType}=cachedPayment;
+    await db.doc('contracts/'+cachedId).set({project,contractNo,company,bankAccount,contractName,costType,contractType,status:'Active'});
+    await db.doc('payments/'+cachedPaymentId).set(cachedPayment);
+    // A reload establishes the stale local Master before the server deletion.
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('.edit-btn[data-id="'+cachedPaymentId+'"]').waitFor({state:'visible',timeout:30000});
+    await page.locator('.edit-btn[data-id="'+cachedPaymentId+'"]').click();
+    await page.locator('#paymentModal.show').waitFor();
+    assert.equal(await page.locator('#formContractNo').inputValue(),cachedNo);
+    assert(await page.locator('#repairPaymentContractBtn').isVisible(),'Admin check must be available even when Master is cached');
+    await db.doc('contracts/'+cachedId).delete();
+    await page.locator('#repairPaymentContractBtn').click();
+    await page.locator('#repairPaymentContractBtn').waitFor({state:'hidden',timeout:30000});
+    const restored=await db.collection('contracts').where('contractNo','==',cachedNo).get();
+    assert.equal(restored.size,1);
+    assert.equal(restored.docs[0].data().contractReviewPending,true);
+    assert.equal((await db.doc('payments/'+cachedPaymentId).get()).data().amount,cachedPayment.amount);
+    await page.locator('#cancelBtn').click();
    }
    assert.deepEqual(blocked,[],'Test tried connecting to production backend');
    assert.deepEqual(errors,[],'Browser JavaScript error');

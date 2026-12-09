@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runManualMonthlySync} from '../site/assets/js/cash-sync-monthly-manual-runner.mjs';
+import {runManualMonthlySync,formatMonthlySyncApproval} from '../site/assets/js/cash-sync-monthly-manual-runner.mjs';
 const MONTH='2026-10',sha='a'.repeat(64);
 function make(project,opts={}){
  const values=['2026-10-03','公司','合同','内容','IPC','劳务款',0,200,0,0,0,0,0];
@@ -267,4 +267,28 @@ test('paced monthly runner preserves per-project order with a small inter-reques
    ['preview','CN8-2'],['commit','CN8-2'],
    ['preview','CR5-1B'],['commit','CR5-1B']]);
  assert.equal(result.summary.verified,2);
+});
+
+test('approval shows business fields and unchanged amount for a cross-month date correction',()=>{
+ const project='CN8-2',id=project+':expense:pay_synthetic';
+ const amounts=[0,88165859,0,0,0,0,0,0];
+ const review={readyProjects:[project],corrections:[{project,id,
+   before:{date:'2026-11-27',amounts},after:{date:'2026-12-02',amounts}}]};
+ const source={id,values:['2026-12-02','CÔNG TY TNHH TAD','CN8-2-MEP-LAB-001','Contract','IPC001','劳务款',...amounts]};
+ const msg=formatMonthlySyncApproval({month:'2026-12',review,targets:[{project,source:[source]}]});
+ for(const expected of ['Dự án: CN8-2','Đơn vị: CÔNG TY TNHH TAD','Hợp đồng: CN8-2-MEP-LAB-001','IPC: IPC001',
+   'Số tiền chi: 88.165.859 đ','Ngày: 27/11/2026 → 02/12/2026','giữ nguyên sổ gốc'])assert.ok(msg.includes(expected),expected);
+ assert.ok(!msg.includes(id));
+});
+test('approval displays changed totals and category changes, and never borrows identity from another project',()=>{
+ const c={project:'A',id:'expense:pay_a',before:{date:'2026-11-01',amounts:[0,100,0,0,0,0,0,0]},
+   after:{date:'2026-11-01',amounts:[0,0,150,0,0,0,0,0]}};
+ const review={readyProjects:['A'],corrections:[c]};
+ const msg=formatMonthlySyncApproval({month:'2026-11',review,targets:[{project:'B',source:[{id:c.id,values:['2026-11-01','Wrong vendor']}]}]});
+ assert.ok(msg.includes('Số tiền chi: 100 đ → 150 đ'));
+ assert.ok(msg.includes('Thầu phụ: 100 đ → 0 đ'));
+ assert.ok(msg.includes('Vật tư: 0 đ → 150 đ'));
+ assert.ok(msg.includes('Mã tham chiếu: '+c.id));
+ assert.ok(!msg.includes('Wrong vendor'));
+ assert.ok(!formatMonthlySyncApproval({month:'2026-11',review:{readyProjects:['A'],corrections:[]}}).includes('ĐIỀU CHỈNH'));
 });

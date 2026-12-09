@@ -24,17 +24,11 @@ function buildSite({source,output,target,stagingConfig,enableIndexQueries=false}
  for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.html'))){const file=path.join(out,name);let text=fs.readFileSync(file,'utf8');const pattern=/const firebaseConfig\s*=\s*\{[\s\S]*?\};/g;
  text=text.replace(pattern,original=>{configs++;return target==='staging'?'const firebaseConfig='+JSON.stringify(stagingConfig)+';':original});
  if(name==='cash-control.html'){
-   // Cash Control Excel (and its Google monthly source projection) use one
-   // classification. Design service fees are direct project costs, never
-   // 其他应付款. Do not alter the stored Payment or Cash Control document.
-   const design=require('../server/cash-sync-design-fee.cjs').DESIGN;
-   const marker="    if(source==='history_cash') return 'taxDeposit';";
-   if(!text.includes(marker))throw Error('Cash Control design-bucket anchor moved');
-   text=text.replace(marker,
-     "    if(new RegExp("+JSON.stringify(design.source)+","+
-     JSON.stringify(design.flags)+").test(["+
-     "txn.category,txn.description,txn.contractName,txn.contractType,"+
-     "txn.costType].join(' ')))return 'otherDirect';\n"+marker);
+   // A single classification policy in the source and server. No build-time
+   // replacement can override the explicit category precedence.
+   const shared=require('../server/cash-cost-classifier.cjs');
+   for(const fn of [shared.paymentAutoClassification,shared.paymentCostCategory,shared.excelProjectCostBucket])
+     if(!text.includes(fn.toString()))throw Error('Cash cost classifier differs between browser and server: '+fn.name);
  }
  if(target==='production'&&name==='cash-control.html'){
    // PHU HUNG uses its ALREADY ACTIVATED original-live pipeline:
@@ -733,9 +727,10 @@ document.getElementById("ccSyncNextProjectReadOnly")
      '<details id="ccSyncMonthSourceAdvanced" style="margin-top:8px;border:1px solid #dbe4f0;border-radius:8px;padding:8px 12px;background:#fff"><summary style="cursor:pointer;font-size:12px;color:#596478">Tải gói nguồn JSON · chỉ khi cần xử lý kỹ thuật</summary>'+rawBridgeOpen);
    text=text.replace(rawBridgeTail,"</span>\n          </div>\n          </details>\n          <p id=\"ccSyncBatchStatus\"");
 
-   const directOld0="            '? Chỉ cập nhật tab kỹ thuật, không sửa sổ gốc.');";
-   if(!text.includes(directOld0))throw Error('Direct Google sync/pilot anchor 0 moved');
-   text=text.replace(directOld0,"            '? Chỉ thêm giao dịch mới vào tab dự án; bảo toàn sổ lịch sử gốc.');");
+   // The shared approval formatter includes both new postings and reviewed
+   // corrections; do not replace it with the obsolete append-only prompt.
+   if(!text.includes('return confirm(formatMonthlySyncApproval({month,review,targets}));'))
+     throw Error('Shared monthly Google approval callback missing');
    const directOld1="        'đ. Không phát sinh ghi Google. Nguồn Firestore chỉ được làm mới khi Admin bấm.');\n      return;";
    if(!text.includes(directOld1))throw Error('Direct Google sync/pilot anchor 1 moved');
    text=text.replace(directOld1,"        'đ. Không phát sinh ghi Google. Nguồn Firestore chỉ được làm mới khi Admin bấm.');\n      return {mode:'unchanged',summary:sum};");
@@ -828,9 +823,9 @@ document.getElementById("ccSyncNextProjectReadOnly")
    const oneApprovalBefore2="          const pilot=await ccGoogleSyncRunOriginalManually();";
    if(!text.includes(oneApprovalBefore2))throw Error('Single Admin confirmation anchor 2 moved');
    text=text.replace(oneApprovalBefore2,"          const pilot=await ccGoogleSyncRunOriginalManually({preApprovedByBatch:\n            result.mode==='BATCH_ATTEMPTED'&&result.approved===true});");
-   const oneApprovalBefore3="          return confirm('Đồng bộ '+review.readyProjects.length+\n            ' dự án đã được máy chủ cấp phép tháng '+month+";
-   if(!text.includes(oneApprovalBefore3))throw Error('Single Admin confirmation anchor 3 moved');
-   // Shared Admin panel replaces this confirmation with old/new correction details.
+   if(!text.includes('return confirm(formatMonthlySyncApproval({month,review,targets}));'))
+     throw Error('Single Admin shared confirmation missing');
+   // The shared formatter displays old/new correction details.
 
 
    // and a single Cash Control month JSON. Legacy technical tools remain

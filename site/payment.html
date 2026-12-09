@@ -1452,6 +1452,38 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 }
 </style>
 
+<style id="new-payment-contract-layout">
+#newPaymentContractPanel {
+    grid-column:1 / -1;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px 14px;
+    min-width:0;
+    padding:12px;
+    border:1px solid var(--theme-border,#ccd5e0);
+    border-radius:8px;
+}
+#newPaymentContractPanel > label {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:0;
+    margin:0;
+}
+#newPaymentContractPanel > .new-contract-wide,
+#newPaymentContractHint {grid-column:1 / -1;}
+#newPaymentContractPanel input,
+#newPaymentContractPanel select {min-width:0;max-width:100%;box-sizing:border-box;}
+#newPaymentContractHint {
+    font-size:12px;
+    color:var(--theme-text,#8a5300);
+    white-space:pre-line;
+}
+#newPaymentContractHint:empty {display:none;}
+@media (max-width:640px) {
+    #newPaymentContractPanel {grid-template-columns:minmax(0,1fr);gap:8px;padding:10px;}
+}
+</style>
+
 </head>
 
 
@@ -1606,6 +1638,8 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
 
+        <button id="paymentContractReviewNotice" type="button" class="btn-gray" hidden style="display:none!important;margin:0;font-size:12px;max-width:100%;white-space:normal" aria-live="polite"></button>
+
         <button
             class="btn-batch"
             id="batchPaymentBtn"
@@ -1668,7 +1702,9 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
                 <button type="button" data-tools-action="recycle">🗑 Thùng rác</button>
                 <button type="button" data-tools-action="activity">🧾 Lịch sử thao tác</button>
                 <div class="tools-menu-section-title" id="adminPaymentToolsLabel" style="display:none;">Admin · Payment</div>
+                <button type="button" data-tools-action="contract-review" id="toolsContractReviewErrorBtn" hidden style="display:none!important;"></button>
                 <button type="button" data-tools-action="bulk-unc" id="toolsBulkUncBtn" style="display:none;">📎 Up UNC hàng loạt</button>
+                <button type="button" data-tools-action="ipc-bulk" id="toolsPaymentIpcBulkBtn" style="display:none;">📁 Quét & gắn hồ sơ IPC hàng loạt</button>
                 <button type="button" data-tools-action="archive-month" id="toolsArchiveMonthBtn" style="display:none;">🗃 Đưa mục đã chọn vào Kho chứng từ</button>
                 <button type="button" data-tools-action="carry-payment" id="toolsCarryPaymentBtn" style="display:none;">→ Chuyển các dòng đã chọn sang tháng sau</button>
                 <button type="button" data-tools-action="repair-carry-progress" id="toolsRepairCarryProgressBtn" style="display:none;">↺ Khôi phục tiến trình dòng chuyển tháng</button>
@@ -2560,6 +2596,9 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 </option>
 
 </select>
+<button type="button" id="newPaymentContractToggle" class="btn-gray" style="margin-top:6px;width:100%" data-nc="toggle">+ Hợp đồng mới</button>
+<small id="missingEditMasterWarning" hidden style="color:#a65f15;margin-top:5px"></small>
+<button type="button" id="repairPaymentContractBtn" class="btn-gray" hidden style="margin-top:6px;width:100%">Bổ sung vào Contract Master</button>
 
 </div>
 
@@ -2594,6 +2633,18 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 
 </div>
 
+
+<div id="newPaymentContractPanel" class="form-group full" hidden style="display:none">
+    <label class="new-contract-wide"><span data-nc="number">Số hợp đồng *</span><input id="newPaymentContractNo" maxlength="200" autocomplete="off"></label>
+    <label><span data-nc="company">Tên công ty *</span><input id="newPaymentContractCompany" list="newPaymentContractCompanies" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractCompanies"></datalist>
+    <label><span data-nc="bank">Số tài khoản</span><input id="newPaymentContractBank" list="newPaymentContractBanks" maxlength="500" autocomplete="off"></label>
+    <datalist id="newPaymentContractBanks"></datalist>
+    <label class="new-contract-wide"><span data-nc="name">Nội dung hợp đồng *</span><input id="newPaymentContractName" maxlength="2000"></label>
+    <label><span data-nc="cost">Loại chi phí *</span><select id="newPaymentContractCost"></select></label>
+    <label><span data-nc="type">Loại hợp đồng *</span><input id="newPaymentContractType" maxlength="200" autocomplete="off"></label>
+    <div id="newPaymentContractHint" aria-live="polite"></div>
+</div>
 
 <!-- =====================================================
      AMOUNT
@@ -4046,12 +4097,20 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
+import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
+import {createPaymentHoneyTetPreview} from "./assets/js/payment-honey-tet-preview-2027.mjs?v=20261209-honey-footer-clean";
+import {createPaymentRedVintagePreview} from "./assets/js/payment-red-vintage-tet-2027.mjs?v=20261209-compact-options";
+import {createPaymentPastelTetPreview} from "./assets/js/payment-pastel-tet-preview-2027.mjs?v=20261209-compact-options";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
 const noelTreePreview=createNoelTreePreview();
-import {buildBankOnlyPaymentPatch} from "./assets/js/payment-bank-only-edit.mjs";
+const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>{paymentRedVintagePreview.stop(false);paymentPastelPreview.stop(false);clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentRedVintagePreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
+const paymentRedVintagePreview=createPaymentRedVintagePreview({isAdmin:()=>isAdmin(),stopOthers:()=>{paymentPastelPreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
+import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,sortHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-excel3";
 
 import {
     initializeApp
@@ -4081,6 +4140,7 @@ import {
     collection,
     addDoc,
     getDocs,
+    getDocsFromServer,
     getCountFromServer,
     getDoc,
     getDocFromServer,
@@ -4208,6 +4268,8 @@ const staffDirectoryConfigRef =
 let allContracts = [];
 
 let contractsLoaded = false;
+let paymentReviewSessionUid = "", paymentReviewCount = null, paymentReviewError = false, paymentReviewGeneration = 0;
+let paymentReviewRequest = null, contractsReviewCacheUid = "";
 
 let contractsLoadPromise = null;
 
@@ -4231,8 +4293,37 @@ let vendorsLoadPromise = null;
 let currentPaymentEntryType = "contract";
 
 let editingId = null;
+let editMasterPaymentSnapshot = null;
+let mepBankEditFormBaseline = null;
+let editMasterVerifiedKey = "";
 let editingUpdatedAtAtOpen = null;
 let selectedPaymentIds = new Set();
+let paymentHighlightFilter = "";
+let paymentHighlightColumnIndex = null;
+let paymentHighlightSort = "";
+let paymentHighlightSortColumnIndex = null;
+let paymentHighlightUI = null;
+function getHighlightViewPayments(skipIndex=null){return filterHighlight(getFilteredPayments(skipIndex),paymentHighlightFilter);}
+function resetPaymentHighlightFilter(){paymentHighlightFilter="";paymentHighlightColumnIndex=null;paymentHighlightSort="";paymentHighlightSortColumnIndex=null;paymentHighlightUI?.reset();}
+function getSelectedHighlightPayments(){return getHighlightViewPayments().filter(item=>selectedPaymentIds.has(item.id)&&canSelectPaymentRow(item));}
+async function savePaymentHighlights(rows,color){
+    if(!isAdmin())throw Error(t("adminOnly"));
+    const uid=currentAuthUser?.uid,scope=activePaymentsScopeKey;
+    const safe=normalizeHighlight(color);if(color&&!safe)throw Error("Invalid highlight color");
+    const visible=new Map(getHighlightViewPayments().filter(canSelectPaymentRow).map(item=>[item.id,item]));
+    const changes=[...new Set(rows.map(item=>item.id))].map(id=>visible.get(id)).filter(item=>item&&normalizeHighlight(item[HIGHLIGHT_FIELD])!==safe);
+    let done=0;
+    try{
+        for(let i=0;i<changes.length;i+=400){
+            if(!isAdmin()||currentAuthUser?.uid!==uid||activePaymentsScopeKey!==scope)throw Error("Session or month changed");
+            const chunk=changes.slice(i,i+400),batch=writeBatch(db);
+            // Index-neutral write: do not touch updatedAt, amount, plan or workflow fields.
+            for(const item of chunk)batch.update(doc(db,"payments",item.id),{[HIGHLIGHT_FIELD]:safe});
+            await batch.commit();done+=chunk.length;
+        }
+        if(currentAuthUser?.uid===uid&&activePaymentsScopeKey===scope){selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();}
+    }catch(error){throw Error(`${done}/${changes.length}: ${error.message||error}`);}
+}
 
 const HIDDEN_PAYMENT_ROWS_KEY = "paymentPlanHiddenRowsV1";
 let hiddenPaymentIds = new Set(JSON.parse(localStorage.getItem(HIDDEN_PAYMENT_ROWS_KEY) || "[]"));
@@ -4442,6 +4533,7 @@ function clearPaymentNoel(){
  paymentNoelLanguageHandler=paymentNoelOutsideHandler=paymentNoelEscapeHandler=null;
 }
 function syncPaymentChaletTheme(){
+ if(paymentHoneyPreview.isActive()||paymentPastelPreview.isActive()||paymentRedVintagePreview.isActive())return;
  if(!canUsePaymentChaletTheme()){clearPaymentNoel();return;}
  if(document.getElementById("paymentChaletToggle"))return;
  const target=document.getElementById("themePickerWrap");
@@ -5364,6 +5456,8 @@ function setStatusFilter(select, labelKey){
 }
 
 function applyLanguage(){
+    renderPaymentContractReviewNotice();
+    ncRefreshLanguage();
     const langMap={en:'en',zh:'zh-CN',vi:'vi'};
     
     
@@ -7035,7 +7129,7 @@ function refreshContractIPCPreview(){
     if(!digits){
         ipcPreview.textContent =
             isVntSecurityIpcContract(
-                formContractNo?.value || ""
+                ncContractNo()
             )
                 ? "MEP—"
                 : "IPC—";
@@ -7044,7 +7138,7 @@ function refreshContractIPCPreview(){
 
     ipcPreview.textContent =
         formatContractIPC(
-            formContractNo?.value || "",
+            ncContractNo(),
             digits
         );
 }
@@ -7299,6 +7393,88 @@ function matchProcessFilter(
    LOAD CONTRACTS
 ===================================================== */
 
+function renderPaymentContractReviewNotice(){
+    const button=document.getElementById("paymentContractReviewNotice");
+    const fallback=document.getElementById("toolsContractReviewErrorBtn");
+    if(!button)return;
+    const allowed=isAdmin()&&!!currentAuthUser?.uid&&paymentReviewSessionUid===currentAuthUser.uid;
+    const visible=allowed&&Number.isInteger(paymentReviewCount)&&paymentReviewCount>0;
+    const labels=currentLanguage==="zh"?["合同待核对","无法获取待核对数量 · 打开合同清单"]:currentLanguage==="en"?["Contracts pending review","Review count unavailable · Open contracts"]:["Hợp đồng chờ kiểm tra","Chưa lấy được số hợp đồng chờ kiểm tra · Mở danh sách"];
+    button.hidden=!visible;
+    button.style.setProperty("display",visible?"inline-flex":"none","important");
+    button.textContent=visible?labels[0]+" ("+paymentReviewCount+") ›":"";
+    for(const [prop,value] of [["color","#92400e"],["background","#fff4dc"],["border-color","#e7bd76"]]){
+        if(visible)button.style.setProperty(prop,value,"important");
+        else button.style.removeProperty(prop);
+    }
+    if(fallback){
+        const unavailable=allowed&&paymentReviewError;
+        fallback.hidden=!unavailable;
+        fallback.style.setProperty("display",unavailable?"block":"none","important");
+        fallback.textContent=unavailable?labels[1]:"";
+    }
+}
+function resetPaymentContractReviewSession(uid){
+    paymentReviewGeneration++;
+    paymentReviewSessionUid=uid||"";
+    paymentReviewCount=null;
+    paymentReviewError=false;
+    paymentReviewRequest=null;
+    contractsReviewCacheUid="";
+    renderPaymentContractReviewNotice();
+}
+function updatePaymentReviewFromContractCache(){
+    if(!isAdmin()||paymentReviewSessionUid!==currentAuthUser?.uid||contractsReviewCacheUid!==currentAuthUser.uid)return;
+    paymentReviewGeneration++;
+    paymentReviewCount=countPendingContracts(allContracts);
+    paymentReviewError=false;
+    renderPaymentContractReviewNotice();
+}
+async function refreshPaymentContractReviewNotice(){
+    if(!isAdmin()||paymentReviewSessionUid!==currentAuthUser?.uid)return;
+    if(contractsLoaded&&contractsReviewCacheUid===currentAuthUser.uid){
+        updatePaymentReviewFromContractCache();return;
+    }
+    if(paymentReviewRequest)return paymentReviewRequest;
+    const uid=currentAuthUser.uid,generation=++paymentReviewGeneration;
+    const stillCurrent=()=>isAdmin()&&currentAuthUser?.uid===uid&&paymentReviewSessionUid===uid&&generation===paymentReviewGeneration;
+    // Fast aggregate only after Admin has verified the migration under strict Rules.
+    // Otherwise keep the exact legacy source scan. No Staff reads, polling or listeners.
+    const request=(async()=>{
+        try{
+            let ready=false;
+            try{
+                const marker=await getDocFromServer(doc(db,"systemConfig",CONTRACT_REVIEW_INDEX_MARKER));
+                ready=marker.exists()&&contractReviewIndexReady(marker.data());
+            }catch(error){console.warn("Review index marker unavailable; using exact scan",error);}
+            if(!stillCurrent())return;
+            if(ready){
+                const aggregate=await getCountFromServer(query(contractsRef,where("contractReviewPending","==",true)));
+                if(!stillCurrent())return;
+                paymentReviewCount=aggregate.data().count;
+                if(!Number.isSafeInteger(paymentReviewCount)||paymentReviewCount<0)throw Error("Invalid contract review count");
+            }else{
+                const snapshot=await getDocsFromServer(query(contractsRef,where("source","==","payment_excel_paste")));
+                if(!stillCurrent())return;
+                const rows=[];snapshot.forEach(doc=>rows.push({...doc.data(),id:doc.id}));
+                paymentReviewCount=countPendingContracts(rows);
+            }
+            paymentReviewError=false;
+        }catch(error){
+            if(!stillCurrent())return;
+            paymentReviewCount=null;
+            paymentReviewError=true;
+            console.warn("Contract review notification unavailable",error);
+        }
+        if(stillCurrent())renderPaymentContractReviewNotice();
+    })();
+    paymentReviewRequest=request;
+    try{await request;}finally{if(paymentReviewRequest===request)paymentReviewRequest=null;}
+}
+document.getElementById("paymentContractReviewNotice").addEventListener("click",()=>{
+    if(isAdmin())location.assign("contract-master.html?review=pending");
+});
+
 async function loadContracts({force = false} = {}){
 
     if(contractsLoaded && !force){
@@ -7309,6 +7485,7 @@ async function loadContracts({force = false} = {}){
         return contractsLoadPromise;
     }
 
+    const contractCacheOwner=currentAuthUser?.uid;
     contractsLoadPromise = (async () => {
 
         try{
@@ -7364,6 +7541,13 @@ async function loadContracts({force = false} = {}){
 
 
             contractsLoaded = true;
+            contractsReviewCacheUid=snapshot.metadata?.fromCache===true?"":(contractCacheOwner||"");
+            updatePaymentReviewFromContractCache();
+            if(force&&snapshot.metadata?.fromCache===true&&isAdmin()&&paymentReviewSessionUid===currentAuthUser?.uid){
+                // A stale offline snapshot must not establish a verified zero.
+                paymentReviewGeneration++;
+                paymentReviewCount=null;paymentReviewError=true;renderPaymentContractReviewNotice();
+            }
 
             updateProjectFilter();
 
@@ -7941,98 +8125,43 @@ function updatePaymentMonthFilters(){
         .reverse();
 
 
-    /* Loading every payment document is intentionally Admin-only. */
-    paymentMonthFilter.innerHTML = isAdmin()
-        ? `
-            <option value="">
-                ${t("allMonths")}
-            </option>
-        `
-        : "";
-
-
-    actualPaymentMonthFilter.innerHTML = `
-        <option value="">
-            ${t("allMonths")}
-        </option>
-    `;
-
-
-    visibleMonths.forEach(
-        month => {
-
-            const option1 =
-                document.createElement(
-                    "option"
-                );
-
-            option1.value =
-                month;
-
-            option1.textContent =
-                month;
-
-            paymentMonthFilter.appendChild(
-                option1
+    /* Loading every payment document is intentionally Admin-only.
+       Do not rebuild unchanged native select options: an open picker can
+       otherwise close on an unrelated realtime update. */
+    const syncMonthOptions = (select, entries) => {
+        const same = select.options.length === entries.length &&
+            entries.every(([value,label],index) =>
+                select.options[index].value === value &&
+                select.options[index].textContent.trim() === label
             );
-
-
+        if(same) return false;
+        const fragment = document.createDocumentFragment();
+        for(const [value,label] of entries){
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            fragment.appendChild(option);
         }
-    );
+        select.replaceChildren(fragment);
+        return true;
+    };
+    const allMonthsLabel = String(t("allMonths")).trim();
+    syncMonthOptions(paymentMonthFilter, [
+        ...(isAdmin() ? [["",allMonthsLabel]] : []),
+        ...visibleMonths.map(month => [month,month])
+    ]);
+    syncMonthOptions(actualPaymentMonthFilter, [
+        ["",allMonthsLabel],
+        ...actualMonths.map(month => [month,month])
+    ]);
 
-
-    actualMonths.forEach(
-        month => {
-
-            const option =
-                document.createElement(
-                    "option"
-                );
-
-            option.value =
-                month;
-
-            option.textContent =
-                month;
-
-            actualPaymentMonthFilter.appendChild(
-                option
-            );
-        }
-    );
-
-
-    if(
-        visibleMonths.includes(
-            currentPlan
-        )
-    ){
-
-        paymentMonthFilter.value =
-            currentPlan;
-
-    }else if(isAdmin() && currentPlan === ""){
-
-        paymentMonthFilter.value = "";
-
-    }else{
-
-        /* Staff always stays on a bounded monthly query. */
-        paymentMonthFilter.value = CURRENT_MONTH;
-
-    }
-
-
-    if(
-        actualMonths.includes(
-            currentActual
-        )
-    ){
-
-        actualPaymentMonthFilter.value =
-            currentActual;
-
-    }
+    const nextPlan = visibleMonths.includes(currentPlan)
+        ? currentPlan
+        : (isAdmin() && currentPlan === "" ? "" : CURRENT_MONTH);
+    /* Staff always stays on a bounded monthly query. */
+    if(paymentMonthFilter.value !== nextPlan) paymentMonthFilter.value = nextPlan;
+    const nextActual = actualMonths.includes(currentActual) ? currentActual : "";
+    if(actualPaymentMonthFilter.value !== nextActual) actualPaymentMonthFilter.value = nextActual;
 
 }
 
@@ -8123,10 +8252,14 @@ function updateContractOptions(){
 
     formContractNo.disabled =
         !project;
+    ncEl("Toggle").disabled=!project;
+    ncEl("Toggle").hidden=Boolean(editingId);
+    ncEl("Toggle").style.display=editingId?"none":"";
 
 
     contractInfo.style.display =
         "none";
+    setMissingEditMasterUI(null);
 
 
     if(!project){
@@ -8134,17 +8267,12 @@ function updateContractOptions(){
     }
 
 
-    const contracts =
-        allContracts.filter(
-            item =>
-                normalize(
-                    item.project
-                ) ===
-                normalize(
-                    project
-                )
-        );
-
+    const contracts=allContracts.filter(item=>normalizeSmartProject(item.project)===normalizeSmartProject(project));
+    const saved=editingId?(editMasterPaymentSnapshot||allPayments.find(x=>String(x.id)===String(editingId))):null;
+    if(saved&&saved.paymentType!=="other"&&saved.contractNo&&normalizeSmartProject(saved.project)===normalizeSmartProject(project)&&!paymentMasterMatches(project,saved.contractNo,contracts).length){
+        const option=new Option(saved.contractNo,saved.contractNo);
+        formContractNo.add(option);
+    }
 
     contracts.forEach(
         item => {
@@ -8168,25 +8296,12 @@ function updateContractOptions(){
     );
 
 
-    if(
-        contracts.some(
-            item =>
-                normalize(
-                    item.contractNo
-                ) ===
-                normalize(
-                    current
-                )
-        )
-    ){
-
-        formContractNo.value =
-            current;
-
+    if(current){
+        const match=selectedPaymentMaster(project,current);
+        if(match)formContractNo.value=match.contractNo;
+        else if([...formContractNo.options].some(x=>x.value===current))formContractNo.value=current;
         updateContractInfo();
-
     }
-
 }
 
 
@@ -8207,6 +8322,7 @@ function updateContractInfo(){
         !project ||
         !contractNo
     ){
+        setMissingEditMasterUI(null);
 
         contractInfo.style.display =
             "none";
@@ -8216,34 +8332,12 @@ function updateContractInfo(){
     }
 
 
-    const contract =
-        allContracts.find(
-            item =>
-                normalize(
-                    item.project
-                ) ===
-                normalize(
-                    project
-                )
-                &&
-                normalize(
-                    item.contractNo
-                ) ===
-                normalize(
-                    contractNo
-                )
-        );
-
-
-    if(!contract){
-
-        contractInfo.style.display =
-            "none";
-
-        return;
-
-    }
-
+    const matches=paymentMasterMatches(project,contractNo);
+    const candidate=editSavedContract(project,contractNo);
+    const saved=matches.length===0?candidate:null;
+    setMissingEditMasterUI(saved,matches.length>1,candidate);
+    const contract=matches.length===1?matches[0]:saved;
+    if(!contract){contractInfo.style.display="none";return;}
 
     infoCompany.textContent =
         contract.company || "—";
@@ -8347,29 +8441,7 @@ function normalizeLoadedPaymentData(data){
 
 
 function sortAllPaymentsInPlace(){
-
-    allPayments.sort(
-        (a,b) => {
-
-            const monthA =
-                String(a.paymentMonth || "");
-
-            const monthB =
-                String(b.paymentMonth || "");
-
-            if(monthA !== monthB){
-                return monthB.localeCompare(monthA);
-            }
-
-            const dateA =
-                String(a.processPaymentDate || "");
-
-            const dateB =
-                String(b.processPaymentDate || "");
-
-            return dateB.localeCompare(dateA);
-        }
-    );
+    allPayments.sort(comparePaymentCreation);
 }
 
 
@@ -8595,6 +8667,7 @@ function startPaymentsRealtime(
     stopPaymentsRealtime();
 
     activePaymentsScopeKey = nextScopeKey;
+    resetPaymentHighlightFilter();
 
     const listenerGeneration =
         ++paymentsListenerGeneration;
@@ -9507,6 +9580,11 @@ function applyPaymentResultRoleUI(){
 
 
 function applyRoleUI(){
+    paymentHighlightUI?.sync();
+    paymentHoneyPreview.sync();
+    paymentPastelPreview.sync();
+    paymentRedVintagePreview.sync();
+    renderPaymentContractReviewNotice();
 
     const loggedIn =
         !!currentAuthUser &&
@@ -9621,7 +9699,7 @@ function applyRoleUI(){
                 : "none";
     }
 
-    [adminPaymentToolsLabel,toolsBulkUncBtn,toolsArchiveMonthBtn,toolsCarryPaymentBtn,toolsRepairCarryProgressBtn,toolsCancelPaymentBtn]
+    [adminPaymentToolsLabel,toolsBulkUncBtn,document.getElementById("toolsPaymentIpcBulkBtn"),toolsArchiveMonthBtn,toolsCarryPaymentBtn,toolsRepairCarryProgressBtn,toolsCancelPaymentBtn]
         .filter(Boolean)
         .forEach(element => {
             element.style.display = adminAccess ? "" : "none";
@@ -10789,7 +10867,9 @@ function activityActionLabel(action){
             CANCEL:"Hủy khoản thanh toán",
             PASSWORD_CHANGE:"Đổi mật khẩu",
             EXPORT_EXCEL:"Xuất Excel",
-            PLAN_REVIEW_COMMIT:"Chốt kế hoạch → Payment"
+            PLAN_REVIEW_COMMIT:"Chốt kế hoạch → Payment",
+            IMPORT_PARTIAL:"Import cần kiểm tra",
+            IMPORT_POST_SAVE_WARNING:"Đã import – Cần kiểm tra"
         },
         en:{
             ADD:"Add payment",
@@ -10802,7 +10882,9 @@ function activityActionLabel(action){
             CANCEL:"Cancel payment",
             PASSWORD_CHANGE:"Change password",
             EXPORT_EXCEL:"Export Excel",
-            PLAN_REVIEW_COMMIT:"Plan Review → Payment"
+            PLAN_REVIEW_COMMIT:"Plan Review → Payment",
+            IMPORT_PARTIAL:"Import needs review",
+            IMPORT_POST_SAVE_WARNING:"Imported – Needs review"
         },
         zh:{
             ADD:"新增付款",
@@ -10815,7 +10897,9 @@ function activityActionLabel(action){
             CANCEL:"取消付款",
             PASSWORD_CHANGE:"修改密码",
             EXPORT_EXCEL:"导出 Excel",
-            PLAN_REVIEW_COMMIT:"计划审核 → Payment"
+            PLAN_REVIEW_COMMIT:"计划审核 → Payment",
+            IMPORT_PARTIAL:"导入待核查",
+            IMPORT_POST_SAVE_WARNING:"已导入 – 待核查"
         }
     };
 
@@ -10856,6 +10940,24 @@ function activityFieldLabel(field){
 function activityDetailText(item){
     const detail = String(item?.detail || "").trim();
     if(!detail) return "";
+
+    const importAction = String(item?.action || "").toUpperCase();
+    if(["IMPORT_PARTIAL","IMPORT_POST_SAVE_WARNING"].includes(importAction)){
+        const saved = detail.match(/(?:^|;\s*)committed=(\d+)/)?.[1];
+        const total = detail.match(/(?:^|;\s*)total=(\d+)/)?.[1];
+        const stage = detail.match(/(?:^|;\s*)stage=([a-z_]+)/)?.[1];
+        const lang = ["vi","zh","en"].includes(currentLanguage) ? currentLanguage : "vi";
+        const stages = {
+            vi:{payment:"Lưu Payment",local:"Cập nhật trạng thái cục bộ",audit:"Ghi lịch sử",vendor:"Đồng bộ nhà cung cấp",contract:"Đồng bộ Contract Master",refresh:"Tải lại Payment",ui:"Cập nhật giao diện"},
+            en:{payment:"Save Payment",local:"Local status",audit:"Activity log",vendor:"Vendor sync",contract:"Contract Master sync",refresh:"Refresh Payment",ui:"Update interface"},
+            zh:{payment:"保存付款",local:"更新本地状态",audit:"记录操作日志",vendor:"同步供应商",contract:"同步合同台账",refresh:"刷新付款列表",ui:"更新界面"}
+        };
+        const count = saved == null ? "" : total == null ? saved : saved + "/" + total;
+        const step = stages[lang][stage];
+        if(lang==="zh") return (count ? "已保存 "+count+" 笔付款。" : "请核查付款。") + (step ? " 待核查："+step+"。" : " 请核查导入结果。");
+        if(lang==="en") return (count ? "Saved "+count+" payment rows." : "Check payment records.") + (step ? " Review: "+step+"." : " Verify import result.");
+        return (count ? "Đã lưu "+count+" hồ sơ thanh toán." : "Cần kiểm tra hồ sơ thanh toán.") + (step ? " Cần kiểm tra: "+step+"." : " Cần đối chiếu kết quả import.");
+    }
 
     if(String(item?.action || "").toUpperCase() === "PLAN_REVIEW_COMMIT"){
         try{
@@ -11155,15 +11257,16 @@ function activityLogRowsHTML(logs){
             const actionCode=String(item.action || "").toUpperCase();
             const isExcelExport = actionCode === "EXPORT_EXCEL";
             const isPlanReviewCommit = actionCode === "PLAN_REVIEW_COMMIT";
+            const isImportSummary = ["IMPORT_PARTIAL","IMPORT_POST_SAVE_WARNING"].includes(actionCode);
 
             return `
                 <div class="audit-row">
                     <div>${escapeHTML(safeTimestampText(item.createdAt))}</div>
                     <div class="audit-action">${escapeHTML(label || "")}</div>
                     <div>${escapeHTML(item.operator || "—")}</div>
-                    <div class="audit-detail">
+                    <div class="audit-detail"${isImportSummary ? ` title="${escapeHTML(item.detail || "")}"` : ""}>
                         ${
-                            (isExcelExport || isPlanReviewCommit)
+                            (isExcelExport || isPlanReviewCommit || isImportSummary)
                                 ? ""
                                 : `
                                     <strong>${escapeHTML(item.company || "")}</strong>
@@ -12920,6 +13023,11 @@ toolsMenu.addEventListener("click",async event=>{
     const action=button.dataset.toolsAction;
     toolsMenu.classList.remove("show");
 
+    if(action==="contract-review"){
+        if(isAdmin())location.assign("contract-master.html?review=pending");
+        return;
+    }
+
     if(action==="undo"){
         undoLastImportBtn.click();
         return;
@@ -13283,6 +13391,11 @@ onAuthStateChanged(
 
         currentAuthUser =
             user || null;
+        resetPaymentHighlightFilter();
+        resetPaymentContractReviewSession("");
+        paymentRedVintagePreview.clear();
+        paymentPastelPreview.clear();
+        paymentHoneyPreview.clear();
         clearPaymentNoel();
         noelTreePreview.unmount();
         if(privateHistory2026LoadedUid && privateHistory2026LoadedUid!==user?.uid){
@@ -13379,7 +13492,9 @@ onAuthStateChanged(
                 ? ""
                 : "none";
 
+        resetPaymentContractReviewSession(user.uid);
         applyRoleUI();
+        void refreshPaymentContractReviewNotice();
         syncPaymentChaletTheme();
         // Seasonal storage is separate from payments; no background reads on sign-in.
         // Christmas tree release: approved Admin and Staff, independent of payment permissions.
@@ -14501,7 +14616,7 @@ function sortPayments(rows){
         getActivePaymentSorts();
 
     if(!sorts.length){
-        return rows;
+        return defaultPaymentOrder(rows);
     }
 
     return [...rows].sort(
@@ -14523,7 +14638,7 @@ function sortPayments(rows){
                 }
             }
 
-            return 0;
+            return comparePaymentCreation(a,b);
         }
     );
 }
@@ -15507,7 +15622,7 @@ function updatePaymentLiveTotalBar(rows){
     const bar = document.getElementById("paymentLiveTotalBar");
     if(!bar) return;
 
-    const visibleRows = Array.isArray(rows) ? rows : getFilteredPayments();
+    const visibleRows = Array.isArray(rows) ? rows : getHighlightViewPayments();
     const copy = paymentBottomBarCopy();
 
     const totalPlan = visibleRows.reduce(
@@ -15573,8 +15688,9 @@ function renderPayments(){
     renderPaymentStatusSegments();
 
 
+    paymentHighlightUI?.sync();
     const filtered =
-        getFilteredPayments();
+        getHighlightViewPayments();
 
     updatePaymentLiveTotalBar(filtered);
 
@@ -15707,7 +15823,7 @@ function renderPayments(){
                         }
                     }
 
-                    return 0;
+                    return comparePaymentCreation(a,b);
                 }
             );
 
@@ -15717,6 +15833,8 @@ function renderPayments(){
                 filtered
             );
     }
+
+    rowsToRender=sortHighlight(rowsToRender,paymentHighlightSort);
 
     /* Build rows off-DOM, then attach once to avoid repeated table reflow. */
     const rowsFragment =
@@ -16174,6 +16292,14 @@ function renderPayments(){
             `;
 
 
+            paintHighlight(tr,item[HIGHLIGHT_FIELD]);
+            tr.addEventListener("contextmenu",event=>{
+                if(!isAdmin()||!canSelectPaymentRow(item))return;
+                const rows=selectedPaymentIds.has(item.id)?getSelectedHighlightPayments():[item];
+                if(!rows.length)return;
+                closeHeaderColumnMenu();
+                paymentHighlightUI?.openMark(event,rows);
+            });
             rowsFragment.appendChild(
                 tr
             );
@@ -17217,7 +17343,7 @@ function updateBatchSelectionUI(){
     batchPaymentBtn.disabled = unpaidSelectedCount === 0;
 
     updateBatchSelectAllState(
-        getFilteredPayments()
+        getHighlightViewPayments()
     );
 }
 
@@ -17361,7 +17487,7 @@ batchSelectAll.addEventListener(
             return;
         }
 
-        const filtered = getFilteredPayments();
+        const filtered = getHighlightViewPayments();
 
         filtered
         .filter(item => canSelectPaymentRow(item))
@@ -18573,6 +18699,7 @@ function setPaymentEntryType(type){
         isMEP
     );
 
+    if(isMEP)ncReset();
     const contractGroup =
         formContractNo.closest(
             ".form-group"
@@ -19480,9 +19607,26 @@ async function editPaidPaymentResult(paymentId){
     }
 }
 
+// Snapshot editable MEP controls after hydration. No Firestore reads.
+function captureMEPBankEditForm(){
+    return {
+        entryType:currentPaymentEntryType,
+        paymentMonth:formPaymentMonth.value,person:formPerson.value,project:formProject.value,
+        vendor:formMEPVendor.value,company:formMEPCompany.value,bankAccount:formMEPBank.value,
+        code:formMEPCode.value,noMEPException:formMEPNoCodeException.checked,internalExpenseCode:formMEPInternalCode.value,
+        content:formMEPContent.value,costType:formMEPCostType.value,
+        amount:parseMoneyInput(formAmount.value),remark:formRemark.value,
+        plan:processPlatformPlan.value,paper:processPaper.value,settlement:processSettlement.value,
+        paymentNo:processPaymentNo.value,platformPayment:processPlatformPayment.value,
+        approval:processApproval.value,banking:processBanking.value,
+        actualAmount:processActualAmount.value,paymentDate:processPaymentDate.value
+    };
+}
+
 async function openEditModal(
     payment
 ){
+    mepBankEditFormBaseline=null;
 
     if(isPaymentWorkflowLocked(payment)){
         alert(
@@ -19501,6 +19645,9 @@ async function openEditModal(
     emergencyPaymentDrafts.resetSession();
     editingId =
         payment.id;
+    editMasterPaymentSnapshot = {...payment};
+    editMasterVerifiedKey = "";
+    ncReset();
 
     editingUpdatedAtAtOpen =
         payment.updatedAt || null;
@@ -19633,9 +19780,9 @@ async function openEditModal(
 
         updateContractOptions();
 
-        formContractNo.value =
-            payment.contractNo ||
-            "";
+        const editNumber=selectedPaymentMaster(formProject.value,payment.contractNo)?.contractNo || payment.contractNo || "";
+        if(editNumber&&![...formContractNo.options].some(x=>x.value===editNumber))formContractNo.add(new Option(editNumber,editNumber));
+        formContractNo.value=editNumber;
 
         updateContractInfo();
 
@@ -19716,6 +19863,9 @@ async function openEditModal(
 
 
     applyPaymentResultRoleUI();
+    if(editingMEP && editingId===payment.id && currentAuthUser?.uid){
+        mepBankEditFormBaseline={id:editingId,uid:currentAuthUser.uid,form:captureMEPBankEditForm()};
+    }
 }
 
 
@@ -19724,8 +19874,10 @@ async function openEditModal(
 ===================================================== */
 
 function clearForm(){
+    mepBankEditFormBaseline=null;
 
     setPaymentEntryType("contract");
+    ncReset();
 
     formMEPVendor.value = "";
     syncVendorComboboxFromSelect(true);
@@ -19751,6 +19903,7 @@ function clearForm(){
 
     formProject.value =
         "";
+    ncEl("Toggle").disabled=true;
 
     renderMEPProjectSequence([]);
 
@@ -19841,6 +19994,7 @@ formProject.addEventListener(
     "change",
     () => {
 
+        ncReset();
         updateContractOptions();
 
         if(mepProjectRefToggle){
@@ -19876,6 +20030,11 @@ formContractNo.addEventListener(
 
 function closePaymentModal(){
     emergencyPaymentDrafts.resetSession();
+    mepBankEditFormBaseline=null;
+    editMasterPaymentSnapshot = null;
+    editMasterVerifiedKey = "";
+    ncReset();
+    setMissingEditMasterUI(null);
     paymentModal.classList.remove(
         "show"
     );
@@ -19912,6 +20071,332 @@ cancelBtn.addEventListener(
    SAVE
 ===================================================== */
 
+// New contract entry shares the Excel contract identity and create permissions.
+function ncText(key){
+    const messages={
+        toggle:["＋ Hợp đồng mới","＋ 新建合同","＋ New contract"],
+        existing:["← Chọn hợp đồng có sẵn","← 选择已有合同","← Existing contract"],
+        number:["Số hợp đồng *","合同编号 *","Contract No. *"],
+        company:["Tên công ty *","公司名称 *","Company *"],
+        bank:["Số tài khoản","银行账号","Bank account"],
+        name:["Nội dung hợp đồng *","合同名称 *","Contract name *"],
+        cost:["Loại chi phí *","费用类别 *","Cost type *"],
+        type:["Loại hợp đồng","合同类型","Contract type"],
+        choose:["— Chọn —","— 请选择 —","— Select —"],
+        required:["Nhập đầy đủ số hợp đồng, công ty, nội dung và loại chi phí. Không tự đặt số hợp đồng.","请填写真实合同编号、公司、合同名称和费用类别。","Enter the actual contract number, company, name and cost type."],
+        typeMissing:["Nhập loại hợp đồng hoặc chọn Khác / Chờ phân loại.","请填写合同类型，或选择其他 / 待分类。","Enter the contract type or select Other / Pending classification."],
+        pendingCost:["Chờ Admin phân loại chi phí.","待管理员分类。","Pending Admin classification."],
+        duplicate:["Hợp đồng này đã có hoặc vừa được tạo. Hãy làm mới/chọn hợp đồng có sẵn; không tạo bản trùng.","合同已存在或刚被创建。请刷新并选择已有合同，勿重复创建。","This contract already exists or was just created. Refresh and select it instead of creating a duplicate."],
+        bankMismatch:["Cảnh báo: số tài khoản khác với dữ liệu đã lưu của công ty.","注意：银行账号与已有公司资料不一致。","Warning: account differs from saved accounts for this company."],
+        confirm:["Xác nhận tạo hợp đồng mới và lưu khoản thanh toán?","确认新建合同并保存付款？","Create this new contract and save the payment?"],
+        unavailable:["Không kiểm tra được lịch sử IPC an toàn. Chưa lưu hợp đồng hoặc thanh toán.","无法安全核对 IPC 历史，未保存合同或付款。","Could not safely check IPC history. Neither contract nor payment was saved."],
+        confirmChanged:["Thông tin đã thay đổi; vui lòng kiểm tra lại.","信息已更改，请重新核对。","Details changed; please review again."]
+    };
+    return messages[key]?.[currentLanguage==="zh"?1:currentLanguage==="en"?2:0]||key;
+}
+function ncEl(name){return document.getElementById("newPaymentContract"+name);}
+function ncActive(){return Boolean(ncEl("Panel") && !ncEl("Panel").hidden && !editingId && currentPaymentEntryType==="contract");}
+function ncContractNo(){return ncActive()?ncEl("No").value.trim().replace(/\s*([-/_])\s*/g,"$1"):formContractNo.value.trim();}
+function ncProjectContractPrefix(project,contracts=allContracts){
+    const key=normalizeSmartText(project);
+    if(!key)return "";
+    // Use only observed project-specific MEP prefixes; never guess project
+    // abbreviations or copy a historical contract sequence.
+    const exact=contracts.filter(x=>normalizeSmartText(x.project)===key);
+    const matching=exact.length?exact:contracts.filter(x=>normalizeSmartProject(x.project)===normalizeSmartProject(project));
+    const prefixes=new Map();
+    for(const item of matching){
+        const number=String(item.contractNo||"").trim().replace(/\s*([-/_])\s*/g,"$1");
+        const match=number.match(/^(CSCEC(?:VN)?-[A-Z0-9._/-]+?-MEP-)[A-Z]{2,8}[-_ ]*\d{1,6}$/i);
+        if(match)prefixes.set(match[1].toUpperCase(),match[1].toUpperCase());
+    }
+    return prefixes.size===1?[...prefixes.values()][0]:"";
+}
+function ncIncompleteProjectContractNo(number){
+    return /^CSCEC(?:VN)?-[A-Z0-9._/-]+?-MEP(?:-[A-Z]{0,8}[-_ ]*)?$/i.test(String(number||"").trim());
+}
+function ncPrefillContractNo(){
+    const field=ncEl("No");
+    if(field.value.trim())return;
+    const prefix=ncProjectContractPrefix(formProject.value);
+    if(prefix)field.value=prefix;
+}
+function ncSelectValues(el,values){
+    const prior=el.value;
+    el.replaceChildren(new Option(ncText("choose"),""));
+    [...new Set(values.map(x=>String(x||"").trim()).filter(Boolean))].sort().forEach(v=>el.add(new Option(v,v)));
+    if([...el.options].some(o=>o.value===prior))el.value=prior;
+}
+function ncVendorAccounts(){
+    const company=normalizeSmartText(ncEl("Company").value);
+    if(!company)return [];
+    return [...new Set([...allContracts,...allVendors].filter(x=>normalizeSmartText(x.company)===company).flatMap(x=>[x.bankAccount,...(Array.isArray(x.bankAccounts)?x.bankAccounts:[])].map(a=>typeof a==="string"?a:String(a?.bankAccount||a?.account||""))).map(x=>x.trim()).filter(Boolean))];
+}
+function ncCostTypes(){return ["分包款","材料款","劳务款","机械款","设计费","租赁费","其他直接费","间接费","其他 / 待分类"];}
+function ncDeriveContractType(cost,number,name=""){
+    const prefixes={"分包款":"分包","材料款":"材料","劳务款":"劳务","机械款":"机械","设计费":"设计","租赁费":"租赁费","其他直接费":"其他","间接费":"间接"};
+    let prefix=Object.hasOwn(prefixes,cost)?prefixes[cost]:"";
+    // Temporary site offices and container stores share a contract-type convention,
+    // independent of the accounting cost chosen by the operator.
+    const title=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase();
+    if(["租赁费","其他直接费","间接费"].includes(cost)&&/集装箱|临建|集裝箱|貨櫃|货柜|container|lan trai/.test(title))prefix="临建费";
+    const raw=String(number||"").trim().replace(/[－–—]/g,"-");
+    const known=raw.match(/(?:^|[-_/\s])(?:SUBP|SUPB|SUPL|LAB|ADM|OTH)[-_/\s]*(\d{1,6})$/i);
+    const suffix=known||raw.match(/(?:[-_/\s]|[A-Za-z])(\d{1,6})$/);
+    return prefix&&suffix?prefix+"-"+suffix[1].padStart(3,"0"):"";
+}
+function ncRefreshType(reset=false){
+    const field=ncEl("Type");
+    if(reset)delete field.dataset.manual;
+    if(field.dataset.manual!=="1")field.value=ncDeriveContractType(ncEl("Cost").value,ncContractNo(),ncEl("Name").value);
+}
+function ncOptions(){
+    ncSelectValues(ncEl("Cost"),ncCostTypes());
+    ncRefreshType();
+    ncEl("Companies").replaceChildren(...[...new Set([...allContracts,...allVendors].map(x=>String(x.company||"").trim()).filter(Boolean))].sort().map(x=>new Option(x,x)));
+}
+function ncExactMatches(data,contracts=allContracts){
+    const key=paymentContractKey(data.project,data.contractNo);
+    return contracts.filter(x=>paymentContractKey(x.project,x.contractNo)===key);
+}
+function ncDetails(){
+    return {project:formProject.value.trim(),contractNo:ncContractNo(),company:ncEl("Company").value.trim(),bankAccount:ncEl("Bank").value.trim(),contractName:ncEl("Name").value.trim(),costType:ncEl("Cost").value,contractType:ncEl("Type").value.trim(),personInCharge:formPerson.value.trim(),paymentType:"contract"};
+}
+function ncWarnings(data){
+    const notes=[];
+    if(data.costType==="其他 / 待分类")notes.push(ncText("pendingCost"));
+    if(ncExactMatches(data).length)notes.push(ncText("duplicate"));
+    else if(data.contractNo){
+        const near=findPossibleContractMasterMatch(data);
+        if(near)notes.push(smartContractReviewMessage(near));
+        const number=normalizeSmartContractNo(data.contractNo);
+        const other=allContracts.find(x=>normalizeSmartProject(x.project)===normalizeSmartProject(data.project)&&normalizeSmartText(x.company)===normalizeSmartText(data.company)&&number.length>=8&&editDistance(number,normalizeSmartContractNo(x.contractNo))===1);
+        if(other&&!near)notes.push(smartContractReviewMessage({contract:other}));
+    }
+    const accounts=ncVendorAccounts();
+    if(data.bankAccount&&accounts.length&&!accounts.some(x=>importBankAccountDigits(x)===importBankAccountDigits(data.bankAccount)&&importBankAccountDigits(x)))notes.push(ncText("bankMismatch"));
+    return notes;
+}
+function ncRefreshHint(){
+    if(!ncActive())return;
+    ncEl("Banks").replaceChildren(...ncVendorAccounts().map(x=>new Option(x,x)));
+    ncEl("Hint").textContent=ncWarnings(ncDetails()).join("\n");
+}
+function ncRefreshLanguage(){
+    if(!ncEl("Toggle"))return;
+    document.querySelectorAll("[data-nc]").forEach(el=>el.textContent=ncText(el.dataset.nc));
+    ncEl("Toggle").textContent=ncText(ncActive()?"existing":"toggle");
+    if(ncActive()){ncOptions();ncRefreshHint();}
+}
+function ncSetMode(active){
+    active=Boolean(active&&!editingId&&currentPaymentEntryType==="contract"&&formProject.value);
+    ncEl("Panel").hidden=!active;
+    ncEl("Panel").style.display=active?"grid":"none";
+    formContractNo.hidden=active;
+    formContractNo.style.display=active?"none":"";
+    ncEl("Toggle").hidden=Boolean(editingId);
+    ncEl("Toggle").style.display=editingId?"none":"";
+    ncEl("Toggle").disabled=!formProject.value;
+    if(active){
+        formContractNo.value="";
+        contractInfo.style.display="none";
+        ncPrefillContractNo();
+        ncOptions();
+        if(!formIPC.value)formIPC.value="01";
+    }
+    ncRefreshLanguage();
+    refreshContractIPCPreview();
+}
+function ncReset(){
+    ncSetMode(false);
+    for(const k of ["No","Company","Bank","Name","Cost","Type"])ncEl(k).value="";
+    delete ncEl("Type").dataset.manual;
+    ncEl("Hint").textContent="";
+}
+function ncSaveSignature(){return JSON.stringify([ncDetails(),formPaymentMonth.value,formIPC.value,formAmount.value,formRemark.value]);}
+function ncValidate(data){
+    if(!data.project||!normalizeSmartContractNo(data.contractNo)||ncIncompleteProjectContractNo(data.contractNo)||!data.company||!data.contractName||!ncCostTypes().includes(data.costType))throw Error(ncText("required"));
+    if(data.costType!=="其他 / 待分类"&&!String(data.contractType||"").trim())throw Error(ncText("typeMissing"));
+    if(ncExactMatches(data).length)throw Error(ncText("duplicate"));
+}
+async function paymentCreatedContractRef(data){
+    // Deterministic identity shared by manual and Excel creators; no race
+    // between two Payment sessions creating the same canonical contract.
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(paymentContractKey(data.project,data.contractNo)));
+    const id="payment-new-"+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
+    return doc(contractsRef,id);
+}
+function buildPaymentCreatedContract(data){
+    // Transition Rules must be published before deploying this writer.
+    // Manual payment itself retains source:web.
+    return {personInCharge:normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")?data.personInCharge:"",project:data.project||"",company:data.company||"",bankAccount:data.bankAccount||"",contractNo:data.contractNo||"",contractName:data.contractName||"",costType:data.costType||"",contractType:data.contractType||"",status:"Active",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),source:"payment_excel_paste",createdBy:currentOperatorName||"",createdByUid:currentAuthUser?.uid||"",contractReviewPending:true};
+}
+async function ncPrepare(data){
+    // Server refresh only at Save, scoped to project spellings already known
+    // locally. A deterministic document transaction protects new Payment paths.
+    const projects=[...new Set([data.project,...allContracts.filter(x=>normalizeSmartProject(x.project)===normalizeSmartProject(data.project)).map(x=>x.project)])];
+    const fresh=[];
+    for(let i=0;i<projects.length;i+=20){
+        const snap=await getDocsFromServer(query(contractsRef,where("project","in",projects.slice(i,i+20))));
+        snap.forEach(x=>fresh.push({id:x.id,...x.data()}));
+    }
+    if(ncExactMatches(data,fresh).length){
+        const ids=new Set(fresh.map(x=>x.id));
+        allContracts=[...allContracts.filter(x=>!ids.has(x.id)),...fresh];
+        updateContractOptions();
+        throw Error(ncText("duplicate"));
+    }
+    const warnings=ncWarnings(data);
+    const summary=[ncText("confirm"),data.project,ncText("number")+": "+data.contractNo,ncText("company")+": "+data.company,ncText("bank")+": "+(data.bankAccount||"—"),ncText("name")+": "+data.contractName,ncText("cost")+": "+data.costType,ncText("type")+": "+data.contractType,data.ipcNo+" · "+formatMoney(data.amount),...warnings].join("\n");
+    if(!confirm(summary))return null;
+    const contractRef=await paymentCreatedContractRef(data);
+    return contractRef;
+}
+async function ncLookupPriorPayments(data){
+    if(!await paymentIndexV2Ready())throw Error(ncText("unavailable"));
+    const snapshot=await getDocsFromServer(query(paymentsRef,where("contractDigitsV2","==",contractDigitsV2ForPreview(data.contractNo))));
+    const rows=[];snapshot.forEach(x=>rows.push({id:x.id,...normalizeLoadedPaymentData(x.data())}));
+    return rows;
+}
+async function ncWritePayment(contractRef,payload){
+    const paymentRef=doc(paymentsRef);
+    const master=buildPaymentCreatedContract(payload);
+    await runTransaction(db,async tx=>{
+        const existing=await tx.get(contractRef);
+        if(existing.exists())throw Error(ncText("duplicate"));
+        tx.set(contractRef,master);
+        tx.set(paymentRef,payload);
+    });
+    allContracts.push({id:contractRef.id,...master});
+    updatePaymentReviewFromContractCache();
+    return paymentRef;
+}
+
+/* Missing-master recovery: never invent a new Payment or hide saved contract details. */
+function editMasterCopy(key){
+    const labels={
+        check:["Kiểm tra / bổ sung Contract Master","检查 / 补录合同台账","Check / restore Contract Master"],
+        pending:["Hợp đồng đã tồn tại và đang chờ kiểm tra.","合同已存在，等待核对。","Contract exists and is pending review."],
+        reviewed:["Hợp đồng đã tồn tại và không nằm trong danh sách chờ kiểm tra. Không tạo thêm hoặc thay đổi trạng thái.","合同已存在且不在待核对清单中，未新增或修改状态。","Contract exists and is not pending review. No duplicate or status change made."],
+        mismatch:["Hợp đồng đã tồn tại nhưng thông tin khác Payment. Kiểm tra hồ sơ gốc trong Contract Master; chưa thay đổi dữ liệu.","合同已存在但资料与付款不一致，请核对原始资料；未修改数据。","Contract exists but its details differ from Payment. Review the original documents; no data changed."],
+        missing:["Hợp đồng đã lưu trên Payment nhưng chưa có trong Contract Master.","付款中已有合同资料，但合同台账尚未收录。","Payment has saved contract details, but Contract Master is missing."],
+        repair:["Bổ sung vào Contract Master","补录至合同台账","Restore to Contract Master"],
+        confirm:["Xác nhận bổ sung hợp đồng theo thông tin Payment dưới đây? Không tạo thêm thanh toán.","确认按以下付款资料补录合同？不会新增付款。","Restore the contract from the saved Payment details? No new payment will be created."],
+        incomplete:["Thông tin hợp đồng chưa đầy đủ. Kiểm tra hồ sơ gốc và bổ sung trong Contract Master trước.","合同资料不完整，请核对原始资料并先补录合同台账。","Contract details are incomplete. Verify the original documents and add the master first."],
+        ambiguous:["Có nhiều hợp đồng cùng mã. Kiểm tra Contract Master trước khi tiếp tục.","存在多个相同合同编号，请先核对合同台账。","Multiple matching contracts exist. Review Contract Master first."],
+        restored:["Đã bổ sung hợp đồng chờ kiểm tra. Có thể lưu chỉnh sửa Payment hiện tại.","已补录待核对合同，可保存当前付款修改。","Contract restored for review. You can save this Payment edit."],
+        found:["Hợp đồng đã có trong Contract Master. Đã cập nhật danh sách để chọn lại.","合同台账已有该合同，已更新选项。","Contract already exists. The selection has been refreshed."],
+        changed:["Contract Master đã thay đổi kể từ lúc xem trước. Hãy làm mới và xem trước lại; không nhập lại hồ sơ đã lưu.","合同台账自预览后已变更，请刷新并重新预览；不要重复导入已保存的付款。","Contract Master changed after preview. Refresh and preview again; do not re-import saved rows."]
+    };
+    return labels[key][currentLanguage==="zh"?1:currentLanguage==="en"?2:0];
+}
+function editSavedContract(project,number){
+    if(!editingId||currentPaymentEntryType!=="contract")return null;
+    const saved=editMasterPaymentSnapshot||allPayments.find(x=>String(x.id)===String(editingId));
+    return saved&&saved.paymentType!=="other"&&paymentContractKey(saved.project,saved.contractNo)===paymentContractKey(project,number)&&saved.contractNo?saved:null;
+}
+function paymentMasterMatches(project,number,rows=allContracts){
+    if(!project||!number)return [];
+    const key=paymentContractKey(project,number);
+    return rows.filter(x=>x.contractNo&&paymentContractKey(x.project,x.contractNo)===key);
+}
+function selectedPaymentMaster(project,number){
+    const matches=paymentMasterMatches(project,number);
+    return matches.length===1?matches[0]:null;
+}
+async function freshPaymentMasters(projects){
+    const wanted=new Set(projects.map(normalizeSmartProject));
+    const names=[...new Set([...projects,...allContracts.filter(x=>wanted.has(normalizeSmartProject(x.project))).map(x=>x.project)].filter(Boolean))];
+    const result=[];
+    for(let i=0;i<names.length;i+=20){
+        const snap=await getDocsFromServer(query(contractsRef,where("project","in",names.slice(i,i+20))));
+        snap.forEach(x=>result.push({id:x.id,...x.data()}));
+    }
+    return result;
+}
+function setMissingEditMasterUI(saved,ambiguous=false,candidate=saved){
+    const warning=document.getElementById("missingEditMasterWarning");
+    const btn=document.getElementById("repairPaymentContractBtn");
+    warning.hidden=!saved&&!ambiguous;
+    warning.textContent=ambiguous?editMasterCopy("ambiguous"):saved?editMasterCopy("missing"):"";
+    const verified=candidate&&editMasterVerifiedKey===paymentContractKey(candidate.project,candidate.contractNo);
+    btn.hidden=!candidate||!isAdmin()||!!verified;
+    warning.style.display=warning.hidden?"none":"block";
+    btn.style.setProperty("display",btn.hidden?"none":"block","important");
+    btn.textContent=editMasterCopy(saved&&!ambiguous?"repair":"check");
+}
+async function repairMissingPaymentContract(){
+    if(!isAdmin()||!editingId)return;
+    const saved=editSavedContract(formProject.value,formContractNo.value);
+    if(!saved)return;
+    const id=saved.id,uid=currentAuthUser.uid,baseline=editingUpdatedAtAtOpen;
+    const btn=document.getElementById("repairPaymentContractBtn");
+    if(btn.disabled)return;
+    const fields=["project","contractNo","company","bankAccount","contractName","costType","contractType"];
+    const unchanged=live=>fields.every(k=>String(live[k]||"")===String(saved[k]||""));
+    const current=()=>isAdmin()&&currentAuthUser?.uid===uid&&editingId===id&&paymentModal.classList.contains("show")&&!!editSavedContract(formProject.value,formContractNo.value);
+    if(!saved.project||!normalizeSmartContractNo(saved.contractNo)){alert(editMasterCopy("incomplete"));return;}
+    btn.disabled=true;
+    try{
+        const fresh=await freshPaymentMasters([saved.project]);
+        if(!current())return;
+        const matches=paymentMasterMatches(saved.project,saved.contractNo,fresh);
+        if(matches.length>1)throw Error(editMasterCopy("ambiguous"));
+        if(!matches.length){
+            if(!saved.company||!saved.contractName||!saved.costType||ncIncompleteProjectContractNo(saved.contractNo))throw Error(editMasterCopy("incomplete"));
+            if(!confirm([editMasterCopy("confirm"),...fields.map(k=>String(saved[k]||"—"))].join("\n")))return;
+            if(!current())return;
+        }
+        const ref=matches.length?doc(contractsRef,matches[0].id):await paymentCreatedContractRef(saved);
+        const result=await runTransaction(db,async tx=>{
+            const livePayment=await tx.get(doc(paymentsRef,id));
+            const master=await tx.get(ref);
+            if(!current()||!livePayment.exists()||!unchanged(livePayment.data())||isPaymentWorkflowLocked(livePayment.data())||!sameTimestamp(livePayment.data().updatedAt,baseline))throw Error(t("conflictEdit"));
+            if(master.exists()){
+                const actual=master.data();
+                if(paymentContractKey(actual.project,actual.contractNo)!==paymentContractKey(saved.project,saved.contractNo))throw Error(editMasterCopy("ambiguous"));
+                if(["company","bankAccount","contractName","costType","contractType"].some(k=>normalize(actual[k])!==normalize(saved[k])))throw Error(editMasterCopy("mismatch"));
+                return {row:{id:ref.id,...actual},created:false};
+            }
+            if(matches.length)throw Error(t("contractMissing"));
+            const data=buildPaymentCreatedContract(livePayment.data());
+            tx.set(ref,data);
+            return {row:{id:ref.id,...data},created:true};
+        });
+        if(!current())return;
+        const projectKey=normalizeSmartProject(saved.project);
+        allContracts=[...allContracts.filter(x=>normalizeSmartProject(x.project)!==projectKey),...fresh.filter(x=>x.id!==result.row.id),result.row];
+        editMasterVerifiedKey=paymentContractKey(saved.project,saved.contractNo);
+        updateContractOptions();
+        formContractNo.value=result.row.contractNo;
+        updateContractInfo();
+        // Only the contract was written; the existing Payment remains unchanged until Save.
+        updatePaymentReviewFromContractCache();
+        alert(editMasterCopy(result.created?"restored":countPendingContracts([result.row])>0?"pending":"reviewed"));
+    }catch(error){console.error("PAYMENT CONTRACT RECOVERY",error);alert("⚠ "+error.message);}
+    finally{btn.disabled=false;}
+}
+document.getElementById("repairPaymentContractBtn").addEventListener("click",repairMissingPaymentContract);
+
+function ncBind(){
+    ncEl("Toggle").addEventListener("click",()=>ncSetMode(!ncActive()));
+    for(const k of ["No","Company","Bank","Name","Cost"]){
+        const refresh=()=>{if(k==="No"||k==="Cost")ncRefreshType(true);else if(k==="Name")ncRefreshType();ncRefreshHint();if(k==="No")refreshContractIPCPreview();};
+        ncEl(k).addEventListener("input",refresh);
+        if(k==="Cost")ncEl(k).addEventListener("change",refresh);
+    }
+    ncEl("Type").addEventListener("input",()=>{
+        ncEl("Type").dataset.manual="1";ncRefreshHint();
+    });
+    ncEl("Company").addEventListener("change",()=>{
+        const accounts=ncVendorAccounts();
+        if(!ncEl("Bank").value&&accounts.length===1)ncEl("Bank").value=accounts[0];
+        ncRefreshHint();
+    });
+}
+
+ncBind();
+
 savePaymentBtn.addEventListener(
     "click",
     async () => {
@@ -19932,6 +20417,13 @@ savePaymentBtn.addEventListener(
 
         const isMEPPayment =
             currentPaymentEntryType === "mep";
+        // Capture before Save normalizes cost type, codes or vendor display data.
+        const snapshotBankPatch = isMEPPayment && editingId &&
+            mepBankEditFormBaseline?.id===editingId &&
+            mepBankEditFormBaseline.uid===currentAuthUser?.uid &&
+            editMasterPaymentSnapshot?.id===editingId
+            ? buildBankOnlyFormSnapshotPatch(mepBankEditFormBaseline.form,captureMEPBankEditForm(),editMasterPaymentSnapshot.bankAccount)
+            : null;
 
         const isNoMEPException =
             isMEPPayment &&
@@ -19961,10 +20453,13 @@ savePaymentBtn.addEventListener(
                 internalExpenseCode;
         }
 
+        const newContractEntry=ncActive();
+        const newContractData=newContractEntry?ncDetails():null;
+        if(newContractEntry){try{ncValidate(newContractData);}catch(error){alert(error.message);return;}}
         const contractNo =
             isMEPPayment
                 ? formatMEPContractNo(mepCode)
-                : formContractNo.value.trim();
+                : ncContractNo();
 
         const ipcDigits =
             isMEPPayment
@@ -20169,25 +20664,7 @@ savePaymentBtn.addEventListener(
         const contract =
             isMEPPayment
                 ? null
-                : allContracts.find(
-                    item =>
-
-                        normalize(
-                            item.project
-                        ) ===
-                        normalize(
-                            project
-                        )
-
-                        &&
-
-                        normalize(
-                            item.contractNo
-                        ) ===
-                        normalize(
-                            contractNo
-                        )
-                );
+                : newContractEntry?{...newContractData,id:""}:selectedPaymentMaster(project,contractNo);
 
 
         if(
@@ -20212,8 +20689,8 @@ savePaymentBtn.addEventListener(
             isMEPPayment
                 ? ""
                 : contractKey(
-                    project,
-                    contractNo
+                    contract.project,
+                    contract.contractNo
                 );
 
         const resolvedMEPVendor =
@@ -20398,6 +20875,7 @@ savePaymentBtn.addEventListener(
 
         let draftWriteToken=null;
         let paymentWriteAcknowledged=false;
+        let newContractRef=null;
         try{
 
 
@@ -20428,7 +20906,10 @@ savePaymentBtn.addEventListener(
                 // Strict bank-only edits update just the bank field, with no
                 // pre-read. Other edits retain the existing optimistic
                 // concurrency transaction and indexed-write safeguards.
-                const amountOnlyPatch = buildAmountOnlyFormPatch(
+                if(snapshotBankPatch && (!existingPayment || !sameTimestamp(existingPayment.updatedAt,editingUpdatedAtAtOpen))){
+                    throw new Error(t("conflictEdit"));
+                }
+                const amountOnlyPatch = snapshotBankPatch ? null : buildAmountOnlyFormPatch(
                     existingPayment,data,crypto.randomUUID()
                 );
                 /*
@@ -20452,7 +20933,7 @@ savePaymentBtn.addEventListener(
                 }
                 const bankOnlyPatch = buildBankOnlyPaymentPatch(
                     existingPayment,contractBankComparisonData
-                );
+                ) || snapshotBankPatch;
                 if(amountOnlyPatch){
                     // Rules compare the displayed baseline against the server
                     // amount atomically; no transaction/getDoc read needed.
@@ -20465,6 +20946,7 @@ savePaymentBtn.addEventListener(
                     });
                     latestData = existingPayment;
                 }else if(bankOnlyPatch){
+                    // Keep all unrelated fields (including legacy MEP formats) unchanged.
                     await updateDoc(doc(db,"payments",editingId),{
                         ...bankOnlyPatch,
                         updatedAt:serverTimestamp(),
@@ -20540,11 +21022,17 @@ savePaymentBtn.addEventListener(
                    leaving the button stuck while still catching the common duplicate
                    case immediately.
                 ================================================= */
+                const newContractFormSignature=newContractEntry?ncSaveSignature():null;
+                if(newContractEntry){
+                    newContractRef=await ncPrepare(data);
+                    if(!newContractRef)return;
+                    data.contractId=newContractRef.id;
+                }
                 let manualDuplicate = null;
 
                 if(!data.noMEPException){
                     const manualDuplicateCandidates =
-                        getManualDuplicateCandidates(data);
+                        newContractEntry?[...await ncLookupPriorPayments(data),...getManualDuplicateCandidates(data)]:getManualDuplicateCandidates(data);
 
                     manualDuplicate =
                         findManualDuplicatePayment(
@@ -20573,13 +21061,9 @@ savePaymentBtn.addEventListener(
                 savePaymentBtn.textContent =
                     t("saving");
 
+                if(newContractEntry&&(!ncActive()||!paymentModal.classList.contains("show")||newContractFormSignature!==ncSaveSignature()))throw Error(ncText("confirmChanged"));
                 draftWriteToken=emergencyPaymentDrafts.beginWrite();
-                const createdPaymentRef =
-                    await addDoc(
-
-                        paymentsRef,
-
-                        {
+                const paymentPayload = {
 
                             ...data,
 
@@ -20612,9 +21096,10 @@ savePaymentBtn.addEventListener(
                             source:
                                 "web"
 
-                        }
-
-                    );
+                        };
+                const createdPaymentRef = newContractEntry
+                    ? await ncWritePayment(newContractRef,paymentPayload)
+                    : await addDoc(paymentsRef,paymentPayload);
                 paymentWriteAcknowledged=true;
                 emergencyPaymentDrafts.notifyWriteSuccess(draftWriteToken);
                 draftWriteToken=null;
@@ -21586,7 +22071,7 @@ async function ensureImportDuplicateHistoryForRows(localRows){
             .map(row=>contractDigitsV2ForPreview(row.data.contractNo)))];
         const matched=new Map();
         for(let i=0;i<keys.length;i+=20){
-            const snapshot=await getDocs(query(paymentsRef,
+            const snapshot=await getDocsFromServer(query(paymentsRef,
                 where("contractDigitsV2","in",keys.slice(i,i+20))));
             snapshot.forEach(item=>matched.set(item.id,{
                 id:item.id,...normalizeLoadedPaymentData(item.data())
@@ -21595,9 +22080,7 @@ async function ensureImportDuplicateHistoryForRows(localRows){
         // This deliberately OVERselects e.g. LAB-002 and SUPL-002.
         // The original same/cross-month Project+Contract+IPC comparisons
         // below are unchanged. The returned rows are NOT final duplicates.
-        importDuplicateHistoryPayments=[...matched.values()];
-        importDuplicateHistoryLoaded=false;
-        return importDuplicateHistoryPayments;
+        return [...matched.values()];
     }
 
     if(!PAYMENT_INDEX_QUERY_CODE_ENABLED || !await paymentIndexV1Ready()){
@@ -21609,9 +22092,7 @@ async function ensureImportDuplicateHistoryForRows(localRows){
         .filter(row=>!!row?.data)
         .map(row=>importPaymentLookupKey(row.data)))];
     if(keys.length===0){
-        importDuplicateHistoryPayments=[];
-        importDuplicateHistoryLoaded=false;
-        return importDuplicateHistoryPayments;
+        return [];
     }
     if(keys.some(key=>!key || new TextEncoder().encode(key).length>1000)){
         // Firestore indexes truncate unusually long field values.
@@ -21620,20 +22101,18 @@ async function ensureImportDuplicateHistoryForRows(localRows){
     const fetched=new Map();
     // Firestore IN queries max 30 disjunctions; use 20 for headroom.
     for(let i=0;i<keys.length;i+=20){
-        const snap=await getDocs(query(paymentsRef,
+        const snap=await getDocsFromServer(query(paymentsRef,
             where("duplicateKeyV1","in",keys.slice(i,i+20))));
         snap.forEach(item=>fetched.set(item.id,{
             id:item.id,...normalizeLoadedPaymentData(item.data())
         }));
     }
     // Important: replace results each preview, not append stale matches.
-    importDuplicateHistoryPayments=[...fetched.values()];
-    importDuplicateHistoryLoaded=false;
     console.info("[Payment Read Audit] Indexed IPC check",{
         requestedKeys:keys.length,matchingDocuments:fetched.size,
         queries:Math.ceil(keys.length/20),fullCollectionRead:false
     });
-    return importDuplicateHistoryPayments;
+    return [...fetched.values()];
 }
 
 async function ensureImportDuplicateHistory(){
@@ -21677,6 +22156,33 @@ async function ensureImportDuplicateHistory(){
     }
 }
 
+
+// Exact outstanding duplicates are not instalments. Reuse the existing
+// candidate snapshot (no additional Firestore query).
+function findExactOutstandingImportDuplicate(data,candidates){
+    if(!data || !normalize(data.paymentMonth) || !normalize(data.project) ||
+       !normalize(data.contractNo) || !normalize(data.ipcNo) ||
+       data.amount == null || data.amount === "" || !Number.isFinite(Number(data.amount))) return null;
+    const key = paymentContractKey(data.project,data.contractNo);
+    return candidates.find(payment =>
+        payment && payment.deleted !== true &&
+        !isPaymentPaid(payment) && !isPaymentCancelled(payment) && !isPaymentCarriedForward(payment) &&
+        normalize(payment.paymentMonth) === normalize(data.paymentMonth) &&
+        paymentContractKey(payment.project,payment.contractNo) === key &&
+        normalize(payment.ipcNo) === normalize(data.ipcNo) &&
+        payment.amount != null && payment.amount !== "" &&
+        Number.isFinite(Number(payment.amount)) &&
+        Number(payment.amount) === Number(data.amount)
+    ) || null;
+}
+
+function exactOutstandingImportMessage(n){
+    return currentLanguage === "zh"
+        ? "已存在 "+n+" 笔完全相同且未付款的记录，不允许重复导入。"
+        : currentLanguage === "en"
+            ? n+" identical unpaid payment row(s) already exist; duplicate import is blocked."
+            : "Có "+n+" hồ sơ trùng hoàn toàn và chưa thanh toán. Không được nhập trùng.";
+}
 
 function findSameMonthDuplicateImport(data,candidates = getImportDuplicateCandidates()){
 
@@ -24451,6 +24957,7 @@ function buildExcelImportRows({skipHistoryDuplicateCheck = false} = {}){
 
                 const notices = [];
                 let crossMonthDuplicate = null;
+                let exactOutstandingDuplicate = null;
 
                 if(data){
 
@@ -24488,9 +24995,12 @@ function buildExcelImportRows({skipHistoryDuplicateCheck = false} = {}){
                             importCandidateRowsForPreview =
                                 getImportDuplicateCandidates();
                         }
-                        crossMonthDuplicate =
-                            findCrossMonthDuplicateImport(data,importCandidateRowsForPreview) ||
-                            findSameMonthDuplicateImport(data,importCandidateRowsForPreview);
+                        exactOutstandingDuplicate = findExactOutstandingImportDuplicate(data,importCandidateRowsForPreview);
+                        if(!exactOutstandingDuplicate){
+                            crossMonthDuplicate =
+                                findCrossMonthDuplicateImport(data,importCandidateRowsForPreview) ||
+                                findSameMonthDuplicateImport(data,importCandidateRowsForPreview);
+                        }
                     }
 
                     seenInPaste.add(
@@ -24644,6 +25154,7 @@ function buildExcelImportRows({skipHistoryDuplicateCheck = false} = {}){
                     warnings:warnings,
                     notices:notices,
                     crossMonthDuplicate:crossMonthDuplicate,
+                    exactOutstandingDuplicate:exactOutstandingDuplicate,
                     autoConfidence:
                         useSmartAutoDetect
                             ? smart.confidence
@@ -24700,6 +25211,21 @@ const EXCEL_PREVIEW_HISTORY_REUSE_MS = 60 * 1000;
 let excelPreviewHistoryCacheKey = "";
 let excelPreviewHistoryCacheExpiresAt = 0;
 let excelPreviewReusedDuplicateHistory = false;
+let excelImportConfirmInProgress = false;
+
+function excelImportInputSignature(){
+    return JSON.stringify([excelPasteArea.value,importDefaultMonth.value,importDefaultPerson.value,excelImportMode,excelManualMapping]);
+}
+
+// Compare the resolved incoming data and blocking issues, not entire historical
+// Firestore documents (whose metadata may change without changing the IPC).
+function excelImportReviewSignature(rows){
+    return JSON.stringify(rows.map(row=>({
+        rowNumber:row.rowNumber,
+        data:row.data?Object.fromEntries(Object.keys(row.data).sort().map(k=>[k,row.data[k]])):null,
+        errors:row.errors,warnings:row.warnings,exactOutstandingDuplicate:!!row.exactOutstandingDuplicate
+    })));
+}
 function excelPreviewDuplicateKey(rows){
     return JSON.stringify((rows||[]).filter(row=>!!row?.data).map(row=>[
         importPaymentLookupKey(row.data),String(row.data.paymentMonth||"")
@@ -24718,6 +25244,7 @@ function cancelPendingImportPersonPreview(){
 }
 
 async function renderExcelImportPreview({forceFreshHistory=false}={}){
+    if(excelImportConfirmInProgress && !forceFreshHistory) return false;
     cancelPendingImportPersonPreview();
     const previewGeneration = excelImportPreviewGeneration;
     confirmExcelImportBtn.disabled = true;
@@ -24746,7 +25273,11 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                     // On Confirm, run a fresh server check before ANY write.
                     excelPreviewReusedDuplicateHistory=true;
                 }else{
-                    await ensureImportDuplicateHistoryForRows(localRows);
+                    const checkedPayments=await ensureImportDuplicateHistoryForRows(localRows);
+                    if(previewGeneration !== excelImportPreviewGeneration) return false;
+                    const completeLegacyHistory=importDuplicateHistoryLoaded===true && checkedPayments===importDuplicateHistoryPayments;
+                    importDuplicateHistoryPayments=checkedPayments;
+                    importDuplicateHistoryLoaded=completeLegacyHistory;
                     // Indexed lookups are already small. Cache only the
                     // complete legacy snapshot, never a partial indexed result.
                     if(importDuplicateHistoryLoaded===true){
@@ -24758,7 +25289,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                     }
                     excelPreviewReusedDuplicateHistory=false;
                 }
-                if(previewGeneration !== excelImportPreviewGeneration) return;
+                if(previewGeneration !== excelImportPreviewGeneration) return false;
                 // Pass 2: original warnings and cross-month IPC comparisons,
                 // now backed by the complete cached payment history.
                 rows = buildExcelImportRows();
@@ -24772,7 +25303,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         }
 
     }catch(error){
-        if(previewGeneration !== excelImportPreviewGeneration) return;
+        if(previewGeneration !== excelImportPreviewGeneration) return false;
 
         excelImportRows = [];
 
@@ -24791,7 +25322,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
 
         previewExcelPasteBtn.disabled = false;
 
-        return;
+        return false;
     }
 
     previewExcelPasteBtn.disabled = false;
@@ -24803,18 +25334,13 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         rows
     );
 
-    const validCount =
-        rows.filter(
-            item =>
-                item.errors.length === 0
-        ).length;
-
-    const errorCount =
-        rows.length -
-        validCount;
+    const duplicateCount = rows.filter(item => !!item.exactOutstandingDuplicate).length;
+    const eligibleRows = rows.filter(item => !item.exactOutstandingDuplicate);
+    const validCount = eligibleRows.filter(item => item.errors.length === 0 && item.data).length;
+    const errorCount = eligibleRows.length - validCount;
 
     const reviewCount =
-        rows.filter(
+        eligibleRows.filter(
             item =>
                 Array.isArray(
                     item.warnings
@@ -24835,6 +25361,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         <span class="import-badge error">
             ⚠ ${escapeHTML(t("importErrors",{n:errorCount}))}
         </span>
+        ${duplicateCount ? `<span class="import-badge error">⛔ ${escapeHTML(exactOutstandingImportMessage(duplicateCount))}</span>` : ""}
         ${
             reviewCount
                 ?
@@ -24888,7 +25415,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                                 item.data || {};
 
                             const hasError =
-                                item.errors.length > 0;
+                                item.errors.length > 0 || !!item.exactOutstandingDuplicate;
 
                             const hasReviewWarning =
                                 !hasError &&
@@ -24920,6 +25447,7 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
                                     <td>${escapeHTML(data.remark || "")}</td>
                                     <td class="import-error-text">
                                         ${escapeHTML(item.errors.join("; "))}
+                                        ${item.exactOutstandingDuplicate ? `<div class="import-duplicate-risk">⛔ ${escapeHTML(exactOutstandingImportMessage(1))}</div>` : ""}
                                         ${
                                             item.crossMonthDuplicate
                                                 ? `<div class="import-duplicate-risk">⚠ ${escapeHTML(crossMonthDuplicateImportDetail(item.crossMonthDuplicate))}</div>`
@@ -24951,9 +25479,10 @@ async function renderExcelImportPreview({forceFreshHistory=false}={}){
         "block";
 
     confirmExcelImportBtn.disabled =
-        !rows.length ||
+        !validCount ||
         errorCount > 0 ||
         reviewCount > 0;
+    return true;
 }
 
 
@@ -25716,6 +26245,110 @@ function smartContractReviewMessage(match){
 }
 
 
+
+/* Atomic Excel groups: every contract payment links to a real master in the same commit.
+   Existing master fields keep the previous fill-blanks-only synchronization policy. */
+async function prepareAtomicExcelMasters(rows){
+    const projects=rows.filter(x=>x.data?.paymentType!=="other"&&x.data?.project&&x.data?.contractNo).map(x=>x.data.project);
+    const map=new Map();
+    if(!projects.length)return map;
+    for(const item of await freshPaymentMasters([...new Set(projects)])){
+        const key=paymentContractKey(item.project,item.contractNo);
+        if(map.has(key)&&map.get(key).id!==item.id)map.set(key,{ambiguous:true});
+        else map.set(key,item);
+    }
+    return map;
+}
+async function commitAtomicExcelChunk(chunk,masterMap,importBatchId){
+    const groups=new Map();
+    const entries=chunk.map(item=>{
+        const data={...item.data};
+        delete data.__newContractMaster;
+        const paymentRef=doc(paymentsRef);
+        const key=data.paymentType==="other"?"":paymentContractKey(data.project,data.contractNo);
+        if(key){
+            if(!data.project||!data.contractNo)throw Error(t("contractMissing"));
+            if(!groups.has(key))groups.set(key,{data:{...data},known:masterMap.get(key)});
+            else{
+                const merged=groups.get(key).data;
+                for(const field of ["company","bankAccount","contractName","costType","contractType","personInCharge"]){
+                    if(!normalize(merged[field])&&normalize(data[field]))merged[field]=data[field];
+                }
+            }
+        }
+        return {data,paymentRef,key,crossMonthDuplicate:item.crossMonthDuplicate};
+    });
+    for(const group of groups.values()){
+        if(group.known?.ambiguous)throw Error(editMasterCopy("ambiguous"));
+        if(group.data.contractId&&group.known?.id!==group.data.contractId)throw Error(editMasterCopy("changed"));
+        group.ref=group.known?doc(contractsRef,group.known.id):await paymentCreatedContractRef(group.data);
+    }
+    const writePayments=(writer,linked)=>{
+        const audit=[];
+        for(const entry of entries){
+            const paymentData={...entry.data};
+            if(entry.key)paymentData.contractId=linked.get(entry.key);
+            writer.set(entry.paymentRef,{
+                ...paymentData,
+                createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
+                source:"excel-paste",createdByUid:currentAuthUser.uid,
+                createdByEmail:currentAuthUser.email||"",importBatchId
+            });
+            audit.push({payment:{...paymentData,id:entry.paymentRef.id},crossMonthDuplicate:entry.crossMonthDuplicate});
+        }
+        return audit;
+    };
+    if(!groups.size){
+        const batch=writeBatch(db);
+        const audit=writePayments(batch,new Map());
+        await batch.commit();
+        return {audit,added:0,updated:0,unchanged:0,updateDetails:[],masters:[]};
+    }
+    const result=await runTransaction(db,async tx=>{
+        // Firestore requires all reads before any transaction writes.
+        const reads=[];
+        for(const [key,group] of groups)reads.push({key,group,snapshot:await tx.get(group.ref)});
+        const linked=new Map(),masters=[],updateDetails=[];
+        let added=0,updated=0,unchanged=0;
+        for(const {key,group,snapshot} of reads){
+            const data=group.data,ref=group.ref;
+            linked.set(key,ref.id);
+            if(!snapshot.exists()){
+                if(group.known)throw Error(t("contractMissing"));
+                const master=buildPaymentCreatedContract(data);
+                tx.set(ref,master);
+                masters.push({key,row:{id:ref.id,...master}});
+                added++;
+                continue;
+            }
+            const old=snapshot.data();
+            if(paymentContractKey(old.project,old.contractNo)!==key)throw Error(editMasterCopy("ambiguous"));
+            // A different supplier/account/name after preview is not a safe relink.
+            for(const field of ["company","bankAccount","contractName"]){
+                if(normalize(old[field])&&normalize(data[field])&&normalize(old[field])!==normalize(data[field]))throw Error(editMasterCopy("changed"));
+            }
+            const patch={};
+            if(normalize(data.personInCharge)&&normalize(data.personInCharge)!==normalize("Data Import")&&normalize(data.personInCharge)!==normalize(old.personInCharge))patch.personInCharge=data.personInCharge;
+            for(const field of ["company","bankAccount","contractName","costType","contractType"]){
+                if(normalize(data[field])&&!normalize(old[field]))patch[field]=data[field];
+            }
+            const fields=Object.keys(patch);
+            if(fields.length){
+                Object.assign(patch,{updatedAt:serverTimestamp(),lastSyncedFrom:"payment_excel_paste",lastSyncedBy:currentOperatorName||"",lastSyncedByUid:currentAuthUser?.uid||""});
+                Object.assign(patch,contractReviewPatch({...old,id:ref.id},patch));
+                tx.update(ref,patch);
+                updateDetails.push({contractNo:data.contractNo||"",fields});
+                updated++;
+            }else unchanged++;
+            masters.push({key,row:{...old,...patch,id:ref.id}});
+        }
+        const audit=writePayments(tx,linked);
+        return {audit,added,updated,unchanged,updateDetails,masters};
+    });
+    for(const item of result.masters)masterMap.set(item.key,item.row);
+    return result;
+}
+
 async function syncImportedPaymentsToContracts(validRows){
 
     const contractRows =
@@ -25900,6 +26533,7 @@ async function syncImportedPaymentsToContracts(validRows){
                             ].includes(field)
                     );
 
+                Object.assign(patch,contractReviewPatch({...old,id:existing.id},patch));
                 await updateDoc(
                     doc(
                         db,
@@ -25927,70 +26561,20 @@ async function syncImportedPaymentsToContracts(validRows){
             continue;
         }
 
-        const newContract = {
-            personInCharge:
-                (
-                    normalize(data.personInCharge) &&
-                    normalize(data.personInCharge) !== normalize("Data Import")
-                )
-                    ? data.personInCharge
-                    : "",
-
-            project:
-                data.project || "",
-
-            company:
-                data.company || "",
-
-            bankAccount:
-                data.bankAccount || "",
-
-            contractNo:
-                data.contractNo || "",
-
-            contractName:
-                data.contractName || "",
-
-            costType:
-                data.costType || "",
-
-            contractType:
-                data.contractType || "",
-
-            status:
-                "Active",
-
-            createdAt:
-                serverTimestamp(),
-
-            updatedAt:
-                serverTimestamp(),
-
-            source:
-                "payment_excel_paste",
-
-            createdBy:
-                currentOperatorName || "",
-
-            createdByUid:
-                currentAuthUser?.uid || ""
-        };
-
-        const created =
-            await addDoc(
-                contractsRef,
-                newContract
-            );
-
-        existingMap.set(
-            key,
-            {
-                id:created.id,
-                data:newContract
-            }
-        );
-
-        added++;
+        const newContract=buildPaymentCreatedContract(data);
+        const created=await paymentCreatedContractRef(data);
+        const createdNow=await runTransaction(db,async tx=>{
+            const latest=await tx.get(created);
+            if(latest.exists())return false;
+            tx.set(created,newContract);
+            return true;
+        });
+        if(createdNow){
+            existingMap.set(key,{id:created.id,data:newContract});
+            added++;
+        }else{
+            unchanged++;
+        }
     }
 
     /*
@@ -26084,6 +26668,9 @@ function requestCrossMonthImportDecision(rows){
         riskyRows.map(item => {
             const incoming = item.data;
             const existing = item.crossMonthDuplicate;
+            const previousAmount=Number(isPaymentPaid(existing)?existing.processActualAmount:existing.amount)||0;
+            const sameAmount=Math.abs(previousAmount-(Number(incoming.amount)||0))<0.5;
+            const sameAmountWarning=sameAmount ? (currentLanguage==="zh" ? "⚠ 金额相同，请确认不是重复付款。" : currentLanguage==="en" ? "⚠ Same amount: confirm this is not a duplicate payment." : "⚠ Trùng số tiền: xác nhận đây không phải thanh toán trùng.") : "";
             const identity = [
                 incoming.project,
                 incoming.contractNo,
@@ -26096,6 +26683,7 @@ function requestCrossMonthImportDecision(rows){
                     <div class="cross-month-import-existing">
                         ${escapeHTML(crossMonthDuplicateImportDetail(existing))}
                     </div>
+                    ${sameAmountWarning?`<div class="cross-month-import-existing">${escapeHTML(sameAmountWarning)}</div>`:""}
                     <div class="cross-month-import-incoming">
                         ${escapeHTML(t("importDuplicateIncoming",{
                             month:incoming.paymentMonth || "—",
@@ -26153,9 +26741,12 @@ confirmExcelImportBtn.addEventListener(
     "click",
     async () => {
 
-        if(!ensureOperator()){
+        if(!ensureOperator() || excelImportConfirmInProgress || confirmExcelImportBtn.disabled){
             return;
         }
+        excelImportConfirmInProgress=true;
+        const inputBefore=excelImportInputSignature();
+        try{
 
         if(excelPreviewReusedDuplicateHistory ||
            (typeof PAYMENT_INDEX_V2_QUERY_CODE_ENABLED!=='undefined' && PAYMENT_INDEX_V2_QUERY_CODE_ENABLED && importDuplicateHistoryLoaded!==true)){
@@ -26166,16 +26757,17 @@ confirmExcelImportBtn.addEventListener(
             // the original validation and any write. Keep one-click import
             // when nothing changed, but require review if new conflicts
             // appear or the server request fails.
-            const beforeWarnings=JSON.stringify(excelImportRows.map(row=>({
-                rowNumber:row.rowNumber,errors:row.errors,warnings:row.warnings,
-                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate
-            })));
-            await renderExcelImportPreview({forceFreshHistory:true});
-            const afterWarnings=JSON.stringify(excelImportRows.map(row=>({
-                rowNumber:row.rowNumber,errors:row.errors,warnings:row.warnings,
-                notices:row.notices,crossMonthDuplicate:row.crossMonthDuplicate
-            })));
-            if(confirmExcelImportBtn.disabled||beforeWarnings!==afterWarnings){
+            const beforeReview=excelImportReviewSignature(excelImportRows);
+            const priorRiskRows=new Set(excelImportRows.filter(row=>row.crossMonthDuplicate).map(row=>row.rowNumber));
+            const refreshed=await renderExcelImportPreview({forceFreshHistory:true});
+            const afterReview=excelImportReviewSignature(excelImportRows);
+            const latestRiskRows=new Set(excelImportRows.filter(row=>row.crossMonthDuplicate).map(row=>row.rowNumber));
+            const riskDisappeared=[...priorRiskRows].some(n=>!latestRiskRows.has(n));
+            // New or changed IPC warnings are shown in the supplemental dialog
+            // below, on this same click. Only block actual validation changes,
+            // failed/superseded checks, changed inputs or a disappeared risk.
+            if(!refreshed || confirmExcelImportBtn.disabled || inputBefore!==excelImportInputSignature() ||
+               beforeReview!==afterReview || riskDisappeared){
                 alert(currentLanguage==="zh"
                     ? "已重新核对 IPC。请检查最新预览和提示后再确认导入。"
                     : currentLanguage==="en"
@@ -26185,8 +26777,15 @@ confirmExcelImportBtn.addEventListener(
             }
         }
 
+        // Skip only the exact unpaid duplicates, never other validation errors.
+        const blockedRows = excelImportRows.filter(item => !!item.exactOutstandingDuplicate);
+        const eligibleRows = excelImportRows.filter(item => !item.exactOutstandingDuplicate);
+        if(blockedRows.length && !eligibleRows.length){
+            alert("⛔ " + exactOutstandingImportMessage(blockedRows.length));
+            return;
+        }
         const validRows =
-            excelImportRows.filter(
+            eligibleRows.filter(
                 item =>
                     item.errors.length === 0 &&
                     item.data
@@ -26201,7 +26800,7 @@ confirmExcelImportBtn.addEventListener(
 
         if(
             validRows.length !==
-            excelImportRows.length
+            eligibleRows.length
         ){
             alert(
                 "⚠ " + t("importFixErrors")
@@ -26210,7 +26809,7 @@ confirmExcelImportBtn.addEventListener(
         }
 
         const rowsNeedContractReview =
-            excelImportRows.filter(
+            eligibleRows.filter(
                 item =>
                     Array.isArray(
                         item.warnings
@@ -26229,10 +26828,23 @@ confirmExcelImportBtn.addEventListener(
             return;
         }
 
+        if(blockedRows.length){
+            const message = exactOutstandingImportMessage(blockedRows.length) + "\n\n" +
+                (currentLanguage === "zh" ? "跳过重复记录，仅导入剩余 "+validRows.length+" 笔？"
+                    : currentLanguage === "en" ? "Skip duplicates and import only the remaining "+validRows.length+" rows?"
+                    : "Bỏ qua hồ sơ trùng và chỉ nhập "+validRows.length+" hồ sơ còn lại?");
+            if(!window.confirm(message)) return;
+        }
+
+        const approvedPreviewGeneration=excelImportPreviewGeneration;
         const supplementalApproved =
             await requestCrossMonthImportDecision(validRows);
 
         if(!supplementalApproved){
+            return;
+        }
+        if(!pasteExcelModal.classList.contains("show") || approvedPreviewGeneration!==excelImportPreviewGeneration ||
+           inputBefore!==excelImportInputSignature()){
             return;
         }
 
@@ -26256,75 +26868,30 @@ confirmExcelImportBtn.addEventListener(
                 .slice(2,8);
 
         let committedImportRows = 0;
+        let importStage = "payment";
 
         try{
 
-            // Firestore batch max is safely respected by splitting imports.
-            const CHUNK_SIZE = 400;
-            const importAuditEntries = [];
-
-            for(
-                let start = 0;
-                start < validRows.length;
-                start += CHUNK_SIZE
-            ){
-
-                const chunk =
-                    validRows.slice(
-                        start,
-                        start + CHUNK_SIZE
-                    );
-
-                const batch =
-                    writeBatch(db);
-
-                chunk.forEach(
-                    item => {
-
-                        const paymentDoc =
-                            doc(
-                                paymentsRef
-                            );
-
-                        const paymentData =
-                            {
-                                ...item.data
-                            };
-
-                        delete paymentData.__newContractMaster;
-
-                        /* Keep the generated document ID for its audit row. */
-                        importAuditEntries.push({
-                            payment:{
-                                ...paymentData,
-                                id:paymentDoc.id
-                            },
-                            crossMonthDuplicate:item.crossMonthDuplicate
-                        });
-
-                        batch.set(
-                            paymentDoc,
-                            {
-                                ...paymentData,
-                                createdAt:
-                                    serverTimestamp(),
-                                updatedAt:
-                                    serverTimestamp(),
-                                source:
-                                    "excel-paste",
-                                createdByUid:currentAuthUser.uid,
-                                createdByEmail:currentAuthUser.email || "",
-
-                                importBatchId:
-                                    importBatchId
-                            }
-                        );
-                    }
-                );
-
-                await batch.commit();
-                committedImportRows += chunk.length;
-                lastImportBatchId = importBatchId;
+            // Bound transaction writes (at most one Master + one Payment per row).
+            const CHUNK_SIZE=150;
+            const importAuditEntries=[];
+            const contractSyncResult={added:0,updated:0,unchanged:0,updateDetails:[]};
+            importStage="contract";
+            const masterMap=await prepareAtomicExcelMasters(validRows);
+            for(let start=0;start<validRows.length;start+=CHUNK_SIZE){
+                const chunk=validRows.slice(start,start+CHUNK_SIZE);
+                importStage="payment";
+                const result=await commitAtomicExcelChunk(chunk,masterMap,importBatchId);
+                committedImportRows+=chunk.length;
+                importAuditEntries.push(...result.audit);
+                for(const field of ["added","updated","unchanged"])contractSyncResult[field]+=result[field];
+                contractSyncResult.updateDetails.push(...result.updateDetails);
+                // Reuse the already loaded local Master cache and update notice before optional work.
+                const changedIds=new Set(result.masters.map(x=>x.row.id));
+                allContracts=[...allContracts.filter(x=>!changedIds.has(x.id)),...result.masters.map(x=>x.row)];
+                updatePaymentReviewFromContractCache();
+                importStage="local";
+                lastImportBatchId=importBatchId;
                 localStorage.setItem("paymentHistoryLastImportBatchId",importBatchId);
                 updateUndoImportButton();
             }
@@ -26335,6 +26902,7 @@ confirmExcelImportBtn.addEventListener(
                inside the chunk loop, so an import over 400 rows duplicated
                audit entries.
             */
+            importStage = "audit";
             for(const entry of importAuditEntries){
                 await logActivity(
                     "ADD",
@@ -26349,6 +26917,7 @@ confirmExcelImportBtn.addEventListener(
                Auto-save Vendor Master from imported MEP rows.
                Company + Bank from Excel become reusable for manual MEP entry.
             */
+            importStage = "vendor";
             const importedMEPVendors =
                 validRows
                     .map(item => item.data)
@@ -26369,16 +26938,10 @@ confirmExcelImportBtn.addEventListener(
                 );
             }
 
-            /*
-               Auto-sync normal contract rows into Contract Master.
-               Payment-only fields are never copied.
-            */
-            const contractSyncResult =
-                await syncImportedPaymentsToContracts(
-                    validRows
-                );
+            // Contract creation and enrichment already committed atomically with Payment.
+            // No second Master scan is needed after import.
 
-
+            importStage = "local";
             lastImportBatchId =
                 importBatchId;
 
@@ -26389,6 +26952,15 @@ confirmExcelImportBtn.addEventListener(
 
             updateUndoImportButton();
 
+            importStage = "ui";
+            excelPasteArea.value = "";
+            excelImportRows = [];
+            closeExcelPasteImportModal();
+
+            importStage = "refresh";
+            await loadPayments();
+
+            importStage = "ui";
             alert(
                 "✅ " +
                 t(
@@ -26409,12 +26981,6 @@ confirmExcelImportBtn.addEventListener(
                 )
             );
 
-            excelPasteArea.value = "";
-            excelImportRows = [];
-
-            closeExcelPasteImportModal();
-
-            await loadPayments();
 
         }catch(error){
 
@@ -26424,17 +26990,40 @@ confirmExcelImportBtn.addEventListener(
             );
 
             if(committedImportRows){
-                await logActivity("IMPORT_PARTIAL",{paymentMonth:importDefaultMonth.value || CURRENT_MONTH},
-                    "Batch="+importBatchId+"; committed="+committedImportRows);
-                try{ await loadPayments(); }catch(refreshError){ console.warn("PARTIAL IMPORT REFRESH",refreshError); }
-                updateUndoImportButton();
+                const allSaved = committedImportRows === validRows.length;
+                const failureStage = importStage;
+                const errorCode = String(error?.code || "unknown").replace(/[^a-zA-Z0-9_\/-]/g,"").slice(0,100);
+                // Committed rows must never be presented as a failed save or left
+                // in a retryable preview. The existing Undo Last Import remains available.
+                lastImportBatchId = importBatchId;
+                try{ localStorage.setItem("paymentHistoryLastImportBatchId",importBatchId); }catch(storageError){ console.warn("IMPORT RECOVERY STORAGE",storageError); }
+                excelPasteArea.value = "";
+                excelImportRows = [];
+                try{ closeExcelPasteImportModal(); }catch(uiError){ console.warn("IMPORT RECOVERY UI",uiError); }
+                try{ updateUndoImportButton(); }catch(uiError){ console.warn("IMPORT RECOVERY UNDO",uiError); }
+                try{
+                    await logActivity(allSaved ? "IMPORT_POST_SAVE_WARNING" : "IMPORT_PARTIAL",
+                        {paymentMonth:importDefaultMonth.value || CURRENT_MONTH},
+                        "Batch="+importBatchId+"; committed="+committedImportRows+"; total="+validRows.length+"; stage="+failureStage+"; code="+errorCode);
+                }catch(logError){ console.warn("IMPORT RECOVERY LOG",logError); }
+                if(failureStage !== "refresh"){
+                    try{ await loadPayments(); }catch(refreshError){ console.warn("IMPORT RECOVERY REFRESH",refreshError); }
+                }
+                const recovery = allSaved
+                    ? (currentLanguage === "zh"
+                        ? "已成功保存全部 "+committedImportRows+" 笔付款。后续处理有异常，请勿重复导入。请联系管理员核查。"
+                        : currentLanguage === "en"
+                            ? "All "+committedImportRows+" payment rows were saved. A follow-up step needs review. Do not import again; contact Admin."
+                            : "Đã lưu đủ "+committedImportRows+"/"+validRows.length+" hồ sơ thanh toán. Bước xử lý sau khi lưu cần kiểm tra. KHÔNG import lại. Vui lòng báo Admin.")
+                    : (currentLanguage === "zh"
+                        ? "已保存 "+committedImportRows+"/"+validRows.length+" 行。请先撤销最近导入并核查，再重试。"
+                        : currentLanguage === "en"
+                            ? "Saved "+committedImportRows+" rows out of "+validRows.length+". Undo Last Import and verify before retrying."
+                            : "Đã lưu "+committedImportRows+"/"+validRows.length+" hồ sơ. Không import lại toàn bộ. Hãy hoàn tác import gần nhất và kiểm tra trước khi thử lại.");
+                alert("⚠ " + recovery);
+            }else{
+                alert("❌ " + error.message);
             }
-            const recovery = !committedImportRows ? "" : currentLanguage === "zh"
-                ? "\n已保存 "+committedImportRows+" 行。请先撤销最近导入，再重试。"
-                : currentLanguage === "en"
-                    ? "\nSaved "+committedImportRows+" rows. Undo Last Import before retrying."
-                    : "\nĐã lưu "+committedImportRows+" dòng. Dùng Hoàn tác import gần nhất trước khi thử lại.";
-            alert("❌ " + error.message + recovery);
 
         }finally{
 
@@ -26443,6 +27032,12 @@ confirmExcelImportBtn.addEventListener(
 
             confirmExcelImportBtn.textContent =
                 originalText;
+        }
+        }finally{
+            excelImportConfirmInProgress=false;
+            if(pasteExcelModal.classList.contains("show") && inputBefore!==excelImportInputSignature()){
+                void renderExcelImportPreview();
+            }
         }
     }
 );
@@ -27489,6 +28084,8 @@ refreshBtn.addEventListener(
                 optionalReloads.push(
                     loadContracts({force:true})
                 );
+            }else if(isAdmin()){
+                optionalReloads.push(refreshPaymentContractReviewNotice());
             }
 
             if(vendorsLoaded){
@@ -31939,7 +32536,7 @@ function matchesHeaderColumnFilters(item,skipIndex = null){
 function getHeaderColumnAvailableValues(index){
     const unique =
         new Set(
-            getFilteredPayments(index)
+            getHighlightViewPayments(index)
                 .map(
                     item =>
                         getHeaderColumnFilterKey(
@@ -32086,7 +32683,7 @@ function renderHeaderColumnFilterIndicators(){
                 if(trigger){
                     trigger.classList.toggle(
                         "filter-active",
-                        headerColumnFilters.has(index)
+                        headerColumnFilters.has(index)||(!!paymentHighlightFilter&&paymentHighlightColumnIndex===index)||(!!paymentHighlightSort&&paymentHighlightSortColumnIndex===index)
                     );
                 }
             }
@@ -32106,6 +32703,7 @@ function setPaymentSortFromColumnMenu(index,direction){
         return;
     }
 
+    if(direction||paymentHighlightSortColumnIndex===index){paymentHighlightSort="";paymentHighlightSortColumnIndex=null;}
     const remaining =
         getActivePaymentSorts()
             .filter(item => item.key !== key);
@@ -32204,6 +32802,7 @@ function openHeaderColumnMenu(index, trigger){
         activeSort?.direction === "desc"
     );
 
+    paymentHighlightUI?.refreshFilter();
     columnHeaderMenu.classList.add("show");
 
     const rect = trigger.getBoundingClientRect();
@@ -32396,6 +32995,7 @@ clearHeaderColumnFilterBtn.addEventListener(
             headerColumnFilters.delete(
                 activeHeaderColumnIndex
             );
+            if(paymentHighlightColumnIndex===activeHeaderColumnIndex){paymentHighlightFilter="";paymentHighlightColumnIndex=null;}
         }
 
         closeHeaderColumnMenu();
@@ -32715,6 +33315,7 @@ function enterpriseUIText(){
 
 
 function updateEnterpriseUITranslations(){
+    paymentHighlightUI?.sync();
 
     const copy =
         enterpriseUIText();
@@ -32975,6 +33576,7 @@ function buildDataFirstLayout(){
     );
 
 
+    paymentHighlightUI=createPaymentHighlightUI({headerMenu:columnHeaderMenu,filterBefore:columnFilterSearch.closest(".column-filter-search-wrap"),language:()=>currentLanguage,canEdit:()=>isAdmin(),canView:()=>isAdmin()||isStaff(),scopeRows:()=>getFilteredPayments(),getFilter:()=>paymentHighlightFilter,setFilter:value=>{paymentHighlightFilter=value;paymentHighlightColumnIndex=value?activeHeaderColumnIndex:null;closeHeaderColumnMenu();selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();},getSort:()=>paymentHighlightSort,setSort:value=>{paymentHighlightSort=value;paymentHighlightSortColumnIndex=value?activeHeaderColumnIndex:null;closeHeaderColumnMenu();renderPayments();updateBatchSelectionUI();},save:savePaymentHighlights});
     bulkWrap.appendChild(
         bulkTrigger
     );
@@ -32985,6 +33587,8 @@ function buildDataFirstLayout(){
 
 
     [
+        /* Admin review shortcut: outside the hidden title, before primary actions. */
+        document.getElementById("paymentContractReviewNotice"),
         /* Primary */
         addBtn,
         /* Import / export */
@@ -33466,6 +34070,7 @@ function buildDataFirstLayout(){
 
             headerColumnFilters.clear();
             closeHeaderColumnMenu();
+            resetPaymentHighlightFilter();
 
             /* Daily work starts with active items, not the full archive. */
             paymentStatusFilter.value = "unpaid";
@@ -33669,7 +34274,7 @@ function applyTheme(theme,save=true){
         safeTheme;
 
     document.documentElement.dataset.theme =
-        safeTheme;
+        paymentRedVintagePreview.activeTheme() || paymentPastelPreview.activeTheme() || (paymentHoneyPreview.isActive() ? "honey-tet-preview" : safeTheme);
 
     document
         .querySelectorAll(
@@ -33847,6 +34452,12 @@ function initThemePicker(){
         }
     );
 
+    window.addEventListener("resize",() => {
+        if(panel.classList.contains("show")){
+            positionViewportPopover(panel,button,8);
+        }
+    });
+
     updateThemePickerLanguage();
     loadSavedTheme();
 }
@@ -33889,11 +34500,7 @@ function mountAllModalsAtBodyRoot(){
         }
     );
 
-    window.addEventListener("resize",() => {
-        if(panel.classList.contains("show")){
-            positionViewportPopover(panel,button,8);
-        }
-    });
+
 }
 
 mountAllModalsAtBodyRoot();
@@ -39024,6 +39631,45 @@ function extractBulkUncPdfInfo(pdfExtract){
     }
     const legacy = extractBulkUncInfo(legacyText);
     const combined = legacyText + "\n" + layoutText;
+    // Bank of Communications outward remittance receipt: accounting date
+    // is printed in the footer, sometimes out of PDF text-stream order.
+    if(/\bBank\s+of\s+Communications\b/i.test(combined) &&
+       /\bOUTWARD\s+REMITTANCE\b/i.test(combined) &&
+       /\bReciprocal\s+A\s*\/\s*C\b/i.test(combined)){
+        const receiptPattern = /\bReceipt\s+No\s*\.?\s*[:：]?\s*\d+/gi;
+        if([legacyText,layoutText].some(value=>(value.match(receiptPattern)||[]).length>1)){
+            throw new Error("PDF chứa nhiều giấy báo thanh toán. Hãy tách mỗi giấy báo thành một file trước khi tự ghép UNC.");
+        }
+        const dates = [legacyText,layoutText].flatMap(value=>
+            [...value.matchAll(/\bAcctg\s*\.?\s*Date\s*[:：]?\s*(\d{4})\s*(\d{2})\s*(\d{2})(?!\d)/gi)]
+                .map(match=>match[1]+"-"+match[2]+"-"+match[3])
+        );
+        const validDate = value=>{
+            const [y,m,d]=value.split("-").map(Number);
+            const date=new Date(Date.UTC(y,m-1,d));
+            return y>=2000 && date.getUTCFullYear()===y &&
+                date.getUTCMonth()===m-1 && date.getUTCDate()===d;
+        };
+        // Only the explicitly labelled accounting date may be posted.
+        legacy.date = dates.length && dates.every(validDate) &&
+            new Set(dates).size===1 ? dates[0] : "";
+        const visual=extractBulkUncInfo(layoutText);
+        // Do not guess an amount if the two readings conflict.
+        if(Number.isFinite(legacy.amount) && Number.isFinite(visual.amount) &&
+           legacy.amount!==visual.amount){
+            legacy.amount=NaN;
+            legacy.remittanceAmount=NaN;
+            legacy.debitAmount=NaN;
+            legacy.date="";
+        }else if(!Number.isFinite(legacy.amount) && Number.isFinite(visual.amount)){
+            legacy.amount=visual.amount;
+            legacy.remittanceAmount=visual.remittanceAmount;
+            legacy.debitAmount=visual.debitAmount;
+        }
+        legacy.accountNumbers=[...new Set([...legacy.accountNumbers,...visual.accountNumbers])];
+        legacy.normalizedText=normalize(combined);
+        return legacy;
+    }
     if(!/\bDEBIT\s+ADVICE\b/i.test(combined) ||
        !/(?:STANDARD\s+CHARTERED|\bSCBL[A-Z0-9]*\b)/i.test(combined) ||
        !layoutText){
@@ -40141,8 +40787,14 @@ document.addEventListener("keydown",event=>{
    if(!isAdmin()||!currentAuthUser)return [];
    const visible=new Set([...paymentBody.querySelectorAll(".timeline-detail-btn[data-id]")].map(el=>String(el.dataset.id||"")));
    return getFilteredPayments()
-     .filter(p=>p.deleted!==true&&visible.has(String(p.id)))
-     .map(p=>({id:String(p.id),project:String(p.project||""),contractNo:String(p.contractNo||""),ipcNo:String(p.ipcNo||"")}));
+     .filter(p=>p.deleted!==true&&!isPaymentArchived(p)&&!isPaymentCancelled(p)&&!isPaymentCarriedForward(p)&&visible.has(String(p.id)))
+     .map(p=>({id:String(p.id),project:String(p.project||""),contractNo:String(p.contractNo||""),ipcNo:String(p.ipcNo||""),paymentMonth:String(p.paymentMonth||""),ipcDocumentUrl:String(p.ipcDocumentUrl||"")}));
+ };
+ // Write-through only after the server transaction succeeds, so archive uses the saved link.
+ window.__ipcDriveWriteThrough=(id,url)=>{
+   if(!isAdmin()||!currentAuthUser)return;
+   const row=allPayments.find(p=>String(p.id)===String(id));
+   if(row)row.ipcDocumentUrl=String(url||"");
  };
  </script>
 
