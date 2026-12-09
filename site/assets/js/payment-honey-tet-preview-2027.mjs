@@ -7,7 +7,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  const root=document.documentElement;
  let button=null,stylesheet=null,title=null,footer=null,active=false,pending=false,epoch=0,suspended=[],controls=null,header=null;
  const theme="honey-tet-preview";
- let stopGreetingWatch=null;
+ let stopGreetingWatch=null,stopOptions=null;
  function watchGreeting(totalBar){
   const table=document.getElementById("paymentTable"),body=document.getElementById("paymentBody");
   if(!footer||!table||!body)return;
@@ -56,7 +56,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  }
  function stop(restore=false){
   epoch++;pending=false;const was=active;active=false;
-  stopGreetingWatch?.();stopGreetingWatch=null;
+  stopGreetingWatch?.();stopGreetingWatch=null;stopOptions?.();stopOptions=null;
   if(was&&root.dataset.theme===theme)root.dataset.theme=getTheme()||"corporate";
   controls?.remove();controls=null;header?.removeAttribute('data-honey-controls-open');header=null;
   stylesheet?.remove();stylesheet=null;title?.remove();title=null;footer?.remove();footer=null;
@@ -73,15 +73,14 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261208-auto-greeting";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261209-compact-options";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
    clearNoel();
    header=brand.closest('.modern-app-header');
    controls=document.createElement('button');controls.type='button';controls.className='honey-controls-toggle';controls.setAttribute('aria-expanded','false');
-   controls.addEventListener('click',()=>{const open=!header.hasAttribute('data-honey-controls-open');header.toggleAttribute('data-honey-controls-open',open);controls.setAttribute('aria-expanded',String(open));});
-   controls.addEventListener('keydown',e=>{if(e.key==='Escape'){header.removeAttribute('data-honey-controls-open');controls.setAttribute('aria-expanded','false');controls.focus();}});
+   const optionsAbort=new AbortController();stopOptions=()=>optionsAbort.abort();const panel=header.querySelector('.modern-header-right');const setOptionsOpen=open=>{header.toggleAttribute('data-honey-controls-open',open);controls.setAttribute('aria-expanded',String(open));if(!open)panel?.querySelector('#headerUserMenu')?.classList.remove('show');};controls.addEventListener('click',()=>setOptionsOpen(!header.hasAttribute('data-honey-controls-open')),{signal:optionsAbort.signal});document.addEventListener('pointerdown',e=>{if(header.hasAttribute('data-honey-controls-open')&&!controls.contains(e.target)&&!panel?.contains(e.target))setOptionsOpen(false);},{signal:optionsAbort.signal});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&header.hasAttribute('data-honey-controls-open')){setOptionsOpen(false);controls.focus();}},{signal:optionsAbort.signal});
    header.append(controls);
    suspended=["paymentChaletStyle","paymentWinterPastelStyle"].map(id=>document.getElementById(id)).filter(Boolean).map(sheet=>[sheet,sheet.disabled]);
    for(const [sheet] of suspended)sheet.disabled=true;
