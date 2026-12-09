@@ -1,5 +1,5 @@
 /* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
-const VERSION='20261207-watercolor-footer';
+const VERSION='20261209-compact-options';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
  vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Xuân Như Ý',subtitle:'Lộc biếc mai vàng xuân hạnh phúc\nĐào hồng mận đỏ Tết bình an'},
@@ -80,6 +80,7 @@ function drawFooter(el,art){
 export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
  let button=null,sheet=null,banner=null,footer=null,active=false,pending=false,epoch=0,suspended=[],observer=null,resizeHandler=null,art=null,originalHeader=null,controlsToggle=null;
+ let stopOptions=null;
  const langSelect=()=>document.getElementById('languageSelect');
  const strings=()=>COPY[langSelect()?.value]||COPY[root.lang?.split('-')[0]]||COPY.vi;
  function render(){
@@ -91,7 +92,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
  }
  function repaint(){if(!active||!art)return;drawBand(banner,art.header);drawFooter(footer,art.footer);const heading=banner.querySelector('.pastel-heading'),subtitle=banner.querySelector('.pastel-subtitle');const range=document.createRange();range.selectNodeContents(heading);const text=range.getBoundingClientRect();subtitle.style.left=(text.width+42)+'px';subtitle.style.top=(heading.getBoundingClientRect().height*.32)+'px';}
  function stop(restore=false){
-  epoch++;const was=active;pending=false;active=false;observer?.disconnect();observer=null;
+  epoch++;const was=active;pending=false;active=false;stopOptions?.();stopOptions=null;observer?.disconnect();observer=null;
   if(resizeHandler)window.removeEventListener('resize',resizeHandler);resizeHandler=null;
   if(root.dataset.theme===theme)root.dataset.theme=getTheme()||'corporate';
   if(originalHeader&&banner?.contains(originalHeader)){banner.before(originalHeader);originalHeader.removeAttribute('data-pastel-controls-open');}controlsToggle?.remove();controlsToggle=null;originalHeader=null;
@@ -125,9 +126,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    controlsToggle=document.createElement('button');controlsToggle.type='button';controlsToggle.className='pastel-controls-toggle';controlsToggle.setAttribute('aria-expanded','false');
    const mark=document.createElement('span');mark.className='pastel-controls-symbol';mark.textContent='⚙';mark.setAttribute('aria-hidden','true');
    const label=document.createElement('span');label.className='pastel-controls-label';controlsToggle.append(mark,label);header.prepend(controlsToggle);
-   const setControls=open=>{header.toggleAttribute('data-pastel-controls-open',open);controlsToggle.setAttribute('aria-expanded',String(open));};
-   controlsToggle.addEventListener('click',()=>setControls(!header.hasAttribute('data-pastel-controls-open')));
-   controlsToggle.addEventListener('keydown',e=>{if(e.key==='Escape'){setControls(false);controlsToggle.focus();}});
+   const optionsAbort=new AbortController();stopOptions=()=>optionsAbort.abort();const panel=header.querySelector('.modern-header-right');const setOptionsOpen=open=>{header.toggleAttribute('data-pastel-controls-open',open);controlsToggle.setAttribute('aria-expanded',String(open));if(!open)panel?.querySelector('#headerUserMenu')?.classList.remove('show');};controlsToggle.addEventListener('click',()=>setOptionsOpen(!header.hasAttribute('data-pastel-controls-open')),{signal:optionsAbort.signal});document.addEventListener('pointerdown',e=>{if(header.hasAttribute('data-pastel-controls-open')&&!controlsToggle.contains(e.target)&&!panel?.contains(e.target))setOptionsOpen(false);},{signal:optionsAbort.signal});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&header.hasAttribute('data-pastel-controls-open')){setOptionsOpen(false);controlsToggle.focus();}},{signal:optionsAbort.signal});
 
    footer=document.createElement('footer');footer.id='paymentPastelTetFooter';
    footer.setAttribute('aria-hidden','true');
