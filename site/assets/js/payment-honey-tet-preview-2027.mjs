@@ -3,7 +3,7 @@
 export function hasHoneyGreetingSpace(tableRect,footerRect,viewportHeight){
  return !!(tableRect&&footerRect&&tableRect.width>0&&tableRect.height>0&&footerRect.height>0&&footerRect.top>=0&&footerRect.bottom<=viewportHeight+1&&tableRect.bottom+12<=footerRect.top);
 }
-export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getTheme}){
+export function createPaymentHoneyTetPreview({isAdmin,canUseTheme=isAdmin,clearNoel,restoreNoel,getTheme}){
  const root=document.documentElement;
  let button=null,stylesheet=null,title=null,footer=null,active=false,pending=false,epoch=0,suspended=[],controls=null,header=null;
  const theme="honey-tet-preview";
@@ -51,9 +51,9 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   stopGreetingWatch=()=>{disposed=true;restoreMarked();if(frame)window.cancelAnimationFrame(frame);resize?.disconnect();mutation?.disconnect();window.removeEventListener("resize",schedule);document.removeEventListener("scroll",schedule,true);};
  }
  const messages=Object.freeze({
-  vi:{lang:"vi",year:"TẾT NGUYÊN ĐÁN · 2027",heading:"Xuân Đinh Mùi",wishes:"Vạn sự như ý · Tài lộc dồi dào",label:"Lời chúc năm mới",on:"Tết vàng mật ong",off:"Thoát xem thử Tết",onTitle:"Xem thử Tết 2027 · Chỉ Admin",offTitle:"Trở về giao diện trước khi xem thử"},
-  zh:{lang:"zh-Hans",year:"丁未 · 2027",heading:"羊年纳福",wishes:"万事顺遂 · 财源广进",label:"新春祝福",on:"蜜金新春",off:"退出新春预览",onTitle:"2027 新春预览 · 仅管理员",offTitle:"返回原主题"},
-  en:{lang:"en",year:"LUNAR NEW YEAR · 2027",heading:"Year of the Goat",wishes:"Good fortune · Lasting prosperity",label:"New Year wishes",on:"Honey Gold New Year",off:"Exit New Year preview",onTitle:"2027 New Year preview · Admin only",offTitle:"Return to previous theme"}
+  vi:{lang:"vi",year:"TẾT NGUYÊN ĐÁN · 2027",heading:"Xuân Đinh Mùi",wishes:"Vạn sự như ý · Tài lộc dồi dào",label:"Lời chúc năm mới",on:"Tết vàng mật ong",off:"Về giao diện cơ bản",onTitle:"Chọn giao diện Tết 2027",offTitle:"Trở về giao diện trước khi xem thử"},
+  zh:{lang:"zh-Hans",year:"丁未 · 2027",heading:"羊年纳福",wishes:"万事顺遂 · 财源广进",label:"新春祝福",on:"蜜金新春",off:"返回基本主题",onTitle:"选择2027新春主题",offTitle:"返回原主题"},
+  en:{lang:"en",year:"LUNAR NEW YEAR · 2027",heading:"Year of the Goat",wishes:"Good fortune · Lasting prosperity",label:"New Year wishes",on:"Honey Gold New Year",off:"Return to basic theme",onTitle:"Choose 2027 New Year theme",offTitle:"Return to previous theme"}
  });
  const languageSelect=()=>document.getElementById("languageSelect");
  const copy=()=>messages[languageSelect()?.value]||messages[root.lang?.split("-")[0]]||messages.vi;
@@ -91,7 +91,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
  }
  function clear(){languageSelect()?.removeEventListener("change",render);stop(false);button?.remove();button=null;}
  function start(){
-  if(!isAdmin()||active||pending)return;
+  if(!canUseTheme()||active||pending)return;
   const brand=document.querySelector(".modern-app-header .brand-block");
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
@@ -99,7 +99,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261214-honey-header-glass";
   stylesheet=link;
   link.onload=()=>{
-   if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
+   if(ticket!==epoch||!canUseTheme()){link.remove();if(stylesheet===link)stop(false);return;}
    clearNoel();
    header=brand.closest('.modern-app-header');
    controls=document.createElement('button');controls.type='button';controls.className='honey-controls-toggle';controls.setAttribute('aria-expanded','false');
@@ -124,11 +124,11 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   document.head.append(link);
  }
  function sync(){
-  if(!isAdmin()){const was=active;clear();if(was)restoreNoel();return;}
+  if(!canUseTheme()){const was=active;clear();if(was)restoreNoel();return;}
   if(button?.isConnected){render();return;}
   const target=document.getElementById("themePickerWrap");if(!target)return;
   button=document.createElement("button");button.type="button";button.id="paymentHoneyPreviewBtn";button.className="theme-picker-trigger";
-  button.addEventListener("click",()=>{if(!isAdmin()){sync();return;}if(active)stop(true);else start();});
+  button.addEventListener("click",()=>{if(!canUseTheme()){sync();return;}if(active)stop(true);else start();});
   target.after(button);languageSelect()?.addEventListener("change",render);render();
  }
  return Object.freeze({sync,clear,isActive:()=>active});
