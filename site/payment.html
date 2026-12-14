@@ -15,6 +15,28 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 
 <link rel="stylesheet" href="assets/css/payment.css" data-stage1-extracted="primary">
+<style id="payment-unified-season-theme-picker">
+/* One visible picker. The existing seasonal controllers retain their own lifecycle. */
+html[data-theme] body :is(#paymentHoneyPreviewBtn,#paymentPastelPreviewBtn,#paymentRedVintagePreviewBtn){display:none!important}
+html[data-payment-tet-access="true"] body #themePickerWrap#themePickerWrap{display:inline-flex!important}
+html[data-theme$="-tet-preview"] body .modern-header-right #themePickerWrap{width:100%!important;min-width:0!important;margin:0!important}
+html[data-theme$="-tet-preview"] body .modern-header-right #themePickerBtn{width:100%!important;justify-content:space-between!important;box-sizing:border-box!important;border:1px solid var(--theme-border,#dfc1b2)!important;background:var(--theme-surface,#fff8ef)!important;color:var(--theme-text,#51232a)!important}
+html[data-theme] body #themePickerPanel#themePickerPanel{box-sizing:border-box!important;width:min(390px,calc(100vw - 16px))!important;max-height:min(70vh,560px)!important;overflow-y:auto!important;background:var(--theme-surface,#fffdf8)!important;color:var(--theme-text,#293447)!important}
+#paymentTetThemeGroup[hidden]{display:none!important}
+#themePickerPanel .payment-theme-group-title{font-size:11px;font-weight:750;margin:8px 0 6px;color:var(--theme-text,#293447);line-height:1.3}
+#paymentTetThemeGroup{margin:0 0 8px;padding:0 0 9px;border-bottom:1px solid var(--theme-border,#e3e0dc)}
+#themePickerPanel .theme-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#themePickerPanel .theme-option-name{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#themePickerPanel .payment-tet-thumbnail{display:block;position:relative;height:55px;border-radius:6px;margin-bottom:6px;overflow:hidden;border:1px solid rgba(110,73,47,.15);background:var(--tet-paper)}
+#themePickerPanel .payment-tet-thumbnail::before{content:"";display:block;height:26px;background:var(--tet-art) center/cover no-repeat,var(--tet-color)}
+#themePickerPanel .payment-tet-thumbnail::after{content:"";position:absolute;inset:31px 7px 5px;background:linear-gradient(var(--tet-color),var(--tet-color)) 0 0/100% 5px no-repeat,linear-gradient(#ffffffaa,#ffffffaa) 0 8px/100% 100% no-repeat;border-radius:2px;opacity:.84}
+#themePickerPanel [data-tet-choice="honey"]{--tet-art:url("assets/tet-honey-2027/honey-header-cohesive.svg");--tet-color:#c99337;--tet-paper:#fff2d6}
+#themePickerPanel [data-tet-choice="pastel"]{--tet-art:url("assets/tet-pastel-2027/header-original.webp");--tet-color:#77998b;--tet-paper:#f8e7df}
+#themePickerPanel [data-tet-choice="red"]{--tet-art:url("assets/tet-red-vintage-2027/clean-art.png");--tet-color:#84292e;--tet-paper:#f4dfd1}
+#themePickerPanel [data-tet-choice="red"] .payment-tet-thumbnail::before{background-position:center top;background-size:100% auto}
+#themePickerPanel [aria-pressed="true"] .theme-option-name::after{content:" ✓";color:var(--theme-primary,#17365d)}
+@media(max-width:380px){#themePickerPanel .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 
 
 <style id="toolbar-unified-click-effect-fix">
@@ -1551,7 +1573,15 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 
             <div class="theme-picker-panel" id="themePickerPanel">
                 <div class="theme-picker-title" id="themePickerTitle">Choose theme</div>
-
+                <section id="paymentTetThemeGroup" hidden aria-labelledby="paymentTetThemeGroupTitle">
+                    <div class="payment-theme-group-title" id="paymentTetThemeGroupTitle">Tết 2027</div>
+                    <div class="theme-grid">
+                        <button type="button" class="theme-option" data-tet-choice="honey" aria-pressed="false"><span class="payment-tet-thumbnail" aria-hidden="true"></span><span class="theme-option-name">Vàng Mật Ong</span></button>
+                        <button type="button" class="theme-option" data-tet-choice="pastel" aria-pressed="false"><span class="payment-tet-thumbnail" aria-hidden="true"></span><span class="theme-option-name">Ngọc Xuân</span></button>
+                        <button type="button" class="theme-option" data-tet-choice="red" aria-pressed="false"><span class="payment-tet-thumbnail" aria-hidden="true"></span><span class="theme-option-name">Đỏ Vintage</span></button>
+                    </div>
+                </section>
+                <div class="payment-theme-group-title" id="paymentBasicThemeGroupTitle">Giao diện cơ bản</div>
                 <div class="theme-grid">
                     <button type="button" class="theme-option" data-theme-choice="corporate">
                         <span class="theme-preview corporate"></span>
@@ -4505,6 +4535,54 @@ function paymentNoelSeasonOpen(now=Date.now()){return now<PAYMENT_NOEL_END;}
 function canUsePaymentChaletTheme(){return paymentNoelSeasonOpen()&&(isAdmin()||isStaff());}
 // Appearance entitlement only: never use this predicate for business actions.
 function canUsePaymentTetTheme(){return isAdmin()||(!paymentNoelSeasonOpen()&&isStaff());}
+function syncPaymentThemePickerAccess(){
+ const allowed=canUsePaymentTetTheme();
+ const group=document.getElementById("paymentTetThemeGroup");
+ if(group)group.hidden=!allowed;
+ document.documentElement.toggleAttribute("data-payment-tet-access",allowed);
+ if(allowed)document.documentElement.setAttribute("data-payment-tet-access","true");
+}
+function paymentTetControllers(){
+ return {honey:paymentHoneyPreview,pastel:paymentPastelPreview,red:paymentRedVintagePreview};
+}
+function syncPaymentTetControllers(){
+ paymentHoneyPreview.sync();paymentPastelPreview.sync();paymentRedVintagePreview.sync();
+ syncPaymentThemePickerAccess();
+}
+function refreshUnifiedThemeSelection(){
+ const controllers=paymentTetControllers();
+ const active=Object.keys(controllers).find(key=>controllers[key].isActive());
+ const noel=document.documentElement.classList.contains("payment-noel-chalet")||document.documentElement.classList.contains("payment-noel-winter");
+ document.querySelectorAll("#themePickerPanel [data-tet-choice],#themePickerPanel [data-theme-choice]").forEach(option=>{
+  const selected=option.dataset.tetChoice?option.dataset.tetChoice===active:!active&&!noel&&option.dataset.themeChoice===currentTheme;
+  option.classList.toggle("active",selected);option.setAttribute("aria-pressed",String(selected));
+ });
+}
+function choosePaymentTetTheme(key){
+ if(!canUsePaymentTetTheme())return;
+ const controllers=paymentTetControllers();
+ const selected=Object.hasOwn(controllers,key)?controllers[key]:null;
+ if(!selected||selected.isActive())return;
+ // Cancel any pending competing loads, leaving the currently displayed theme intact until replacement.
+ for(const [other,controller] of Object.entries(controllers))if(other!==key&&!controller.isActive())controller.clear();
+ syncPaymentTetControllers();
+ const ids={honey:"paymentHoneyPreviewBtn",pastel:"paymentPastelPreviewBtn",red:"paymentRedVintagePreviewBtn"};
+ const control=document.getElementById(ids[key]);
+ if(control&&!control.disabled)control.click();
+}
+function choosePaymentBasicTheme(key){
+ if(!THEME_NAMES.includes(key))return;
+ const root=document.documentElement;
+ const seasonal=canUsePaymentTetTheme()||root.classList.contains("payment-noel-chalet")||root.classList.contains("payment-noel-winter");
+ if(seasonal){
+  for(const controller of Object.values(paymentTetControllers()))controller.clear();
+  clearPaymentNoel();
+  if(canUsePaymentChaletTheme())try{localStorage.setItem(paymentNoelStorageKey(),"off");}catch{}
+ }
+ applyTheme(key);
+ if(seasonal){syncPaymentTetControllers();syncPaymentChaletTheme();}
+ refreshUnifiedThemeSelection();
+}
 let paymentNoelEndTimer=null;
 let paymentNoelSeasonClosed=false;
 function syncPaymentNoelSeasonEnd(){
@@ -4519,11 +4597,8 @@ function syncPaymentNoelSeasonEnd(){
  const hadNoel=root.classList.contains("payment-noel-chalet")||root.classList.contains("payment-noel-winter")||!!document.getElementById("paymentChaletToggle")||!!document.getElementById("paymentNoelTreePreview");
  clearPaymentNoel();
  noelTreePreview.unmount();
- if(canUsePaymentTetTheme()){
-  paymentHoneyPreview.sync();
-  paymentPastelPreview.sync();
-  paymentRedVintagePreview.sync();
- }
+ if(canUsePaymentTetTheme())syncPaymentTetControllers();
+ else syncPaymentThemePickerAccess();
  document.removeEventListener("visibilitychange",syncPaymentNoelSeasonEnd);
  window.removeEventListener("focus",syncPaymentNoelSeasonEnd);
  window.removeEventListener("pageshow",syncPaymentNoelSeasonEnd);
@@ -9615,9 +9690,7 @@ function applyPaymentResultRoleUI(){
 
 function applyRoleUI(){
     paymentHighlightUI?.sync();
-    paymentHoneyPreview.sync();
-    paymentPastelPreview.sync();
-    paymentRedVintagePreview.sync();
+    syncPaymentTetControllers();
     renderPaymentContractReviewNotice();
 
     const loggedIn =
@@ -34252,6 +34325,16 @@ function updateThemePickerLanguage(){
         button.title =
             copy.title;
     }
+    const labels={
+      vi:{tet:"Tết 2027",basic:"Giao diện cơ bản",season:["Vàng Mật Ong","Ngọc Xuân","Đỏ Vintage"],base:["Navy mặc định","Vàng bơ","Nơ mật ong","Kem bạc","Gấu nâu","Xanh bơ"]},
+      zh:{tet:"2027 新春主题",basic:"基础主题",season:["蜜金新春","玉春","复古红"],base:["默认深蓝","奶油黄","蜜糖蝴蝶结","银米色","棕色小熊","奶油蓝"]},
+      en:{tet:"Lunar New Year 2027",basic:"Basic themes",season:["Honey Gold","Jade Spring","Vintage Red"],base:["Default Navy","Butter Colors","Honey Bow Pastel","Silver Cream","Happy Bear","Blue Butter"]}
+    }[currentLanguage]||{tet:"Lunar New Year 2027",basic:"Basic themes",season:["Honey Gold","Jade Spring","Vintage Red"],base:["Default Navy","Butter Colors","Honey Bow Pastel","Silver Cream","Happy Bear","Blue Butter"]};
+    const tetTitle=document.getElementById("paymentTetThemeGroupTitle"),basicTitle=document.getElementById("paymentBasicThemeGroupTitle");
+    if(tetTitle)tetTitle.textContent=labels.tet;
+    if(basicTitle)basicTitle.textContent=labels.basic;
+    document.querySelectorAll("#themePickerPanel [data-tet-choice] .theme-option-name").forEach((el,i)=>{el.textContent=labels.season[i];});
+    document.querySelectorAll("#themePickerPanel [data-theme-choice] .theme-option-name").forEach((el,i)=>{el.textContent=labels.base[i];});
 }
 
 
@@ -34412,6 +34495,8 @@ function initThemePicker(){
             );
 
             if(willOpen){
+                syncPaymentThemePickerAccess();
+                refreshUnifiedThemeSelection();
                 positionViewportPopover(panel,button,8);
                 if(
                     typeof toolsMenu !== "undefined" &&
@@ -34451,9 +34536,8 @@ function initThemePicker(){
 
                         event.stopPropagation();
 
-                        applyTheme(
-                            option.dataset.themeChoice
-                        );
+                        if(option.dataset.tetChoice)choosePaymentTetTheme(option.dataset.tetChoice);
+                        else choosePaymentBasicTheme(option.dataset.themeChoice);
 
                         panel.classList.remove(
                             "show"
@@ -34494,6 +34578,14 @@ function initThemePicker(){
         }
     });
 
+    document.addEventListener("keydown",event=>{
+        if(event.key==="Escape"&&panel.classList.contains("show")){
+            panel.classList.remove("show");
+            button.setAttribute("aria-expanded","false");
+            if(button.getClientRects().length)button.focus();
+        }
+    });
+    syncPaymentThemePickerAccess();
     updateThemePickerLanguage();
     loadSavedTheme();
 }
