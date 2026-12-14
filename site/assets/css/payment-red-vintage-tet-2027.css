@@ -237,7 +237,26 @@ html[data-theme="red-vintage-tet-preview"] body #paymentTable#paymentTable tbody
 html[data-theme="red-vintage-tet-preview"] body #paymentTable#paymentTable tbody tr:not([data-payment-highlight],.selected,.row-selected)>td:not(.amount-total-selected,:last-child,.actions-cell):not(:is(.frozen-col,.sticky-col,:nth-child(2),:nth-child(6),:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(13))){background:var(--red-row-fill)!important}
 html[data-theme="red-vintage-tet-preview"] body #paymentTable#paymentTable:not([data-red-vintage-scrolled]) tbody tr:not([data-payment-highlight],.selected,.row-selected)>td:not(.amount-total-selected,:nth-child(13),:last-child,.actions-cell):is(.frozen-col,.sticky-col,:nth-child(2),:nth-child(6),:nth-child(8),:nth-child(9),:nth-child(10)){background:var(--red-frozen-fill)!important}
 /* Amount and right action cells stay opaque; other sticky cells retain their original opaque fill while horizontally scrolled. */
-html[data-theme="red-vintage-tet-preview"] #paymentTable#paymentTable thead th,html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderInner#paymentFixedHeaderInner .payment-fixed-header-cell{background:#f1dbd1!important;color:#782c31!important;border-color:#dfc1b2!important}
+/* Vintage table headings — woven garnet ribbon with fine antique-gold thread.
+   Keep the native column geometry, sticky positions and interactive controls. */
+html[data-theme="red-vintage-tet-preview"] #paymentTable#paymentTable thead th,html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderInner#paymentFixedHeaderInner .payment-fixed-header-cell{
+ background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2232%22%20viewBox%3D%220%200%2024%2032%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23efd2a1%22%20stroke-width%3D%22.55%22%20opacity%3D%22.16%22%3E%3Cpath%20d%3D%22M12%200%2024%2016%2012%2032%200%2016ZM12%205%2020%2016%2012%2027%204%2016Z%22%2F%3E%3Cpath%20d%3D%22M0%200%204%205M24%200%2020%205M0%2032%204%2027M24%2032%2020%2027%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M12%2014.1%2013.4%2016%2012%2017.9%2010.6%2016Z%22%20fill%3D%22%23efd2a1%22%20opacity%3D%22.25%22%2F%3E%3C%2Fsvg%3E") right center/24px 32px repeat,linear-gradient(180deg,#9b3938 0%,#84292e 52%,#70242b 100%)!important;
+ color:#fff1dc!important;
+ border-color:#ad6e58!important;
+ border-top-color:#caa475!important;
+ border-bottom-color:#caa475!important;
+ box-shadow:inset 0 1px rgba(255,227,174,.27),inset 0 -2px rgba(241,200,137,.44)!important;
+ text-shadow:0 1px 1px rgba(58,9,13,.3)!important;
+ font-weight:600!important;
+}
+html[data-theme="red-vintage-tet-preview"] #paymentTable#paymentTable thead th:is(:hover,:focus-within,.sort-active,.active,.menu-open,.column-active),html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderInner#paymentFixedHeaderInner .payment-fixed-header-cell:is(:hover,.sort-active,.active){
+ background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2232%22%20viewBox%3D%220%200%2024%2032%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23efd2a1%22%20stroke-width%3D%22.55%22%20opacity%3D%22.16%22%3E%3Cpath%20d%3D%22M12%200%2024%2016%2012%2032%200%2016ZM12%205%2020%2016%2012%2027%204%2016Z%22%2F%3E%3Cpath%20d%3D%22M0%200%204%205M24%200%2020%205M0%2032%204%2027M24%2032%2020%2027%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M12%2014.1%2013.4%2016%2012%2017.9%2010.6%2016Z%22%20fill%3D%22%23efd2a1%22%20opacity%3D%22.25%22%2F%3E%3C%2Fsvg%3E") right center/24px 32px repeat,linear-gradient(180deg,#ad5045,#8e3034)!important;
+ color:#fff9e9!important;
+}
+html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderWrap#paymentFixedHeaderWrap,html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderInner#paymentFixedHeaderInner{background:#84292e!important}
+html[data-theme="red-vintage-tet-preview"] #paymentTable#paymentTable thead th :is(.column-menu-trigger,.sort-indicator),html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderInner#paymentFixedHeaderInner .payment-fixed-header-cell :is(.column-menu-trigger,.sort-indicator){color:#ffe5b8!important}
+html[data-theme="red-vintage-tet-preview"] #paymentTable#paymentTable thead th .column-menu-trigger:is(:hover,:focus,.active,.filter-active){background:rgba(255,232,184,.23)!important;color:#fff9e9!important}
+html[data-theme="red-vintage-tet-preview"] #paymentTable#paymentTable thead th input[type="checkbox"],html[data-theme="red-vintage-tet-preview"] #paymentFixedHeaderInner#paymentFixedHeaderInner .payment-fixed-header-cell input[type="checkbox"]{accent-color:#c89555}
 html[data-theme="red-vintage-tet-preview"] #paymentLiveTotalBar#paymentLiveTotalBar{background:#fff1e9!important;border-top:1px solid #ead0c5!important;color:#81232a!important;backdrop-filter:none!important}
 html[data-theme="red-vintage-tet-preview"] #paymentLiveTotalBar :is(#paymentLivePlanValue,#paymentLiveSelectedValue,#paymentLiveTotalCount){color:#8b1e28!important}
 html[data-theme="red-vintage-tet-preview"] #paymentRedVintageGreeting{position:fixed;inset:auto 0 var(--red-total) 0;height:clamp(40px,5.5vw,105px);display:flex;justify-content:center;align-items:center;pointer-events:none;user-select:none;z-index:99990;background:transparent;color:#8b1e28;font-family:var(--red-script);font-size:clamp(18px,1.8vw,28px);line-height:1.35;text-align:center}
