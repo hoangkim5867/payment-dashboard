@@ -4098,16 +4098,16 @@ window.HISTORY_2026_EDITED_PREVIEW = null;
 <script type="module">
 import {createPaymentEmergencyDrafts} from "./assets/js/payment-emergency-drafts.mjs";
 import {countPendingContracts,comparePaymentCreation,defaultPaymentOrder,contractReviewPatch,CONTRACT_REVIEW_INDEX_MARKER,contractReviewIndexReady} from "./assets/js/payment-review-order.mjs";
-import {createPaymentHoneyTetPreview} from "./assets/js/payment-honey-tet-preview-2027.mjs?v=20261209-honey-footer-clean";
-import {createPaymentRedVintagePreview} from "./assets/js/payment-red-vintage-tet-2027.mjs?v=20261209-compact-options";
-import {createPaymentPastelTetPreview} from "./assets/js/payment-pastel-tet-preview-2027.mjs?v=20261209-compact-options";
+import {createPaymentHoneyTetPreview} from "./assets/js/payment-honey-tet-preview-2027.mjs?v=20261214-season-access";
+import {createPaymentRedVintagePreview} from "./assets/js/payment-red-vintage-tet-2027.mjs?v=20261214-season-access";
+import {createPaymentPastelTetPreview} from "./assets/js/payment-pastel-tet-preview-2027.mjs?v=20261214-season-access";
 import {createNoelTreePreview} from "./assets/js/payment-noel-tree-preview.mjs";
 import {createNoelShared} from "./assets/js/payment-noel-tree-shared.mjs";
 import {isContractIdentifierInProject,filterExportWatchImportMistakes} from "./assets/js/payment-export-watch-import-guard.mjs";
 const noelTreePreview=createNoelTreePreview();
-const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>{paymentRedVintagePreview.stop(false);paymentPastelPreview.stop(false);clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
-const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentRedVintagePreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
-const paymentRedVintagePreview=createPaymentRedVintagePreview({isAdmin:()=>isAdmin(),stopOthers:()=>{paymentPastelPreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+const paymentHoneyPreview=createPaymentHoneyTetPreview({isAdmin:()=>isAdmin(),canUseTheme:canUsePaymentTetTheme,clearNoel:()=>{paymentRedVintagePreview.stop(false);paymentPastelPreview.stop(false);clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
+const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),canUseTheme:canUsePaymentTetTheme,clearNoel:()=>clearPaymentNoel(),restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme,stopHoney:()=>{paymentRedVintagePreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();}});
+const paymentRedVintagePreview=createPaymentRedVintagePreview({isAdmin:()=>isAdmin(),canUseTheme:canUsePaymentTetTheme,stopOthers:()=>{paymentPastelPreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
 import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,sortHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-excel3";
@@ -4503,6 +4503,8 @@ let paymentNoelEscapeHandler=null;
 const PAYMENT_NOEL_END=Date.parse("2026-12-26T00:00:00+07:00");
 function paymentNoelSeasonOpen(now=Date.now()){return now<PAYMENT_NOEL_END;}
 function canUsePaymentChaletTheme(){return paymentNoelSeasonOpen()&&(isAdmin()||isStaff());}
+// Appearance entitlement only: never use this predicate for business actions.
+function canUsePaymentTetTheme(){return isAdmin()||(!paymentNoelSeasonOpen()&&isStaff());}
 let paymentNoelEndTimer=null;
 let paymentNoelSeasonClosed=false;
 function syncPaymentNoelSeasonEnd(){
@@ -4517,6 +4519,11 @@ function syncPaymentNoelSeasonEnd(){
  const hadNoel=root.classList.contains("payment-noel-chalet")||root.classList.contains("payment-noel-winter")||!!document.getElementById("paymentChaletToggle")||!!document.getElementById("paymentNoelTreePreview");
  clearPaymentNoel();
  noelTreePreview.unmount();
+ if(canUsePaymentTetTheme()){
+  paymentHoneyPreview.sync();
+  paymentPastelPreview.sync();
+  paymentRedVintagePreview.sync();
+ }
  document.removeEventListener("visibilitychange",syncPaymentNoelSeasonEnd);
  window.removeEventListener("focus",syncPaymentNoelSeasonEnd);
  window.removeEventListener("pageshow",syncPaymentNoelSeasonEnd);
