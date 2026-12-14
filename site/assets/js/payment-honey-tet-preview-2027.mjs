@@ -12,20 +12,43 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const table=document.getElementById("paymentTable"),body=document.getElementById("paymentBody");
   if(!footer||!table||!body)return;
   const currentFooter=footer;
+  // Theme-only display tint. Preserve the exact saved highlight and restore
+  // the original inline paint on exit; no changes to the payment model.
+  const markedPaint=new WeakMap();
+  const mixSupported=typeof CSS!=="undefined"&&CSS.supports("background","color-mix(in srgb,#fff 67%,transparent)");
+  function softenMarked(){
+   if(!mixSupported)return;
+   for(const cell of body.querySelectorAll("tr[data-payment-highlight] > td")){
+    const original=cell.style.getPropertyValue("background"),priority=cell.style.getPropertyPriority("background");
+    const previous=markedPaint.get(cell);
+    if(previous&&original===previous.applied)continue;
+    if(!original||!CSS.supports("color",original)||priority!=="important")continue;
+    cell.style.setProperty("background", "color-mix(in srgb,"+original+" var(--honey-mark-opacity,100%),transparent)",priority);
+    markedPaint.set(cell,{original,priority,applied:cell.style.getPropertyValue("background")});
+   }
+  }
+  function restoreMarked(){
+   for(const cell of body.querySelectorAll("tr[data-payment-highlight] > td")){
+    const saved=markedPaint.get(cell);
+    if(saved&&cell.style.getPropertyValue("background")===saved.applied)cell.style.setProperty("background",saved.original,saved.priority);
+   }
+   table.removeAttribute("data-honey-scrolled");
+  }
   let frame=0,disposed=false;
   const check=()=>{
    frame=0;if(disposed||!active||footer!==currentFooter)return;
+   table.toggleAttribute("data-honey-scrolled",Math.abs(table.closest(".table-wrap")?.scrollLeft||0)>1);
    const show=hasHoneyGreetingSpace(table.getBoundingClientRect(),currentFooter.getBoundingClientRect(),window.innerHeight);
    currentFooter.style.visibility=show?"visible":"hidden";
   };
   const schedule=()=>{if(!disposed&&!frame)frame=window.requestAnimationFrame(check);};
   const resize=typeof ResizeObserver==="function"?new ResizeObserver(schedule):null;
   for(const el of [table,body,table.closest(".table-wrap"),totalBar,currentFooter,header].filter(Boolean))resize?.observe(el);
-  const mutation=typeof MutationObserver==="function"?new MutationObserver(schedule):null;
+  const mutation=typeof MutationObserver==="function"?new MutationObserver(()=>{softenMarked();schedule();}):null;
   mutation?.observe(body,{childList:true,subtree:true});
   window.addEventListener("resize",schedule);document.addEventListener("scroll",schedule,{capture:true,passive:true});
-  schedule();
-  stopGreetingWatch=()=>{disposed=true;if(frame)window.cancelAnimationFrame(frame);resize?.disconnect();mutation?.disconnect();window.removeEventListener("resize",schedule);document.removeEventListener("scroll",schedule,true);};
+  softenMarked();schedule();
+  stopGreetingWatch=()=>{disposed=true;restoreMarked();if(frame)window.cancelAnimationFrame(frame);resize?.disconnect();mutation?.disconnect();window.removeEventListener("resize",schedule);document.removeEventListener("scroll",schedule,true);};
  }
  const messages=Object.freeze({
   vi:{lang:"vi",year:"TẾT NGUYÊN ĐÁN · 2027",heading:"Xuân Đinh Mùi",wishes:"Vạn sự như ý · Tài lộc dồi dào",label:"Lời chúc năm mới",on:"Tết vàng mật ong",off:"Thoát xem thử Tết",onTitle:"Xem thử Tết 2027 · Chỉ Admin",offTitle:"Trở về giao diện trước khi xem thử"},
@@ -73,7 +96,7 @@ export function createPaymentHoneyTetPreview({isAdmin,clearNoel,restoreNoel,getT
   const totalBar=document.getElementById("paymentLiveTotalBar");if(!brand||!totalBar)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement("link");link.id="paymentHoneyTetStyle";link.rel="stylesheet";
-  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261209-honey-footer-clean";
+  link.href="assets/css/payment-honey-tet-preview-2027.css?v=20261214-honey-header-glass";
   stylesheet=link;
   link.onload=()=>{
    if(ticket!==epoch||!isAdmin()){link.remove();if(stylesheet===link)stop(false);return;}
