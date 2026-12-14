@@ -4499,7 +4499,34 @@ const paymentNoelDefaultStaff = new Set([
 let paymentNoelLanguageHandler=null;
 let paymentNoelOutsideHandler=null;
 let paymentNoelEscapeHandler=null;
-function canUsePaymentChaletTheme(){return isAdmin()||isStaff();}
+// Noel 2026 ends at midnight after 25 December in Vietnam (UTC+7).
+const PAYMENT_NOEL_END=Date.parse("2026-12-26T00:00:00+07:00");
+function paymentNoelSeasonOpen(now=Date.now()){return now<PAYMENT_NOEL_END;}
+function canUsePaymentChaletTheme(){return paymentNoelSeasonOpen()&&(isAdmin()||isStaff());}
+let paymentNoelEndTimer=null;
+let paymentNoelSeasonClosed=false;
+function syncPaymentNoelSeasonEnd(){
+ if(paymentNoelSeasonClosed)return;
+ if(paymentNoelEndTimer!==null){window.clearTimeout(paymentNoelEndTimer);paymentNoelEndTimer=null;}
+ if(paymentNoelSeasonOpen()){
+  paymentNoelEndTimer=window.setTimeout(syncPaymentNoelSeasonEnd,Math.max(1,Math.min(2147483647,PAYMENT_NOEL_END-Date.now())));
+  return;
+ }
+ paymentNoelSeasonClosed=true;
+ const root=document.documentElement;
+ const hadNoel=root.classList.contains("payment-noel-chalet")||root.classList.contains("payment-noel-winter")||!!document.getElementById("paymentChaletToggle")||!!document.getElementById("paymentNoelTreePreview");
+ clearPaymentNoel();
+ noelTreePreview.unmount();
+ document.removeEventListener("visibilitychange",syncPaymentNoelSeasonEnd);
+ window.removeEventListener("focus",syncPaymentNoelSeasonEnd);
+ window.removeEventListener("pageshow",syncPaymentNoelSeasonEnd);
+ if(hadNoel)window.dispatchEvent(new Event("resize"));
+}
+// Single local deadline timer; resume checks cover suspended/background tabs.
+document.addEventListener("visibilitychange",syncPaymentNoelSeasonEnd);
+window.addEventListener("focus",syncPaymentNoelSeasonEnd);
+window.addEventListener("pageshow",syncPaymentNoelSeasonEnd);
+syncPaymentNoelSeasonEnd();
 function paymentNoelStorageKey(){return "payment.noel.2026."+currentAuthUser?.uid;}
 function paymentNoelDefault(){
  if(!isStaff()) return "off";
@@ -13498,11 +13525,13 @@ onAuthStateChanged(
         syncPaymentChaletTheme();
         // Seasonal storage is separate from payments; no background reads on sign-in.
         // Christmas tree release: approved Admin and Staff, independent of payment permissions.
-        const noelAllowed=()=>currentAuthUser?.uid===user.uid&&(isAdmin()||isStaff());
-        const noelAdmin=isAdmin();
-        const noelShared=createNoelShared({db,doc,collection,getDoc,getDocs,query,limit,setDoc,updateDoc,writeBatch,serverTimestamp,uid:user.uid,allowed:noelAllowed});
-        const noelSession={uid:user.uid,name:currentOperatorName,admin:noelAdmin,allowed:noelAllowed,shared:noelShared};
-        if(noelAllowed())noelTreePreview.mount(noelSession);
+        const noelAllowed=()=>paymentNoelSeasonOpen()&&currentAuthUser?.uid===user.uid&&(isAdmin()||isStaff());
+        if(noelAllowed()){
+            const noelAdmin=isAdmin();
+            const noelShared=createNoelShared({db,doc,collection,getDoc,getDocs,query,limit,setDoc,updateDoc,writeBatch,serverTimestamp,uid:user.uid,allowed:noelAllowed});
+            const noelSession={uid:user.uid,name:currentOperatorName,admin:noelAdmin,allowed:noelAllowed,shared:noelShared};
+            noelTreePreview.mount(noelSession);
+        }
 
         /*
            Security Rules now require an approved signed-in profile.
