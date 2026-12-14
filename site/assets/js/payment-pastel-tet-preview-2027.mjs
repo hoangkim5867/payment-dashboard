@@ -1,10 +1,10 @@
-/* Ngoc Xuan V9 — Admin session only. Original artwork, no Firestore or persistence. */
+/* Ngoc Xuan V9 — Season-gated session theme. Original artwork, no Firestore or persistence. */
 const VERSION='20261209-compact-options';
 const ASSET_DIR=new URL('../tet-pastel-2027/',import.meta.url);
 const COPY={
- vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Thoát xem thử Tết',heading:'Xuân Như Ý',subtitle:'Lộc biếc mai vàng xuân hạnh phúc\nĐào hồng mận đỏ Tết bình an'},
- zh:{lang:'zh-Hans',on:'玉春主题',off:'退出新春预览',heading:'新春如意',subtitle:'春风送暖，福满人间\n岁岁常欢愉，年年皆胜意'},
- en:{lang:'en',on:'Jade Spring preview',off:'Exit New Year preview',heading:'Spring 2027',subtitle:'A joyful spring, a prosperous beginning'}
+ vi:{lang:'vi',on:'Tết Ngọc Xuân',off:'Về giao diện cơ bản',heading:'Xuân Như Ý',subtitle:'Lộc biếc mai vàng xuân hạnh phúc\nĐào hồng mận đỏ Tết bình an'},
+ zh:{lang:'zh-Hans',on:'玉春主题',off:'返回基本主题',heading:'新春如意',subtitle:'春风送暖，福满人间\n岁岁常欢愉，年年皆胜意'},
+ en:{lang:'en',on:'Jade Spring',off:'Return to basic theme',heading:'Spring 2027',subtitle:'A joyful spring, a prosperous beginning'}
 };
 function loadArt(name){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Missing Tet artwork '+name));img.src=new URL(name,ASSET_DIR).href;});}
 function removeInk(img,rects){
@@ -77,7 +77,7 @@ function drawFooter(el,art){
  ctx.drawImage(art,leftSource,top,art.naturalWidth-leftSource-rightSource,sourceHeight,left,0,r.width-left-right,r.height);
  ctx.drawImage(art,art.naturalWidth-rightSource,top,rightSource,sourceHeight,r.width-right,0,right,r.height);
 }
-export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
+export function createPaymentPastelTetPreview({isAdmin,canUseTheme=isAdmin,clearNoel,restoreNoel,getTheme,stopHoney}){
  const root=document.documentElement,theme='pastel-tet-preview';
  let button=null,sheet=null,banner=null,footer=null,active=false,pending=false,epoch=0,suspended=[],observer=null,resizeHandler=null,art=null,originalHeader=null,controlsToggle=null;
  let stopOptions=null;
@@ -103,7 +103,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
  function clear(){langSelect()?.removeEventListener('change',render);stop(false);button?.remove();button=null;}
  const makeCanvas=()=>{const canvas=document.createElement('canvas');canvas.className='pastel-art-canvas';canvas.setAttribute('aria-hidden','true');return canvas;};
  async function start(){
-  if(!isAdmin()||active||pending)return;
+  if(!canUseTheme()||active||pending)return;
   const header=document.querySelector('.header.modern-app-header'),total=document.getElementById('paymentLiveTotalBar');if(!header||!total)return;
   const ticket=++epoch;pending=true;render();
   const link=document.createElement('link');link.rel='stylesheet';link.id='paymentPastelTetStyle';link.href='assets/css/payment-pastel-tet-preview-2027.css?v='+VERSION;sheet=link;
@@ -116,7 +116,7 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
     art={header:removeInk(head,[[219,12,294,82],[243,92,458,34]]),footer:foot};
    }
    await loaded;
-   if(ticket!==epoch||!isAdmin()){link.remove();if(sheet===link)stop(false);return;}
+   if(ticket!==epoch||!canUseTheme()){link.remove();if(sheet===link)stop(false);return;}
    stopHoney();clearNoel();
    suspended=['paymentChaletStyle','paymentWinterPastelStyle'].map(id=>document.getElementById(id)).filter(Boolean).map(el=>[el,el.disabled]);for(const [el] of suspended)el.disabled=true;
    banner=document.createElement('section');banner.id='paymentPastelTetBanner';
@@ -137,6 +137,6 @@ export function createPaymentPastelTetPreview({isAdmin,clearNoel,restoreNoel,get
    window.dispatchEvent(new Event('resize'));
   }catch(err){if(ticket===epoch){console.warn('Ngoc Xuan preview unavailable',err);stop(true);}else link.remove();}
  }
- function sync(){if(!isAdmin()){const was=active;clear();if(was)restoreNoel();return;}if(button?.isConnected){render();return;}const target=document.getElementById('paymentHoneyPreviewBtn')||document.getElementById('themePickerWrap');if(!target)return;button=document.createElement('button');button.type='button';button.id='paymentPastelPreviewBtn';button.className='theme-picker-trigger';button.addEventListener('click',()=>{if(!isAdmin()){sync();return;}if(active)stop(true);else start();});target.after(button);langSelect()?.addEventListener('change',render);render();}
+ function sync(){if(!canUseTheme()){const was=active;clear();if(was)restoreNoel();return;}if(button?.isConnected){render();return;}const target=document.getElementById('paymentHoneyPreviewBtn')||document.getElementById('themePickerWrap');if(!target)return;button=document.createElement('button');button.type='button';button.id='paymentPastelPreviewBtn';button.className='theme-picker-trigger';button.addEventListener('click',()=>{if(!canUseTheme()){sync();return;}if(active)stop(true);else start();});target.after(button);langSelect()?.addEventListener('change',render);render();}
  return Object.freeze({sync,clear,stop,isActive:()=>active,activeTheme:()=>active?theme:null});
 }
