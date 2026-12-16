@@ -1732,6 +1732,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
                 <button type="button" data-tools-action="recycle">🗑 Thùng rác</button>
                 <button type="button" data-tools-action="activity">🧾 Lịch sử thao tác</button>
                 <div class="tools-menu-section-title" id="adminPaymentToolsLabel" style="display:none;">Admin · Payment</div>
+                <button type="button" data-tools-action="bank-format" id="paymentBankFormatBtn" aria-pressed="false" style="display:none!important;">○ Treo lệnh: Tắt</button>
                 <button type="button" data-tools-action="contract-review" id="toolsContractReviewErrorBtn" hidden style="display:none!important;"></button>
                 <button type="button" data-tools-action="bulk-unc" id="toolsBulkUncBtn" style="display:none;">📎 Up UNC hàng loạt</button>
                 <button type="button" data-tools-action="ipc-bulk" id="toolsPaymentIpcBulkBtn" style="display:none;">📁 Quét & gắn hồ sơ IPC hàng loạt</button>
@@ -1760,8 +1761,6 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
         <button class="btn-gray" id="staffSetupBtn" type="button" style="display:none;">
             👥 Staff Setup
         </button>
-
-        <button class="btn-gray" id="paymentBankFormatBtn" type="button" aria-pressed="false" style="display:none!important;">Treo lệnh: Tắt</button>
 
         <button
             class="btn-green"
@@ -4750,12 +4749,11 @@ function syncPaymentBankFormatUI(){
         refreshPaymentBankFormatCells();
     }
     const active=paymentBankFormatActive(), copy=paymentBankFormatCopy();
-    button.style.setProperty("display",allowed?"inline-flex":"none","important");
-    button.textContent=active?copy.on:copy.off;
+    if(allowed)button.style.removeProperty("display");
+    else button.style.setProperty("display","none","important");
+    button.textContent=(active?"✓ ":"○ ")+(active?copy.on:copy.off);
     button.title=copy.hint;
     button.setAttribute("aria-pressed",String(active));
-    button.classList.toggle("btn-gray",!active);
-    button.classList.toggle("btn-green",active);
 }
 function isAdmin(){
     return (
@@ -6287,12 +6285,7 @@ const refreshBtn =
 const exportExcelBtn =
     document.getElementById("exportExcelBtn");
 
-document.getElementById("paymentBankFormatBtn")?.addEventListener("click",()=>{
-    if(!isAdmin())return;
-    paymentBankFormatOwner=paymentBankFormatActive()?"":currentAuthUser.uid;
-    syncPaymentBankFormatUI();
-    refreshPaymentBankFormatCells();
-});
+
 
 const pasteExcelBtn =
     document.getElementById("pasteExcelBtn");
@@ -13178,6 +13171,14 @@ toolsMenu.addEventListener("click",async event=>{
 
     const action=button.dataset.toolsAction;
     toolsMenu.classList.remove("show");
+
+    if(action==="bank-format"){
+        if(!isAdmin())return;
+        paymentBankFormatOwner=paymentBankFormatActive()?"":currentAuthUser.uid;
+        syncPaymentBankFormatUI();
+        refreshPaymentBankFormatCells();
+        return;
+    }
 
     if(action==="contract-review"){
         if(isAdmin())location.assign("contract-master.html?review=pending");
@@ -33751,7 +33752,6 @@ function buildDataFirstLayout(){
         addBtn,
         /* Import / export */
         pasteBtn,
-        document.getElementById("paymentBankFormatBtn"),
         exportBtn,
         /* Batch actions */
         bulkWrap,
@@ -41270,7 +41270,6 @@ html[data-theme] .enterprise-actions > #addPaymentBtn{
 
 html[data-theme] .enterprise-actions > #pasteExcelBtn,
 html[data-theme] .enterprise-actions > #exportExcelBtn,
-html[data-theme] .enterprise-actions > #paymentBankFormatBtn[aria-pressed="false"],
 html[data-theme] .enterprise-actions > #columnSettingsBtn,
 html[data-theme] .enterprise-actions > #hiddenRowsToggleBtn,
 html[data-theme] .enterprise-actions > .tools-menu-wrap > #toolsMenuBtn,
@@ -41280,15 +41279,8 @@ html[data-theme] .enterprise-actions > .enterprise-bulk-wrap > .enterprise-bulk-
     border-color:var(--unified-border) !important;
 }
 
-html[data-theme] .enterprise-actions > #paymentBankFormatBtn[aria-pressed="true"]{
-    color:var(--unified-primary) !important;
-    background:var(--unified-soft) !important;
-    border-color:var(--unified-primary) !important;
-}
-
 html[data-theme] .enterprise-actions > #pasteExcelBtn:hover,
 html[data-theme] .enterprise-actions > #exportExcelBtn:hover,
-html[data-theme] .enterprise-actions > #paymentBankFormatBtn[aria-pressed="false"]:hover,
 html[data-theme] .enterprise-actions > #columnSettingsBtn:hover,
 html[data-theme] .enterprise-actions > #hiddenRowsToggleBtn:hover,
 html[data-theme] .enterprise-actions > .tools-menu-wrap > #toolsMenuBtn:hover,
