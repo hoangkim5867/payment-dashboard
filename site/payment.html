@@ -1761,6 +1761,8 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             👥 Staff Setup
         </button>
 
+        <button class="btn-gray" id="paymentBankFormatBtn" type="button" aria-pressed="false" style="display:none;">Treo lệnh: Tắt</button>
+
         <button
             class="btn-green"
             id="exportExcelBtn"
@@ -4406,6 +4408,7 @@ let currentUserProfile = null;
 let currentOperatorName = "";
 
 let currentUserRole = "";
+let paymentBankFormatOwner = ""; // session-only presentation mode
 
 let staffNameOverrides = {};
 
@@ -4717,6 +4720,43 @@ function syncPaymentChaletTheme(){
  apply(mode);
 }
 
+function paymentBankFormat(value,active){
+    const text=String(value ?? "");
+    return active ? text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"D").toUpperCase() : text;
+}
+
+function paymentBankFormatActive(){
+    return isAdmin() && !!currentAuthUser?.uid && paymentBankFormatOwner === currentAuthUser.uid;
+}
+function paymentBankFormatCopy(){
+    return ({
+        vi:{off:"Treo lệnh: Tắt",on:"Treo lệnh: Bật",hint:"Tên công ty và STK ngân hàng không dấu, IN HOA; không đổi dữ liệu gốc.",exportNote:"Chế độ treo lệnh: tên công ty và STK ngân hàng không dấu, IN HOA."},
+        zh:{off:"网银格式：关",on:"网银格式：开",hint:"公司名称及银行账户转为无重音符号的大写，不修改原数据。",exportNote:"网银格式：公司名称及银行账户以无重音符号的大写导出。"},
+        en:{off:"Bank format: Off",on:"Bank format: On",hint:"Uppercase, accent-free company and bank account text; original data is unchanged.",exportNote:"Bank format: company and bank account text exported uppercase without accents."}
+    })[currentLanguage] || {off:"Treo lệnh: Tắt",on:"Treo lệnh: Bật",hint:"Không dấu, IN HOA",exportNote:"Treo lệnh: không dấu, IN HOA."};
+}
+function refreshPaymentBankFormatCells(){
+    const active=paymentBankFormatActive();
+    document.querySelectorAll("#paymentTable tbody [data-bank-format-original]").forEach(cell=>{
+        cell.textContent=paymentBankFormat(cell.dataset.bankFormatOriginal,active);
+    });
+}
+function syncPaymentBankFormatUI(){
+    const button=document.getElementById("paymentBankFormatBtn");
+    if(!button)return;
+    const allowed=isAdmin();
+    if(paymentBankFormatOwner && (!allowed || paymentBankFormatOwner!==currentAuthUser?.uid)){
+        paymentBankFormatOwner="";
+        refreshPaymentBankFormatCells();
+    }
+    const active=paymentBankFormatActive(), copy=paymentBankFormatCopy();
+    button.style.display=allowed?"":"none";
+    button.textContent=active?copy.on:copy.off;
+    button.title=copy.hint;
+    button.setAttribute("aria-pressed",String(active));
+    button.classList.toggle("btn-gray",!active);
+    button.classList.toggle("btn-green",active);
+}
 function isAdmin(){
     return (
         !!currentAuthUser &&
@@ -5565,6 +5605,7 @@ function setStatusFilter(select, labelKey){
 }
 
 function applyLanguage(){
+    syncPaymentBankFormatUI();
     renderPaymentContractReviewNotice();
     ncRefreshLanguage();
     const langMap={en:'en',zh:'zh-CN',vi:'vi'};
@@ -6245,6 +6286,13 @@ const refreshBtn =
 
 const exportExcelBtn =
     document.getElementById("exportExcelBtn");
+
+document.getElementById("paymentBankFormatBtn")?.addEventListener("click",()=>{
+    if(!isAdmin())return;
+    paymentBankFormatOwner=paymentBankFormatActive()?"":currentAuthUser.uid;
+    syncPaymentBankFormatUI();
+    refreshPaymentBankFormatCells();
+});
 
 const pasteExcelBtn =
     document.getElementById("pasteExcelBtn");
@@ -9689,6 +9737,7 @@ function applyPaymentResultRoleUI(){
 
 
 function applyRoleUI(){
+    syncPaymentBankFormatUI();
     paymentHighlightUI?.sync();
     syncPaymentTetControllers();
     renderPaymentContractReviewNotice();
@@ -16035,17 +16084,13 @@ function renderPayments(){
                 </td>
 
 
-                <td>
-                    ${escapeHTML(
-                        item.company || ""
-                    )}
+                <td data-bank-format-original="${escapeHTML(item.company || "")}">
+                    ${escapeHTML(paymentBankFormat(item.company || "",paymentBankFormatActive()))}
                 </td>
 
 
-                <td>
-                    ${escapeHTML(
-                        item.bankAccount || ""
-                    )}
+                <td data-bank-format-original="${escapeHTML(item.bankAccount || "")}">
+                    ${escapeHTML(paymentBankFormat(item.bankAccount || "",paymentBankFormatActive()))}
                 </td>
 
 
@@ -29326,7 +29371,7 @@ function openExcelExportScopeModal(){
 
     if(desc){
         desc.textContent =
-            t("exportPickerDesc");
+            t("exportPickerDesc") + (paymentBankFormatActive()?" "+paymentBankFormatCopy().exportNote:"");
     }
 
     exportCurrentTabBtn.textContent =
@@ -29370,7 +29415,7 @@ function closeExcelExportScopeModal(){
 }
 
 
-function getExcelExportColumns(scope){
+function getExcelExportColumns(scope,bankFormat=false){
 
     const paidMode =
         paymentStatusFilter.value === "paid";
@@ -29380,8 +29425,8 @@ function getExcelExportColumns(scope){
         { index:2,  label:COLUMN_LABELS[2], value:item => item.paymentMonth || "", width:14 },
         { index:3,  label:COLUMN_LABELS[3], value:item => item.personInCharge || "", width:18 },
         { index:4,  label:COLUMN_LABELS[4], value:item => item.project || "", width:15 },
-        { index:5,  label:COLUMN_LABELS[5], value:item => item.company || "", width:28 },
-        { index:6,  label:COLUMN_LABELS[6], value:item => item.bankAccount || "", width:20 },
+        { index:5,  label:COLUMN_LABELS[5], value:item => paymentBankFormat(item.company || "",bankFormat), width:28 },
+        { index:6,  label:COLUMN_LABELS[6], value:item => paymentBankFormat(item.bankAccount || "",bankFormat), width:20 },
         { index:7,  label:COLUMN_LABELS[7], value:item => item.noMEPException ? "—" : (item.contractNo || ""), width:18 },
         {
             index:8,
@@ -31474,10 +31519,11 @@ exportWatchSummaryBar?.addEventListener("keydown",event => {
 function buildExcelWorksheetForScope(
     scope,
     payments,
-    exportWatch = null
+    exportWatch = null,
+    bankFormat = false
 ){
 
-    const exportColumns = getExcelExportColumns(scope);
+    const exportColumns = getExcelExportColumns(scope,bankFormat);
     if(exportWatch?.logs?.length && !exportColumns.some(column => column.index === 13)){
         exportColumns.push({index:13,label:COLUMN_LABELS[13],width:38,
             value:item => localizeCarryForwardRemark(item.remark || "")});
@@ -31698,6 +31744,7 @@ async function exportSelectedExcelScopes(){
 
     if(exportExcelInProgress) return;
     exportExcelInProgress = true;
+    const bankFormat = paymentBankFormatActive();
     const exportContext = exportWatchContext();
     const cutoffMs = Date.now();
     try{
@@ -31725,6 +31772,7 @@ async function exportSelectedExcelScopes(){
             throw new Error("Tháng hoặc tài khoản đã đổi. Vui lòng xuất lại.");
         }
 
+        if(bankFormat && !isAdmin())throw new Error(t("adminOnly"));
         const workbook =
             XLSX.utils.book_new();
 
@@ -31747,7 +31795,8 @@ async function exportSelectedExcelScopes(){
                 buildExcelWorksheetForScope(
                     scope,
                     payments,
-                    exportWatch
+                    exportWatch,
+                    bankFormat
                 );
 
             XLSX.utils.book_append_sheet(
@@ -31774,7 +31823,7 @@ async function exportSelectedExcelScopes(){
         const fileMonth = exportContext.month;
 
         const fileName =
-            `Payment_History_${fileMonth}.xlsx`;
+            `Payment_History_${fileMonth}${bankFormat?"_BANK":""}.xlsx`;
 
         XLSX.writeFile(
             workbook,
