@@ -1761,7 +1761,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             👥 Staff Setup
         </button>
 
-        <button class="btn-gray" id="paymentBankFormatBtn" type="button" aria-pressed="false" style="display:none;">Treo lệnh: Tắt</button>
+        <button class="btn-gray" id="paymentBankFormatBtn" type="button" aria-pressed="false" style="display:none!important;">Treo lệnh: Tắt</button>
 
         <button
             class="btn-green"
@@ -4750,7 +4750,7 @@ function syncPaymentBankFormatUI(){
         refreshPaymentBankFormatCells();
     }
     const active=paymentBankFormatActive(), copy=paymentBankFormatCopy();
-    button.style.display=allowed?"":"none";
+    button.style.setProperty("display",allowed?"inline-flex":"none","important");
     button.textContent=active?copy.on:copy.off;
     button.title=copy.hint;
     button.setAttribute("aria-pressed",String(active));
@@ -33751,6 +33751,7 @@ function buildDataFirstLayout(){
         addBtn,
         /* Import / export */
         pasteBtn,
+        document.getElementById("paymentBankFormatBtn"),
         exportBtn,
         /* Batch actions */
         bulkWrap,
@@ -41269,6 +41270,7 @@ html[data-theme] .enterprise-actions > #addPaymentBtn{
 
 html[data-theme] .enterprise-actions > #pasteExcelBtn,
 html[data-theme] .enterprise-actions > #exportExcelBtn,
+html[data-theme] .enterprise-actions > #paymentBankFormatBtn[aria-pressed="false"],
 html[data-theme] .enterprise-actions > #columnSettingsBtn,
 html[data-theme] .enterprise-actions > #hiddenRowsToggleBtn,
 html[data-theme] .enterprise-actions > .tools-menu-wrap > #toolsMenuBtn,
@@ -41278,8 +41280,15 @@ html[data-theme] .enterprise-actions > .enterprise-bulk-wrap > .enterprise-bulk-
     border-color:var(--unified-border) !important;
 }
 
+html[data-theme] .enterprise-actions > #paymentBankFormatBtn[aria-pressed="true"]{
+    color:var(--unified-primary) !important;
+    background:var(--unified-soft) !important;
+    border-color:var(--unified-primary) !important;
+}
+
 html[data-theme] .enterprise-actions > #pasteExcelBtn:hover,
 html[data-theme] .enterprise-actions > #exportExcelBtn:hover,
+html[data-theme] .enterprise-actions > #paymentBankFormatBtn[aria-pressed="false"]:hover,
 html[data-theme] .enterprise-actions > #columnSettingsBtn:hover,
 html[data-theme] .enterprise-actions > #hiddenRowsToggleBtn:hover,
 html[data-theme] .enterprise-actions > .tools-menu-wrap > #toolsMenuBtn:hover,
