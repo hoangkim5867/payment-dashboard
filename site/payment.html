@@ -1506,6 +1506,21 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
 }
 </style>
 
+<style id="payment-tools-accordion-style">
+#toolsMenu{box-sizing:border-box;width:288px;min-width:0;max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain}
+#toolsMenu [hidden]{display:none!important}
+#toolsMenu .payment-tools-group+.payment-tools-group,#toolsMenu .payment-tools-danger{border-top:1px solid var(--unified-border,var(--theme-border,#e6eaf0));margin-top:3px;padding-top:3px}
+#toolsMenu .payment-tools-heading{display:flex;align-items:center;gap:8px;min-height:34px;font-weight:650;font-family:inherit;text-align:left;line-height:1.3}
+#toolsMenu .payment-tools-heading svg{flex:none;color:inherit}
+#toolsMenu .payment-tools-heading span{flex:1;min-width:0}
+#toolsMenu .payment-tools-chevron{width:12px;height:12px;opacity:.72;transition:transform .12s ease}
+#toolsMenu .payment-tools-heading[aria-expanded="true"] .payment-tools-chevron{transform:rotate(90deg)}
+#toolsMenu .payment-tools-items{margin:0 0 4px 16px;padding-left:7px;border-left:1px solid var(--unified-border,var(--theme-border,#e6eaf0))}
+#toolsMenu .payment-tools-items button{min-height:30px;padding:6px 8px;white-space:normal;line-height:1.35;font-family:inherit;font-weight:500;text-align:left}
+#toolsMenu #toolsStaffSetupBtn{border-top:0;margin-top:0;padding-top:6px}
+#toolsMenu #toolsPurgePaymentsBtn{color:#b42318!important;white-space:normal;font-family:inherit}
+</style>
+
 </head>
 
 
@@ -1728,25 +1743,49 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             </button>
 
             <div class="tools-menu" id="toolsMenu">
-                <button type="button" data-tools-action="undo">↶ Hoàn tác import gần nhất</button>
-                <button type="button" data-tools-action="recycle">🗑 Thùng rác</button>
-                <button type="button" data-tools-action="activity">🧾 Lịch sử thao tác</button>
-                <div class="tools-menu-section-title" id="adminPaymentToolsLabel" style="display:none;">Admin · Payment</div>
-                <button type="button" data-tools-action="bank-format" id="paymentBankFormatBtn" aria-pressed="false" style="display:none!important;">Treo lệnh: Tắt</button>
-                <button type="button" data-tools-action="contract-review" id="toolsContractReviewErrorBtn" hidden style="display:none!important;"></button>
-                <button type="button" data-tools-action="bulk-unc" id="toolsBulkUncBtn" style="display:none;">📎 Up UNC hàng loạt</button>
-                <button type="button" data-tools-action="ipc-bulk" id="toolsPaymentIpcBulkBtn" style="display:none;">📁 Quét & gắn hồ sơ IPC hàng loạt</button>
-                <button type="button" data-tools-action="archive-month" id="toolsArchiveMonthBtn" style="display:none;">🗃 Đưa mục đã chọn vào Kho chứng từ</button>
-                <button type="button" data-tools-action="carry-payment" id="toolsCarryPaymentBtn" style="display:none;">→ Chuyển các dòng đã chọn sang tháng sau</button>
-                <button type="button" data-tools-action="repair-carry-progress" id="toolsRepairCarryProgressBtn" style="display:none;">↺ Khôi phục tiến trình dòng chuyển tháng</button>
-                <button type="button" data-tools-action="cancel-payment" id="toolsCancelPaymentBtn" style="display:none;">× Hủy khoản thanh toán đã chọn</button>
-                <button type="button" data-tools-action="cleanupHistoryPic" style="display:none;">🧹 Dọn PIC dữ liệu lịch sử</button>
-                <button type="button" data-tools-action="normalizeMepFormat" id="toolsNormalizeMepFormatBtn" style="display:none;">🧩 Chuẩn hóa định dạng MEP</button>
-                <button type="button" data-tools-action="normalizeVntSecurityIpc" id="toolsNormalizeVntSecurityIpcBtn" style="display:none;">🛡 Sửa IPC Bảo vệ VNT → MEPxxx</button>
-                <button type="button" data-tools-action="history2026" id="toolsHistory2026Btn" style="display:none;">🧹 Chuẩn hóa lịch sử</button>
-                <button type="button" data-tools-action="staff" id="toolsStaffSetupBtn">👥 Staff Setup</button>
-                <button type="button" data-tools-action="staff-month-access" id="toolsStaffMonthAccessBtn" style="display:none;">👁 Mở tháng cũ cho Staff</button>
-                <button type="button" data-tools-action="purge-payments" id="toolsPurgePaymentsBtn" style="display:none;">🗑 Xóa vĩnh viễn mục đã chọn</button>
+                <section class="payment-tools-group" data-tools-group="payment" hidden>
+                    <button type="button" class="payment-tools-heading" data-tools-group-toggle="payment" aria-expanded="false" aria-controls="paymentToolsGroup-payment"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h3"/></svg><span data-tools-group-label>Thanh toán</span><svg class="payment-tools-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                    <div class="payment-tools-items" id="paymentToolsGroup-payment" hidden>
+                        <button type="button" data-tools-action="bank-format" id="paymentBankFormatBtn" aria-pressed="false" style="display:none!important;">Treo lệnh: Tắt</button>
+                        <button type="button" data-tools-action="contract-review" id="toolsContractReviewErrorBtn" hidden style="display:none!important;"></button>
+                        <button type="button" data-tools-action="bulk-unc" id="toolsBulkUncBtn" style="display:none;">📎 Up UNC hàng loạt</button>
+                        <button type="button" data-tools-action="ipc-bulk" id="toolsPaymentIpcBulkBtn" style="display:none;">📁 Quét & gắn hồ sơ IPC hàng loạt</button>
+                        <button type="button" data-tools-action="archive-month" id="toolsArchiveMonthBtn" style="display:none;">🗃 Đưa mục đã chọn vào Kho chứng từ</button>
+                    </div>
+                </section>
+                <section class="payment-tools-group" data-tools-group="adjust" hidden>
+                    <button type="button" class="payment-tools-heading" data-tools-group-toggle="adjust" aria-expanded="false" aria-controls="paymentToolsGroup-adjust"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--unified-surface,#fff)"/><circle cx="15" cy="12" r="2" fill="var(--unified-surface,#fff)"/><circle cx="10" cy="17" r="2" fill="var(--unified-surface,#fff)"/></svg><span data-tools-group-label>Điều chỉnh thanh toán</span><svg class="payment-tools-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                    <div class="payment-tools-items" id="paymentToolsGroup-adjust" hidden>
+                        <button type="button" data-tools-action="carry-payment" id="toolsCarryPaymentBtn" style="display:none;">→ Chuyển các dòng đã chọn sang tháng sau</button>
+                        <button type="button" data-tools-action="repair-carry-progress" id="toolsRepairCarryProgressBtn" style="display:none;">↺ Khôi phục tiến trình dòng chuyển tháng</button>
+                        <button type="button" data-tools-action="cancel-payment" id="toolsCancelPaymentBtn" style="display:none;">× Hủy khoản thanh toán đã chọn</button>
+                    </div>
+                </section>
+                <section class="payment-tools-group" data-tools-group="history">
+                    <button type="button" class="payment-tools-heading" data-tools-group-toggle="history" aria-expanded="false" aria-controls="paymentToolsGroup-history"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 7M3 5v7h7m2-5v5l3 2"/></svg><span data-tools-group-label>Lịch sử &amp; khôi phục</span><svg class="payment-tools-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                    <div class="payment-tools-items" id="paymentToolsGroup-history" hidden>
+                        <button type="button" data-tools-action="undo">↶ Hoàn tác import gần nhất</button>
+                        <button type="button" data-tools-action="recycle">🗑 Thùng rác</button>
+                        <button type="button" data-tools-action="activity">🧾 Lịch sử thao tác</button>
+                    </div>
+                </section>
+                <section class="payment-tools-group" data-tools-group="data" hidden>
+                    <button type="button" class="payment-tools-heading" data-tools-group-toggle="data" aria-expanded="false" aria-controls="paymentToolsGroup-data"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg><span data-tools-group-label>Chuẩn hóa dữ liệu</span><svg class="payment-tools-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                    <div class="payment-tools-items" id="paymentToolsGroup-data" hidden>
+                        <button type="button" data-tools-action="cleanupHistoryPic" style="display:none;">🧹 Dọn PIC dữ liệu lịch sử</button>
+                        <button type="button" data-tools-action="normalizeMepFormat" id="toolsNormalizeMepFormatBtn" style="display:none;">🧩 Chuẩn hóa định dạng MEP</button>
+                        <button type="button" data-tools-action="normalizeVntSecurityIpc" id="toolsNormalizeVntSecurityIpcBtn" style="display:none;">🛡 Sửa IPC Bảo vệ VNT → MEPxxx</button>
+                        <button type="button" data-tools-action="history2026" id="toolsHistory2026Btn" style="display:none;">🧹 Chuẩn hóa lịch sử</button>
+                    </div>
+                </section>
+                <section class="payment-tools-group" data-tools-group="staff" hidden>
+                    <button type="button" class="payment-tools-heading" data-tools-group-toggle="staff" aria-expanded="false" aria-controls="paymentToolsGroup-staff"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg><span data-tools-group-label>Quản lý nhân viên</span><svg class="payment-tools-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                    <div class="payment-tools-items" id="paymentToolsGroup-staff" hidden>
+                        <button type="button" data-tools-action="staff" id="toolsStaffSetupBtn">👥 Staff Setup</button>
+                        <button type="button" data-tools-action="staff-month-access" id="toolsStaffMonthAccessBtn" style="display:none;">👁 Mở tháng cũ cho Staff</button>
+                    </div>
+                </section>
+                <div class="payment-tools-danger" hidden><button type="button" data-tools-action="purge-payments" id="toolsPurgePaymentsBtn" style="display:none;">🗑 Xóa vĩnh viễn mục đã chọn</button></div>
             </div>
         </div>
 
@@ -6002,7 +6041,7 @@ function applyLanguage(){
         }
 
         if(toolsStaffSetupBtn){
-            toolsStaffSetupBtn.textContent="👥 "+t("staffSetup");
+            toolsStaffSetupBtn.textContent=currentLanguage==="zh"?"员工设置":currentLanguage==="en"?"Staff setup":"Thiết lập nhân viên";
         }
 
         if(typeof toolsStaffMonthAccessBtn !== "undefined" && toolsStaffMonthAccessBtn){
@@ -6015,6 +6054,7 @@ function applyLanguage(){
         }
     }
 
+    refreshPaymentToolsGroups();
     if(
         typeof updateEnterpriseUITranslations ===
         "function"
@@ -9897,6 +9937,7 @@ function applyRoleUI(){
             }
         );
 
+    refreshPaymentToolsGroups();
     applyPaymentResultRoleUI();
     applyNoMEPExceptionUI();
 
@@ -13144,7 +13185,56 @@ function positionViewportPopover(panel,anchor,gap = 7){
 }
 
 
-/* Put the long Admin menu at the document root so a short payment table can
+
+/* Tools accordion: presentation only; existing action nodes and permissions remain intact. */
+function refreshPaymentToolsGroups(reset=false){
+    const menu=document.getElementById("toolsMenu");
+    if(!menu)return;
+    const admin=isAdmin();
+    const lang=currentLanguage==="zh"?"zh":currentLanguage==="en"?"en":"vi";
+    const labels={
+        vi:{payment:"Thanh toán",adjust:"Điều chỉnh thanh toán",history:"Lịch sử & khôi phục",data:"Chuẩn hóa dữ liệu",staff:"Quản lý nhân viên",undo:"Hoàn tác import gần nhất",recycle:"Thùng rác",activity:"Lịch sử thao tác","bulk-unc":"Up UNC hàng loạt","ipc-bulk":"Quét & gắn hồ sơ IPC hàng loạt","archive-month":"Đưa mục đã chọn vào Kho chứng từ","carry-payment":"Chuyển các khoản đã chọn sang tháng sau","repair-carry-progress":"Khôi phục tiến trình dòng chuyển tháng","cancel-payment":"Hủy khoản thanh toán",cleanupHistoryPic:"Dọn PIC dữ liệu lịch sử",normalizeMepFormat:"Chuẩn hóa định dạng MEP",normalizeVntSecurityIpc:"Sửa IPC Bảo vệ VNT → MEPxxx",history2026:"Chuẩn hóa lịch sử",staffAction:"Thiết lập nhân viên","staff-month-access":"Mở tháng cũ cho Staff","purge-payments":"Xóa vĩnh viễn mục đã chọn"},
+        zh:{payment:"付款",adjust:"付款调整",history:"历史与恢复",data:"数据规范化",staff:"员工管理",undo:"撤销最近一次导入",recycle:"回收站",activity:"操作记录","bulk-unc":"批量上传付款凭证","ipc-bulk":"批量扫描并关联 IPC 资料","archive-month":"将所选记录移入凭证档案","carry-payment":"将所选付款转至下月","repair-carry-progress":"恢复结转记录的流程","cancel-payment":"取消付款",cleanupHistoryPic:"清理历史经办人",normalizeMepFormat:"规范 MEP 格式",normalizeVntSecurityIpc:"修正 VNT 保安 IPC → MEPxxx",history2026:"规范历史数据",staffAction:"员工设置","staff-month-access":"临时开放旧月份给员工","purge-payments":"永久删除所选记录"},
+        en:{payment:"Payment",adjust:"Payment adjustments",history:"History & recovery",data:"Data normalization",staff:"Staff management",undo:"Undo last import",recycle:"Recycle bin",activity:"Activity log","bulk-unc":"Bulk upload vouchers","ipc-bulk":"Bulk scan & attach IPC files","archive-month":"Move selected items to voucher archive","carry-payment":"Carry selected payments to next month","repair-carry-progress":"Restore carried payment progress","cancel-payment":"Cancel payment",cleanupHistoryPic:"Clean historical PIC",normalizeMepFormat:"Normalize MEP format",normalizeVntSecurityIpc:"Fix VNT security IPC → MEPxxx",history2026:"Normalize historical data",staffAction:"Staff setup","staff-month-access":"Open old months for staff","purge-payments":"Permanently delete selected items"}
+    }[lang];
+    const sections=[...menu.querySelectorAll("[data-tools-group]")];
+    for(const section of sections){
+        const key=section.dataset.toolsGroup;
+        section.hidden=key!=="history"&&!admin;
+        section.querySelector("[data-tools-group-label]").textContent=labels[key];
+    }
+    menu.querySelector(".payment-tools-danger").hidden=!admin;
+    for(const button of menu.querySelectorAll("[data-tools-action]")){
+        const key=button.dataset.toolsAction;
+        if(key==="bank-format"||key==="contract-review")continue;
+        const label=labels[key==="staff"?"staffAction":key];
+        if(label)button.textContent=label;
+    }
+    if(reset){
+        setPaymentToolsExpanded(admin?"payment":"history");
+    }else{
+        const open=sections.find(section=>section.querySelector("[data-tools-group-toggle]").getAttribute("aria-expanded")==="true");
+        if(open?.hidden)setPaymentToolsExpanded(admin?"payment":"history");
+    }
+}
+function setPaymentToolsExpanded(key){
+    const menu=document.getElementById("toolsMenu");
+    if(!menu)return;
+    for(const section of menu.querySelectorAll("[data-tools-group]")){
+        const open=!section.hidden&&section.dataset.toolsGroup===key;
+        section.querySelector("[data-tools-group-toggle]").setAttribute("aria-expanded",String(open));
+        section.querySelector(".payment-tools-items").hidden=!open;
+    }
+}
+function positionPaymentToolsMenu(){
+    const menu=document.getElementById("toolsMenu"),anchor=document.getElementById("toolsMenuBtn");
+    if(!menu||!anchor||!menu.classList.contains("show"))return;
+    const rect=anchor.getBoundingClientRect();
+    menu.style.setProperty("max-height",Math.max(100,Math.max(window.innerHeight-rect.bottom-15,rect.top-15))+"px","important");
+    positionViewportPopover(menu,anchor);
+}
+
+/* Put the grouped menu at the document root so a short payment table can
    never crop it. Event listeners remain attached after moving the element. */
 if(toolsMenu.parentElement !== document.body){
     document.body.appendChild(toolsMenu);
@@ -13156,7 +13246,8 @@ toolsMenuBtn.addEventListener("click",event=>{
     const willOpen = !toolsMenu.classList.contains("show");
     toolsMenu.classList.toggle("show",willOpen);
     if(willOpen){
-        positionViewportPopover(toolsMenu,toolsMenuBtn);
+        refreshPaymentToolsGroups(true);
+        positionPaymentToolsMenu();
 
         const themePanel = document.getElementById("themePickerPanel");
         const themeButton = document.getElementById("themePickerBtn");
@@ -13166,6 +13257,12 @@ toolsMenuBtn.addEventListener("click",event=>{
 });
 
 toolsMenu.addEventListener("click",async event=>{
+    const heading=event.target.closest("[data-tools-group-toggle]");
+    if(heading){
+        setPaymentToolsExpanded(heading.getAttribute("aria-expanded")==="true"?"":heading.dataset.toolsGroupToggle);
+        positionPaymentToolsMenu();
+        return;
+    }
     const button=event.target.closest("[data-tools-action]");
     if(!button) return;
 
@@ -13324,7 +13421,7 @@ document.addEventListener("click",event=>{
 
 window.addEventListener("resize",() => {
     if(toolsMenu.classList.contains("show")){
-        positionViewportPopover(toolsMenu,toolsMenuBtn);
+        positionPaymentToolsMenu();
     }
 });
 
