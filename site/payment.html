@@ -1993,6 +1993,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             id="searchInput"
             class="search"
             type="text"
+            autocomplete="off"
             placeholder="Search..."
         >
     </div>
@@ -3520,7 +3521,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
      CHANGE OWN PASSWORD
 ===================================================== -->
 <div class="modal" id="changePasswordModal">
-    <div class="modal-box" style="max-width:480px;">
+    <form class="modal-box" id="paymentChangePasswordForm" style="max-width:480px;" autocomplete="on">
         <div class="modal-header">
             <div>
                 <h2 id="changePasswordTitle">Change Password</h2>
@@ -3528,15 +3529,18 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
                     Enter your current password, then choose a new password.
                 </div>
             </div>
-            <button class="close" id="closeChangePasswordModal">×</button>
+            <button class="close" id="closeChangePasswordModal" type="button">×</button>
         </div>
 
         <div class="form-group">
             <label id="currentPasswordLabel">Current Password *</label>
             <input
                 id="currentPasswordInput"
-                type="password"
-                autocomplete="current-password"
+                type="hidden"
+                disabled
+                data-payment-credential="password"
+                data-payment-credential-autocomplete="current-password"
+                autocomplete="off"
             >
         </div>
 
@@ -3544,8 +3548,11 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             <label id="newPasswordLabel">New Password *</label>
             <input
                 id="newPasswordInput"
-                type="password"
-                autocomplete="new-password"
+                type="hidden"
+                disabled
+                data-payment-credential="password"
+                data-payment-credential-autocomplete="new-password"
+                autocomplete="off"
             >
         </div>
 
@@ -3553,8 +3560,11 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             <label id="confirmNewPasswordLabel">Confirm New Password *</label>
             <input
                 id="confirmNewPasswordInput"
-                type="password"
-                autocomplete="new-password"
+                type="hidden"
+                disabled
+                data-payment-credential="password"
+                data-payment-credential-autocomplete="new-password"
+                autocomplete="off"
             >
         </div>
 
@@ -3567,7 +3577,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             <button class="btn-gray" id="cancelChangePasswordBtn" type="button">Cancel</button>
             <button class="btn-primary" id="confirmChangePasswordBtn" type="button">Save Password</button>
         </div>
-    </div>
+    </form>
 </div>
 
 
@@ -3611,9 +3621,12 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
                     <label id="newStaffPasswordLabel">Temporary Password *</label>
                     <input
                         id="newStaffPasswordInput"
-                        type="password"
+                        type="hidden"
+                disabled
+                data-payment-credential="password"
+                data-payment-credential-autocomplete="new-password"
                         minlength="6"
-                        autocomplete="new-password"
+                        autocomplete="off"
                     >
                 </div>
 
@@ -3683,7 +3696,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
      FIREBASE AUTH LOGIN
 ===================================================== -->
 <div class="modal" id="requiredOperatorModal" style="z-index:20000;">
-    <div class="modal-box" style="max-width:460px;">
+    <form class="modal-box" id="paymentAuthForm" style="max-width:460px;" autocomplete="on">
         <div class="modal-header">
             <div>
                 <h2 id="requiredOperatorTitle">Sign in</h2>
@@ -3696,7 +3709,11 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             <input
                 id="authUsernameInput"
                 type="text"
-                autocomplete="username"
+                name="username"
+                disabled
+                data-payment-credential="username"
+                data-payment-credential-autocomplete="username"
+                autocomplete="off"
             >
         </div>
 
@@ -3704,8 +3721,12 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             <label id="authPasswordLabel">Password *</label>
             <input
                 id="authPasswordInput"
-                type="password"
-                autocomplete="current-password"
+                name="password"
+                type="hidden"
+                disabled
+                data-payment-credential="password"
+                data-payment-credential-autocomplete="current-password"
+                autocomplete="off"
                 placeholder="••••••••"
             >
         </div>
@@ -3724,7 +3745,7 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
                 Sign in
             </button>
         </div>
-    </div>
+    </form>
 </div>
 
 
@@ -6582,6 +6603,41 @@ const authLoginBtn =
 
 const authLoginError =
     document.getElementById("authLoginError");
+
+/* Keep password-manager fields scoped to active credential dialogs only.
+   Payment fields and Firebase sessions do not depend on these controls. */
+function syncPaymentCredentialDialog(modal){
+    const open=modal.classList.contains("show");
+    for(const input of modal.querySelectorAll("[data-payment-credential]")){
+        const password=input.dataset.paymentCredential==="password";
+        if(open){
+            if(password&&input.type!=="password")input.type="password";
+            input.autocomplete=input.dataset.paymentCredentialAutocomplete;
+            input.disabled=false;
+        }else{
+            if(password){
+                input.value="";
+                if(input.type!=="hidden")input.type="hidden";
+            }
+            input.autocomplete="off";
+            input.disabled=true;
+        }
+    }
+}
+for(const modal of [requiredOperatorModal,changePasswordModal,staffSetupModal]){
+    syncPaymentCredentialDialog(modal);
+    const observer=new MutationObserver(()=>syncPaymentCredentialDialog(modal));
+    observer.observe(modal,{attributes:true,attributeFilter:["class"],childList:modal===staffSetupModal,subtree:modal===staffSetupModal});
+}
+document.getElementById("paymentAuthForm").addEventListener("submit",event=>{
+    event.preventDefault();
+    if(requiredOperatorModal.classList.contains("show")&&!authLoginBtn.disabled)void doFirebaseLogin();
+});
+document.getElementById("paymentChangePasswordForm").addEventListener("submit",event=>{
+    event.preventDefault();
+    if(changePasswordModal.classList.contains("show")&&!confirmChangePasswordBtn.disabled)void changeOwnPassword();
+});
+
 
 
 
@@ -10024,6 +10080,7 @@ function showLoginModal(){
     requiredOperatorModal.classList.add(
         "show"
     );
+    syncPaymentCredentialDialog(requiredOperatorModal);
 
     document.body.classList.add(
         "operator-required-lock"
@@ -10048,6 +10105,7 @@ function hideLoginModal(){
     requiredOperatorModal.classList.remove(
         "show"
     );
+    syncPaymentCredentialDialog(requiredOperatorModal);
 
     document.body.classList.remove(
         "operator-required-lock"
@@ -12367,9 +12425,12 @@ async function renderStaffSetup(){
                             : `
                                 <input
                                     class="staff-temp-password"
-                                    type="password"
+                                    type="hidden"
+                                    disabled
+                                    data-payment-credential="password"
+                                    data-payment-credential-autocomplete="new-password"
                                     minlength="6"
-                                    autocomplete="new-password"
+                                    autocomplete="off"
                                     placeholder="≥ 6"
                                 >
                             `
@@ -12646,6 +12707,7 @@ function openChangePasswordModal(){
     changePasswordModal.classList.add(
         "show"
     );
+    syncPaymentCredentialDialog(changePasswordModal);
 
     requestAnimationFrame(
         () => currentPasswordInput.focus()
@@ -12658,6 +12720,7 @@ function closeChangePassword(){
     changePasswordModal.classList.remove(
         "show"
     );
+    syncPaymentCredentialDialog(changePasswordModal);
 
     changePasswordError.style.display =
         "none";
@@ -16319,6 +16382,7 @@ function renderPayments(){
                         `
                         <input
                             class="process-inline-input inline-process-text"
+                            autocomplete="off"
                             data-id="${item.id}"
                             data-field="processPaymentNo"
                             value="${escapeHTML(item.processPaymentNo || "")}"
@@ -16404,6 +16468,7 @@ function renderPayments(){
                         `
                         <input
                             class="process-inline-input inline-process-amount admin-only-payment-result-input"
+                            autocomplete="off"
                             data-id="${item.id}"
                             data-field="processActualAmount"
                             value="${item.processActualAmount !== "" && item.processActualAmount != null ? escapeHTML(formatMoney(item.processActualAmount)) : ""}"
@@ -16436,6 +16501,7 @@ function renderPayments(){
                         <input
                             type="date"
                             class="process-inline-input inline-process-date admin-only-payment-result-input"
+                            autocomplete="off"
                             data-id="${item.id}"
                             data-field="processPaymentDate"
                             value="${escapeHTML(item.processPaymentDate || "")}"
