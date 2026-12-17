@@ -23,3 +23,23 @@ test('Chat authenticated create/query remain; log rewrite and malformed payload 
 test('Cash validators protect both create and update without replacing private history',async()=>{const p='cash_control_private/lehoangoanh';await yes(write(owner,p,{manualRecords:[],legacyOverrides:{},openingStart:{},schemaVersion:3,revision:1}));await no(s.updateDoc(ref(owner,p),{manualRecords:'invalid'}));await no(write(owner,'cash_control_private/invalid',{manualRecords:'invalid'}));await no(s.deleteDoc(ref(owner,p)));await no(write('staff',p,{manualRecords:[]}));});
 
 test('Plan Review payment fields require the owner Admin, including forged creates',async()=>{const month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit'}).format(new Date()),p='payments/plan-protected';await yes(write('admin',p,{paymentMonth:month,amount:100}));await no(s.updateDoc(ref('admin',p),{planLocked:true}));await no(s.updateDoc(ref('staff',p),{planLocked:true}));await yes(s.updateDoc(ref(owner,p),{planLocked:true,planApprovedAmount:90,amount:90}));await no(write('staff','payments/forged-lock',{paymentMonth:month,amount:1,createdByUid:'staff',planLocked:false}));});
+
+test('Staff atomic new contract + payment; collision and forged review are blocked, Admin may review',async()=>{
+ const assert=require('node:assert/strict');
+ const staff=db('staff'),admin=db('admin');
+ const masterRef=s.doc(staff,'contracts/payment-new-test-atomic'),paymentRef=s.doc(staff,'payments/manual-new-contract-test');
+ const master={...contract,contractNo:'C-ATOMIC',source:'payment_excel_paste',createdByUid:'staff',status:'Active',createdAt:s.serverTimestamp(),updatedAt:s.serverTimestamp()};
+ const month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit'}).format(new Date());
+ const payment={project:'TEST',contractNo:'C-ATOMIC',contractId:masterRef.id,ipcNo:'IPC001',paymentMonth:month,amount:500,createdByUid:'staff',source:'web',deleted:false};
+ await yes(s.runTransaction(staff,async tx=>{const old=await tx.get(masterRef);assert.equal(old.exists(),false);tx.set(masterRef,master);tx.set(paymentRef,payment);}));
+ assert.equal((await s.getDoc(paymentRef)).data().contractId,masterRef.id);
+ assert.equal((await s.getDoc(masterRef)).data().contractNo,'C-ATOMIC');
+ await no(s.updateDoc(masterRef,{contractReviewed:true,contractReviewFingerprint:'forged',lastSyncedFrom:'payment_excel_paste',lastSyncedByUid:'staff'}));
+ await no(s.setDoc(s.doc(staff,'contracts/payment-new-forged'),{...master,contractReviewed:true}));
+ await yes(s.updateDoc(s.doc(admin,'contracts',masterRef.id),{contractReviewed:true,contractReviewFingerprint:'verified',contractReviewedByUid:'admin',contractReviewedAt:s.serverTimestamp()}));
+ assert.equal((await s.getDoc(masterRef)).data().contractReviewed,true);
+ const invalidMaster=s.doc(staff,'contracts/payment-new-invalid'),invalidPayment=s.doc(staff,'payments/manual-invalid-atomic');
+ await no(s.runTransaction(staff,async tx=>{await tx.get(invalidMaster);tx.set(invalidMaster,master);tx.set(invalidPayment,{...payment,amount:'bad'});}));
+ assert.equal((await s.getDoc(invalidMaster)).exists(),false);
+ assert.equal((await s.getDoc(invalidPayment)).exists(),false);
+});

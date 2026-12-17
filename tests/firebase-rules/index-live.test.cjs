@@ -28,7 +28,7 @@ for(const page of ['payment.html','payment-mobile-renderer.html'])test(page+': a
   paymentIndexV1Ready:async()=>true,importDuplicateHistoryPayments:[],importDuplicateHistoryLoaded:false,
   paymentContractKey:(a,b)=>a+'||'+b,normalize:x=>String(x).toLowerCase(),importPaymentLookupKey:duplicateKeyV1,
   normalizeLoadedPaymentData:x=>x,where:(field,op,value)=>({field,op,value}),query:(ref,w)=>ref.where(w.field,w.op,w.value),
-  getDocs:async q=>{const snap=await q.get();queries++;returnedDocuments+=snap.size;return snap},
+  getDocsFromServer:async q=>{const snap=await q.get();queries++;returnedDocuments+=snap.size;return snap},
   ensureImportDuplicateHistory:async()=>{const snap=await db.collection('payments').get();queries++;returnedDocuments+=snap.size;return snap.docs.map(d=>({id:d.id,...d.data()}))}};
  vm.createContext(context);vm.runInContext(src.slice(start,end),context);
  const rows=[{data:{project:'Eaton Park',contractNo:'C1',ipcNo:'IPC1',amount:1}}];

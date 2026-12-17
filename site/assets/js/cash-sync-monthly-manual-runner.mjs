@@ -211,3 +211,39 @@ export async function runManualMonthlySync({
   rows:Object.freeze(rows)
  });
 }
+
+/** Format the Admin review from already-loaded, exact project/source IDs.
+ * Display only: no network, no change to signed corrections or write approval.
+ */
+export function formatMonthlySyncApproval({month,review,targets=[]}={}){
+ const money=n=>Number(n).toLocaleString('vi-VN',{maximumFractionDigits:6})+' đ';
+ const date=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.split('-').reverse().join('/'):String(d||'—');
+ const label=v=>text(v).replace(/\s+/g,' ');
+ const types=['Thu','Thầu phụ','Vật tư','Chi phí trực tiếp','Gián tiếp','Tài chính','Phải trả khác','Thuế NK/VAT'];
+ const changes=(review?.corrections||[]).map((c,i)=>{
+  const source=targets.find(t=>t.project===c.project)?.source?.find(r=>r.id===c.id);
+  const values=source?.values||[];
+  const before=c.before.amounts,after=c.after.amounts;
+  const total=a=>a.slice(1).reduce((sum,n)=>sum+Number(n),0);
+  const pair=(a,b)=>a===b?money(a):money(a)+' → '+money(b);
+  const lines=[(i+1)+'. Dự án: '+label(c.project)];
+  if(label(values[1]))lines.push('Đơn vị: '+label(values[1]));
+  if(label(values[2]))lines.push('Hợp đồng: '+label(values[2]));
+  if(label(values[4]))lines.push('IPC: '+label(values[4]));
+  if(!label(values[1])&&!label(values[2])&&!label(values[4])){
+   if(label(values[3]))lines.push('Nội dung: '+label(values[3]));
+   else lines.push('Mã tham chiếu: '+label(c.id));
+  }
+  if(before[0]!==0||after[0]!==0)lines.push('Số tiền thu: '+pair(before[0],after[0]));
+  if(total(before)!==0||total(after)!==0)lines.push('Số tiền chi: '+pair(total(before),total(after)));
+  if(before[0]===0&&after[0]===0&&total(before)===0&&total(after)===0)lines.push('Số tiền: '+money(0));
+  lines.push('Ngày: '+date(c.before.date)+(c.before.date===c.after.date?'':' → '+date(c.after.date)));
+  for(const [j,type] of types.entries()){
+   if(before[j]!==after[j])lines.push(type+': '+pair(before[j],after[j]));
+  }
+  return lines.join('\n');
+ });
+ return 'Đồng bộ '+(review?.readyProjects?.length||0)+' dự án tháng '+month+'\n'+
+  (changes.length?'ĐIỀU CHỈNH '+changes.length+' GIAO DỊCH:\n\n'+changes.join('\n\n')+'\n\n':'')+
+  'Chỉ cập nhật dòng hệ thống và số dư chạy; giữ nguyên sổ gốc. Đồng ý?';
+}

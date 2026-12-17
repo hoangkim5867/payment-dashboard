@@ -1122,12 +1122,12 @@ html body .topright .global-tools-actions .btn{height:30px !important;min-height
 
 <section class="view" id="loansView">
   <div class="head loan-head">
-    <div><h2 id="loanPageTitle">Vay nội bộ</h2><p id="loanPageSub">Theo dõi tiền giữa các dự án: ai cho vay, ai đang vay và còn bao nhiêu chưa hoàn.</p></div>
+    <div><h2 id="loanPageTitle">Vay nội bộ</h2><p id="loanPageSub">Theo dõi vay, điều tiền và hoàn trả giữa các dự án.</p></div>
     <div class="acts"><button class="btn" id="loanDriveConfigBtn">⚙ Drive</button><button class="btn" id="exportLoanExcelBtn">⇩ Xuất Excel</button><button class="btn primary" id="addTransferBtn">＋ Thêm giao dịch</button></div>
   </div>
 
   <div class="loan-summary">
-    <div class="loan-stat"><span id="loanGrossLabel">Đã cho vay</span><b id="loanGross">0</b></div>
+    <div class="loan-stat"><span id="loanGrossLabel">Đã cho vay / điều tiền</span><b id="loanGross">0</b></div>
     <div class="loan-stat"><span id="repayGrossLabel">Đã hoàn</span><b id="repayGross">0</b></div>
     <div class="loan-stat emphasis"><span id="loanOutstandingLabel">Còn đang vay</span><b id="loanOutstanding">0</b><small><span id="loanPairs">0</span> <span id="loanPairsLabel">cặp dự án</span></small></div>
   </div>
@@ -2045,6 +2045,7 @@ import {
     getCountFromServer,
     doc,
     getDoc,
+    getDocFromServer,
     setDoc,
     onSnapshot,
     FieldPath,
@@ -2053,6 +2054,7 @@ import {
 import {bonusTaxQuarterFromPaymentDate,bonusTaxDueMonth,buildLinkedBonusTaxRecord,buildLinkedSalaryTaxRecord} from "./assets/js/payroll-bonus-tax.mjs";
 import {buildBatchReadiness} from "./assets/js/cash-sync-batch-readiness.mjs";
 import {runManualMonthlySync} from "./assets/js/cash-sync-monthly-manual-runner.mjs";
+import {formatMonthlySyncApproval} from "./assets/js/cash-sync-monthly-manual-runner.mjs";
 import {buildMonthlyExportManifest} from "./assets/js/cash-sync-monthly-export-manifest.mjs";
 import {buildPendingInitializationReport,PENDING_INIT_MONTHS} from "./assets/js/cash-sync-pending-init-report.mjs";
 import {scanMonthlyGoogleReadOnly} from "./assets/js/cash-sync-monthly-google-readonly.mjs";
@@ -2258,9 +2260,9 @@ function excelCashIpc(x){
 function excelCashType(x){
     const lang=(window.cashExportLang||cashLang);
     if(excelIsHumanCostRow(x))return lang==='zh'?'职工薪酬':lang==='en'?'Employee compensation':'Chi phí nhân sự';
-    if(lang==='zh')return excelChineseCostType(x?.category,x?.direction);
-    if(lang==='en')return excelExportText(x?.category||'', 'en');
-    return String(x?.category||'');
+    if(lang==='zh')return excelChineseCostType(x?.labOriginalCategory||x?.category,x?.direction);
+    if(lang==='en')return excelExportText(x?.labOriginalCategory||x?.category||'', 'en');
+    return String(x?.labOriginalCategory||x?.category||'');
 }
 function excelExportMonthText(month,lang=cashLang){
     const m=String(month||'').match(/^(\d{4})-(\d{2})$/);if(!m)return String(month||'');
@@ -2294,7 +2296,7 @@ function excelPayrollLabel(x,lang=cashLang,withMonth=false){
     const record=excelLinkedPayrollRecord(x),type=excelPayrollTypeFromCash(x,record),group=record?inferPayrollStaffGroup(record):'';
     const dict={
       vi:{salary:'Lương thực nhận',salary_vn:'Lương Việt Nam',salary_cn:'Lương Trung Quốc',bonus:'Thưởng',tax:'Thuế TNCN',insurance_vn:'Bảo hiểm VN',insurance_cn:'Bảo hiểm TQ',union:'Phí công đoàn',insurance:'Bảo hiểm',meal:'Tiền ăn',other:'Nhân sự / khoản khác'},
-      zh:{salary:'实发工资',salary_vn:'越籍员工工资',salary_cn:'中方员工工资',bonus:'奖金',tax:'个人所得税',insurance_vn:'越南社保',insurance_cn:'中国社保',union:'工会经费',insurance:'社保',meal:'伙食费',other:'人员 / 其他'},
+      zh:{salary:'实发工资',salary_vn:'越籍员工工资',salary_cn:'中方员工工资',bonus:'奖金',tax:'个人所得税',insurance_vn:'越籍保险',insurance_cn:'中方保险',union:'工会经费',insurance:'社保',meal:'伙食费',other:'人员 / 其他'},
       en:{salary:'Net salary',salary_vn:'Vietnamese payroll',salary_cn:'Chinese payroll',bonus:'Bonus',tax:'Personal income tax',insurance_vn:'Vietnam insurance',insurance_cn:'China insurance',union:'Union fee',insurance:'Insurance',meal:'Meal allowance',other:'Payroll / other'}
     };
     let key=type;
@@ -2351,7 +2353,7 @@ function excelTransferTypeLabel(x,lang=cashLang,perspectiveProject=''){
     if(lang==='zh'){
         if(type==='loan')return p?(p===from?'借出':'借入'):'借款';
         if(type==='repayment')return p?(p===from?'还款':'收回借款'):'还款';
-        return p?(p===from?'内部转出':'内部转入'):'内部调拨';
+        return '内部调剂';
     }
     if(lang==='en'){
         if(type==='loan')return p?(p===from?'Lent out':'Borrowed in'):'Internal loan';
@@ -2370,7 +2372,7 @@ function excelTransferContent(x,lang=cashLang){
     if(lang==='zh'){
         if(type==='loan')return `${borrower||to}向${lender||from}借款`;
         if(type==='repayment')return `${borrower||from}归还${lender||to}借款`;
-        return `${from}调拨至${to}`;
+        return `${from}调剂至${to}`;
     }
     if(lang==='en'){
         if(type==='loan')return `${borrower||to} borrowed from ${lender||from}`;
@@ -3674,7 +3676,24 @@ function getDeleted(){return new Set(cashCloudState.deletedLegacy||[])}
 function getOverrides(){return cashCloudState.legacyOverrides||{}}
 function manual(){return cashCloudState.manualRecords||[]}
 function applyLegacy(base){const del=getDeleted(),ov=getOverrides();return base.filter(x=>!del.has(x.id)).map(x=>({...x,...(ov[x.id]||{})}))}
-function legacySalary(){return cachedCashCalculation('legacySalary',()=>applyLegacy(LEGACY_SALARY))}
+function legacySalary(){
+    return cachedCashCalculation('legacySalary',()=>{
+        const overrides=getOverrides();
+        return applyLegacy(LEGACY_SALARY).map(row=>{
+            const override=overrides[row.id];
+            // The historical payroll editor has one VND input for both the
+            // obligation and, when paid, the actual cash amount. Older saves
+            // left actualAmount stale (including a previous generic edit).
+            // Its payroll-specific markers identify this exact edit path.
+            // Do not reinterpret untouched seed rows or generic cash edits
+            // that can intentionally have different actual/planned amounts.
+            if(!override||!override.payrollTypeOverride||!override.payrollMonthOverride||
+               !Object.prototype.hasOwnProperty.call(override,'amount')||
+               !Number.isFinite(Number(override.amount))||Number(override.amount)<=0)return row;
+            return {...row,actualAmount:row.status==='paid'&&row.actualDate?Number(override.amount):0};
+        });
+    });
+}
 function legacyFinance(){return cachedCashCalculation('legacyFinance',()=>applyLegacy(LEGACY_FINANCE))}
 function legacyCashSpecial(){
     return cachedCashCalculation('legacyCashSpecial',()=>{
@@ -3699,6 +3718,11 @@ function legacyCashSpecial(){
     });
 }
 function legacyVnb(){return cachedCashCalculation('legacyVnb',()=>applyLegacy(LEGACY_VNB))}
+function isLabContractCode(code){return /(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(String(code??'').normalize('NFKC').trim());}
+function labCashCategory(txn){
+    if(txn?.direction!=='out'||!isLabContractCode(txn.contractNo)||txn.isAllocation||txn.source==='payroll'||txn.source==='legacy_salary'||txn.linkedModule==='payroll')return txn;
+    return txn.category==='Thầu phụ'?txn:{...txn,category:'Thầu phụ',labOriginalCategory:txn.category};
+}
 function paymentAutoClassification(p,currentCategory=''){
     const text=[
         p?.contractName,
@@ -3783,27 +3807,8 @@ function isPaymentIndirectWorkspaceItem(payment){
 }
 
 
-function normalizePayment(p){
-    const actualDate=String(p.processPaymentDate||'');
-    const plannedMonth=String(p.paymentMonth||'');
-    const paid=!!actualDate;
-
-    const plannedAmount=
-        Number.isFinite(Number(p.amount))
-            ? Number(p.amount)
-            : 0;
-
-    const actualRaw=p.processActualAmount;
-    const actualAmount=
-        actualRaw!=='' &&
-        actualRaw!=null &&
-        Number.isFinite(Number(actualRaw))
-            ? Number(actualRaw)
-            : plannedAmount;
-
+function paymentCostCategory(p,paymentIndirectWorkspace){
     let cat=String(p.costType||'Payment').trim();
-    const paymentIndirectWorkspace=
-        isPaymentIndirectWorkspaceItem(p);
 
     if(/材料/.test(cat))cat='Vật tư';
     else if(/分包/.test(cat))cat='Thầu phụ';
@@ -3824,7 +3829,29 @@ function normalizePayment(p){
 
     const autoClass=paymentAutoClassification(p,cat);
     cat=autoClass.category||cat;
-    const paymentSubtype=autoClass.subtype||'';
+    return {category:cat||'Payment',subtype:autoClass.subtype||''};
+}
+
+function normalizePayment(p){
+    const actualDate=String(p.processPaymentDate||'');
+    const plannedMonth=String(p.paymentMonth||'');
+    const paid=!!actualDate;
+
+    const plannedAmount=
+        Number.isFinite(Number(p.amount))
+            ? Number(p.amount)
+            : 0;
+
+    const actualRaw=p.processActualAmount;
+    const actualAmount=
+        actualRaw!=='' &&
+        actualRaw!=null &&
+        Number.isFinite(Number(actualRaw))
+            ? Number(actualRaw)
+            : plannedAmount;
+
+    const paymentIndirectWorkspace=isPaymentIndirectWorkspaceItem(p);
+    const {category:cat,subtype:paymentSubtype}=paymentCostCategory(p,paymentIndirectWorkspace);
 
     return{
         id:'pay_'+p.id,
@@ -3836,6 +3863,8 @@ function normalizePayment(p){
         project:normProject(p.project),
         category:cat||'Payment',
         paymentSubtype,
+        // In-memory description for generic cost types only; no source write.
+        costClassificationText:[p.description,p.content,p.note,p.remark,p.remarks].filter(v=>typeof v==='string').join(' '),
         subCode:p.ipcNo||'',
         description:[
             p.company,
@@ -3900,7 +3929,7 @@ function cashPlanExpensesWithFreshMonthlyPayment(){
     return rows;
 }
 
-function allExpenses(){return cachedCashCalculation('allExpenses',()=>[...payments.filter(p=>p.deleted!==true).map(normalizePayment),...legacySalary(),...legacyFinance(),...legacyCashSpecial(),...manual().filter(x=>x.kind!=='transfer')])}
+function allExpenses(){return cachedCashCalculation('allExpenses',()=>[...payments.filter(p=>p.deleted!==true).map(normalizePayment),...legacySalary(),...legacyFinance(),...legacyCashSpecial(),...manual().filter(x=>x.kind!=='transfer')].map(labCashCategory))}
 function allTransfers(){return cachedCashCalculation('allTransfers',()=>[...legacyVnb(),...manual().filter(x=>x.kind==='transfer')])}
 function allProjects(){
     return cachedCashCalculation(`allProjects:${projectCatalogRevision}`,()=>{
@@ -4043,7 +4072,36 @@ function movements(month='',project=''){
     if(normalizedProject)return index.allRows.filter(row=>row.project===normalizedProject);
     return index.allRows;
 }
-function debtPositions(){const pos={};allTransfers().filter(x=>x.transferType==='loan'||x.transferType==='repayment').forEach(x=>{const lender=x.lender||(x.transferType==='loan'?x.fromProject:x.toProject),borrower=x.borrower||(x.transferType==='loan'?x.toProject:x.fromProject);if(!lender||!borrower)return;const pair=[lender,borrower].sort();const key=pair.join('|||');const sign=lender===pair[0]?1:-1;const delta=Number(x.amount||0)*(x.transferType==='loan'?1:-1)*sign;pos[key]=(pos[key]||0)+delta});return Object.entries(pos).map(([k,v])=>{const[a,b]=k.split('|||');if(Math.abs(v)<1)return null;return v>0?{lender:a,borrower:b,amount:v}:{lender:b,borrower:a,amount:-v}}).filter(Boolean).sort((a,b)=>b.amount-a.amount)}
+// Loan and repayable internal allocations share ONE debt calculation.
+function isInternalDebtAdvance(type){return type==='loan'||type==='transfer'}
+function isInternalDebtType(type){return isInternalDebtAdvance(type)||type==='repayment'}
+function internalDebtAmount(item){return Number(item.actualAmount||item.amount||0)}
+function paidInternalDebt(item,cutoffDate=''){
+  return !!item&&isInternalDebtType(item.transferType)&&item.status==='paid'&&!!item.actualDate&&
+    (!cutoffDate||String(item.actualDate).slice(0,10)<=cutoffDate);
+}
+function debtPositionsFor(records,cutoffDate=''){
+  const pos=new Map();
+  for(const item of records){
+    if(!paidInternalDebt(item,cutoffDate))continue;
+    const advance=isInternalDebtAdvance(item.transferType);
+    const lender=normProject(item.transferType==='transfer'?item.fromProject:
+      (item.lender||(advance?item.fromProject:item.toProject)));
+    const borrower=normProject(item.transferType==='transfer'?item.toProject:
+      (item.borrower||(advance?item.toProject:item.fromProject)));
+    const amount=internalDebtAmount(item);
+    if(!lender||!borrower||lender===borrower||!Number.isFinite(amount))continue;
+    const pair=[lender,borrower].sort(),key=pair.join('|||');
+    const sign=lender===pair[0]?1:-1;
+    pos.set(key,(pos.get(key)||0)+amount*(advance?1:-1)*sign);
+  }
+  return [...pos.entries()].map(([k,v])=>{
+    const [a,b]=k.split('|||');
+    if(Math.abs(v)<1)return null;
+    return v>0?{lender:a,borrower:b,amount:v}:{lender:b,borrower:a,amount:-v};
+  }).filter(Boolean).sort((a,b)=>b.amount-a.amount);
+}
+function debtPositions(){return debtPositionsFor(allTransfers())}
 function updateOptionMarkup(el,html,fallback=''){
     if(!el||el.__cashOptionMarkup===html)return false;
     const old=el.value;
@@ -4773,13 +4831,60 @@ async function makeLoanPdfLinkViewable(token,fileId){
   }
   return true;
 }
+// Cleanup is intentionally restricted to the replaced PDF in the loan folder.
+function loanPdfReferenced(value,fileId){
+  if(typeof value==='string'){
+    if(value===fileId)return true;
+    return value.includes('/file/d/'+fileId+'/')||value.includes('/file/d/'+fileId+'?')||
+      value.endsWith('/file/d/'+fileId)||new RegExp('[?&]id='+fileId+'(?:&|#|$)').test(value);
+  }
+  if(Array.isArray(value))return value.some(v=>loanPdfReferenced(v,fileId));
+  if(value&&typeof value==='object')return Object.values(value).some(v=>loanPdfReferenced(v,fileId));
+  return false;
+}
+async function cleanupReplacedLoanPdf({token,folderId,oldPdf,newPdf,recordId}){
+  const oldId=String(oldPdf?.fileId||''),newId=String(newPdf?.fileId||'');
+  if(!oldId||oldId===newId)return 'none';
+  if(!/^[A-Za-z0-9_-]+$/.test(oldId)||!newId)return 'retained';
+  // Use fresh server state, not a potentially stale browser snapshot.
+  const snap=await getDocFromServer(cashPrivateRef);
+  if(!snap.exists()||snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return 'retained';
+  const data=snap.data();
+  if(String(data.loanPdfLinks?.[String(recordId)]?.fileId||'')!==newId)return 'retained';
+  if(loanPdfReferenced(data,oldId)||loanPdfReferenced(LEGACY_VNB,oldId)||
+     loanPdfReferenced(cashCloudState,oldId))return 'shared';
+  const url='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(oldId);
+  const res=await fetch(url+'?supportsAllDrives=true&fields=id,name,mimeType,parents,trashed,capabilities(canTrash)',{
+    headers:{Authorization:'Bearer '+token}
+  });
+  if(!res.ok)return 'retained';
+  const info=await res.json();
+  if(info.id!==oldId)return 'retained';
+  if(info.trashed===true)return 'trashed';
+  if(info.mimeType!=='application/pdf'||!Array.isArray(info.parents)||
+     !info.parents.includes(folderId)||info.capabilities?.canTrash!==true||
+     !oldPdf.name||info.name!==oldPdf.name)return 'retained';
+  // Never permanently delete. Recheck the live session for a changed link.
+  if(String(loanPdfForRecord(loanRecordById(recordId))?.fileId||'')!==newId||
+     loanPdfReferenced(cashCloudState,oldId))return 'retained';
+  const trash=await fetch(url+'?supportsAllDrives=true&fields=id,trashed',{
+    method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({trashed:true})
+  });
+  if(!trash.ok)return 'retained';
+  const result=await trash.json();
+  return result.id===oldId&&result.trashed===true?'trashed':'retained';
+}
+let loanPdfUploadBusy=false;
 async function uploadLoanPdf(recordId,file){
   if(!ensureMepWrite())return;
   if(!file||(!String(file.type||'').includes('pdf')&&!/\.pdf$/i.test(file.name||''))){alert(cashLang==='zh'?'请选择PDF文件。':'Chỉ chọn file PDF.');return}
-  const x=loanRecordById(recordId);if(!x)return;
+  const x=loanRecordById(recordId);if(!x||loanPdfUploadBusy)return;
+  const oldPdf=loanPdfForRecord(x);
   const cfgRaw=loanDriveConfig();
   const cfg={...cfgRaw,folderId:normalizeDriveFolderId(cfgRaw.folderId)};
   if(!cfg.folderId){alert(cashLang==='zh'?'请先设置Drive文件夹ID。':'Hãy cài Drive Folder ID trước.');return}
+  loanPdfUploadBusy=true;
   try{
     const token=loanDriveAccessToken;
     if(!token)throw new Error(cashLang==='zh'?'尚未取得Google Drive授权，请重新点击“上传PDF”。':'Chưa có quyền Google Drive. Hãy bấm lại nút Upload PDF.');
@@ -4812,19 +4917,30 @@ async function uploadLoanPdf(recordId,file){
     cashCloudState.loanPdfLinks={...(cashCloudState.loanPdfLinks||{}),[String(recordId)]:pdfLink};
     const arr=[...manual()],i=arr.findIndex(r=>String(r.id)===String(recordId));
     if(i>=0){arr[i]={...arr[i],loanPdf:pdfLink};cashCloudState.manualRecords=arr}
-    if(await persistCashCloud('Upload PDF hồ sơ vay nội bộ')){renderLoans();openLoanDetail(recordId);alert(cashLang==='zh'?`上传成功：${pdfLink.name}`:`Upload thành công: ${pdfLink.name}`)}
+    if(await persistCashCloud('Upload PDF hồ sơ vay nội bộ')){
+      let cleanup='none';
+      if(oldPdf?.fileId){
+        try{cleanup=await cleanupReplacedLoanPdf({token,folderId:cfg.folderId,oldPdf,newPdf:pdfLink,recordId})}
+        catch(error){console.warn('LOAN PDF CLEANUP SKIPPED',error);cleanup='retained'}
+      }
+      renderLoans();openLoanDetail(recordId);
+      const suffix=cleanup==='trashed'?(cashLang==='zh'?'\n旧PDF已移至回收站。':'\nPDF cũ đã được chuyển vào thùng rác Drive.'):
+        cleanup==='shared'?(cashLang==='zh'?'\n旧PDF仍有关联，已保留。':'\nPDF cũ vẫn còn liên kết, đã giữ lại.'):
+        cleanup==='retained'?(cashLang==='zh'?'\n旧PDF未移除，请在Drive中核实。':'\nChưa thể xác minh hoặc chuyển PDF cũ vào thùng rác. Hãy kiểm tra trên Drive.'):'';
+      alert((cashLang==='zh'?`上传成功：${pdfLink.name}`:`Upload thành công: ${pdfLink.name}`)+suffix);
+    }
   }catch(error){
     console.error('LOAN PDF UPLOAD ERROR',error);
     loanDriveAccessToken='';
     alert((cashLang==='zh'?'上传PDF失败：\n':'Upload PDF thất bại:\n')+driveErrorMessage(error?.message||error));
-  }
+  }finally{loanPdfUploadBusy=false}
 }
-function latestLoanForPair(lender,borrower){return allTransfers().filter(x=>x.transferType==='loan'&&normProject(x.lender||x.fromProject)===normProject(lender)&&normProject(x.borrower||x.toProject)===normProject(borrower)).sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')))[0]||null}
+function latestLoanForPair(lender,borrower){return allTransfers().filter(x=>paidInternalDebt(x)&&isInternalDebtAdvance(x.transferType)&&normProject(x.transferType==='transfer'?x.fromProject:(x.lender||x.fromProject))===normProject(lender)&&normProject(x.transferType==='transfer'?x.toProject:(x.borrower||x.toProject))===normProject(borrower)).sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')))[0]||null}
 function applyLoanLanguage(){
   const zh=cashLang==='zh';
   const set=(id,vi,cn)=>{if($(id))$(id).textContent=zh?cn:vi};
-  set('loanPageTitle','Vay nội bộ','内部借款');set('loanPageSub','Theo dõi tiền giữa các dự án: ai cho vay, ai đang vay và còn bao nhiêu chưa hoàn.','跟踪项目之间的借款、还款及未归还余额。');
-  set('loanGrossLabel','Đã cho vay','累计借出');set('repayGrossLabel','Đã hoàn','累计归还');set('loanOutstandingLabel','Còn đang vay','未归还余额');set('loanPairsLabel','cặp dự án','组项目');
+  set('loanPageTitle','Vay nội bộ','内部借款');set('loanPageSub','Theo dõi vay, điều tiền và hoàn trả giữa các dự án.','跟踪项目之间的借款、资金调剂、还款及未归还余额。');
+  set('loanGrossLabel','Đã cho vay / điều tiền','累计借出及调剂');set('repayGrossLabel','Đã hoàn','累计归还');set('loanOutstandingLabel','Còn đang vay','未归还余额');set('loanPairsLabel','cặp dự án','组项目');
   set('loanDebtTitle','Dư nợ hiện tại','当前未归还');set('loanDebtSub','Danh sách dư nợ hiện tại. Lịch sử bên dưới luôn hiện đầy đủ; click một cặp để lọc nhanh đúng cặp đó.','当前未归还余额。下方交易历史默认显示全部；点击一组项目可快速筛选该项目往来。');set('loanHistoryTitle','Lịch sử giao dịch','交易历史');
   if($('loanHistorySub'))$('loanHistorySub').textContent=loanPairFilter
     ? (zh?`已筛选：${loanPairFilter.lender} ↔ ${loanPairFilter.borrower} · 点击具体交易查看PDF附件。`:`Đang lọc: ${loanPairFilter.lender} ↔ ${loanPairFilter.borrower} · Click giao dịch cụ thể để xem PDF.`)
@@ -4923,8 +5039,8 @@ function exportLoansExcel(){
 }
 function renderLoans(){
   const full=allTransfers().sort((a,b)=>String(b.actualDate).localeCompare(String(a.actualDate)));
-  const loans=full.filter(x=>x.transferType==='loan').reduce((sum,x)=>sum+Number(x.amount||0),0);
-  const rep=full.filter(x=>x.transferType==='repayment').reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const loans=full.filter(x=>paidInternalDebt(x)&&isInternalDebtAdvance(x.transferType)).reduce((sum,x)=>sum+internalDebtAmount(x),0);
+  const rep=full.filter(x=>paidInternalDebt(x)&&x.transferType==='repayment').reduce((sum,x)=>sum+internalDebtAmount(x),0);
   const debts=debtPositions();
   const outstanding=debts.reduce((sum,x)=>sum+x.amount,0);
   if($('loanGross'))$('loanGross').textContent=money(loans);
@@ -6459,9 +6575,7 @@ async function ccSyncMultiProjectManual(){
           row.project===project&&row.serverTargetEnabled===true),
         confirmBatch:async review=>{
           requireFresh();
-          return confirm('Đồng bộ '+review.readyProjects.length+
-            ' dự án đã được máy chủ cấp phép tháng '+month+
-            '? Chỉ cập nhật tab kỹ thuật, không sửa sổ gốc.');
+          return confirm(formatMonthlySyncApproval({month,review,targets}));
         },
         onProject:row=>{
           const note={
@@ -9846,6 +9960,7 @@ function exportLegacyCashFlowRange(monthList,selectedProject){
 }
 
 let exportRangeTarget='legacy';
+let exportRangeLanguage='';
 let exportRangeProject=[];
 let exportRangeCurrentMonth=CURRENT;
 let exportRangeMonths=[];
@@ -9864,7 +9979,8 @@ function updateExportRangeModeUI(){
     $('exportAllHint')?.classList.toggle('hidden',mode!=='all');
 }
 
-function openExportRangeModal(target='legacy',project='',currentMonth=''){
+function openExportRangeModal(target='legacy',project='',currentMonth='',language=cashLang){
+    exportRangeLanguage=normalizeExcelLanguage(language);
     exportRangeTarget=target;
     exportRangeProject=normalizeProjectSelection(project);
     exportRangeCurrentMonth=currentMonth||CURRENT;
@@ -10235,29 +10351,81 @@ function exportLegacyCashFlowExcel(month,selectedProject){
    One project = one sheet, chronological daily cash ledger.
 ========================================================= */
 function excelProjectCostBucket(txn){
-    const cat=String(txn.category||'').trim();
+    const strict=arguments[1]===true;
     const source=String(txn.source||'');
-    const text=(cat+' '+String(txn.description||'')+' '+String(txn.contractType||'')).toLowerCase();
+    // Preserve established source-specific rules. Payroll-linked expenses are
+    // personnel costs, and LAB outflows retain their existing subcontract rule.
+    if(source==='legacy_salary'||source==='payroll'||txn.linkedModule==='payroll')return 'indirect';
+    if(txn.direction==='out'&&isLabContractCode(txn.contractNo)&&!txn.isAllocation)return 'subcontract';
+    if(source==='history_cash')return 'taxDeposit';
 
-    if(source==='legacy_salary') return 'indirect';
-    // Keep the production bonus export fix (PR #69) when the TEST sync branch
-    // is eventually merged. Bonus is indirect personnel cost, not payable.
-    // Bonus paid through Lương & thuế is an indirect personnel expense.
-    // Never infer its bucket solely from the free-text label "Thưởng":
-    // legacy Excel rows and payroll-linked transactions need the same rule.
-    if((source==='payroll'||txn.linkedModule==='payroll')&&
-       excelPayrollTypeFromCash(txn,excelLinkedPayrollRecord(txn))==='bonus')
-        return 'indirect';
-    if(source==='history_cash') return 'taxDeposit';
+    const norm=v=>String(v??'').normalize('NFKC').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase().replace(/\s+/g,' ');
+    const cat=norm(txn.category);
+    // Retain the established design correction for generic Payment labels.
+    // A known material/financial/subcontract category is never overridden.
+    const design=/(?:设计|設計)(?:费用|費用|费|費|服务|服務|合同)|(?:深化|深化施工)设计|(?:phí|chi phí|dịch vụ)\s*thiết\s*kế|(?:phi|chi phi|dich vu)\s*thiet\s*ke|design\s*(?:fees?|services?|consult(?:ancy|ing))/iu;
+    const genericPaymentLabel=/^(?:|payment|其他|其他应付款|其他费用|其他\/待分类|待分类|khac|chi phi khac|khoan phai tra khac|chua phan loai)$/.test(cat);
+    if(source==='payment'&&genericPaymentLabel&&design.test([txn.contractName,txn.costClassificationText,txn.contractType].filter(Boolean).join(' ')))return 'otherDirect';
 
-    if(/材料|vật tư|vat tu/.test(text)) return 'material';
-    if(/分包|thầu phụ|thau phu/.test(text)) return 'subcontract';
-    if(/劳务|nhân công|nhan cong/.test(text)) return 'labor';
-    if(/其他直接|chi trực tiếp|chi truc tiep/.test(text)) return 'otherDirect';
-    if(/间接|gián tiếp|gian tiep|bảo hiểm|bao hiem|tiền ăn|tien an|công đoàn|cong doan|lương|luong|thuế tncn|thue tncn/.test(text)) return 'indirect';
-    if(/财务|tài chính|tai chinh|bảo lãnh|bao lanh|授信|hạn mức|han muc/.test(text)) return 'financial';
-    if(/清关|进口税|外省增值税|thuế nhập khẩu|thue nhap khau|ký quỹ|ky quy|保证金|deposit/.test(text)) return 'taxDeposit';
-    return 'other';
+    // Explicit accounting category takes precedence over free-text notes,
+    // counterparty names and contract descriptions. Keep the existing
+    // canonical bucket names, including the dedicated tax/deposit projection.
+    const groups=[
+        ['material',['Vật tư','Vật tư & thiết bị chính','材料款','主要材料及设备','设备款','设备材料款','Materials','Equipment']],
+        ['subcontract',['Thầu phụ','分包款','Subcontract']],
+        ['labor',['Nhân công','Nhân công khoán','劳务款','劳务承包款','Labor']],
+        ['otherDirect',['Chi trực tiếp khác','其他直接费','其他直接费用','设计费','设计费用','設計費','設計費用','Design fee','Design services','Phí thiết kế','Chi phí thiết kế','Máy móc','Máy móc & thiết bị thi công','机械款','施工机械设备','Vận chuyển & kho bãi','运输及仓储费','运输费','租赁费','QA/QC & đo kiểm','质检及测试费','Bảo hộ lao động / HSE','劳保及安全费','投标文件购买费','Other direct cost']],
+        ['indirect',['Chi phí gián tiếp','间接费','Chi hành chính','行政办公费','Lán trại & điều hành công trường','现场临建及管理费','Lương','Lương Việt Nam','Lương Trung Quốc','Lương BCH công trường','Lương khối văn phòng phân bổ','越籍员工工资','中方员工工资','项目管理人员工资','总部人工分摊','工资','实发工资','Thưởng','奖金','Bảo hiểm','Bảo hiểm VN','Bảo hiểm TQ','Bảo hiểm Việt Nam','Bảo hiểm Trung Quốc','越籍员工社保','中方员工社保','越籍保险','中方保险','中国社保','越南社保','社保','保险','Tiền ăn','伙食费','Phí công đoàn','工会经费','Thuế TNCN','Thuế TNCN tạm nộp','个人所得税','预缴个人所得税','Indirect cost','Indirect costs']],
+        ['financial',['Chi phí tài chính','Chi phí tài chính khác','Chi phí tài chính & bảo lãnh','财务费用','其他财务费用','财务费用及保函','Phí bảo lãnh','保函手续费','投标保函手续费','履约保函手续费','预付款保函手续费','Phí sử dụng hạn mức tín dụng','授信额度使用费','Phí ngân hàng','银行手续费','Lãi vay','利息','Financial cost']],
+        ['taxDeposit',['Thuế nhập khẩu & VAT khâu nhập khẩu','清关税及进口增值税','Thuế GTGT ngoại tỉnh','外省增值税','进口税','进口增值税','Tiền ký quỹ','Tiền ký quỹ dự thầu','投标保证金','Ký quỹ thực hiện','履约保证金','Ký quỹ tạm ứng','预付款保证金','Ký quỹ khác','其他保证金/押金','保证金','Deposit']],
+        ['other',['Khoản phải trả khác','其他应付款','Hoàn ứng / hoàn trả','还款/返还','Chi phí khác','其他费用','Khác','其他','Other payables']]
+    ];
+    const explicit=groups.find(([,labels])=>labels.some(label=>norm(label)===cat));
+    if(explicit)return explicit[0];
+
+    // Generic payment stages and services are not accounting buckets.
+    // Resolve their contract family before looking at the content.
+    const genericContract=['预付款','工程款','服务费','Tạm ứng','Thanh toán công trình','Phí dịch vụ','Advance payment','Construction payment','Service fee'].some(label=>norm(label)===cat);
+    if(genericContract){
+        const code=String(txn.contractNo||'').normalize('NFKC').toUpperCase();
+        const family=[...new Set(Array.from(code.matchAll(/(?:^|[^A-Z0-9])(SUBP|SUPL|LAB|ADM|OTH)(?=$|[^A-Z0-9])/g),m=>m[1]))];
+        // Only recognize one unambiguous family; never override known categories.
+        const byFamily={SUBP:'subcontract',LAB:'subcontract',SUPL:'material',ADM:'indirect',OTH:'otherDirect'};
+        if(family.length===1)return byFamily[family[0]];
+    }
+
+    // A category variant still outranks description keywords. Unknown
+    // or generic categories alone can fall back to legacy text inference.
+    const infer=text=>{
+        if(/材料|vat tu/.test(text))return 'material';
+        if(/分包|thau phu/.test(text))return 'subcontract';
+        if(/劳务|nhan cong/.test(text))return 'labor';
+        if(/其他直接|chi truc tiep|设计费|phi thiet ke|chi phi thiet ke/.test(text))return 'otherDirect';
+        if(/间接|gian tiep|bao hiem|tien an|cong doan|luong|thue tncn|个人所得税|奖金|工资|伙食费|工会经费|保险|社保/.test(text))return 'indirect';
+        if(/财务|tai chinh|bao lanh|授信|han muc|phi ngan hang|银行手续费|保函手续费/.test(text))return 'financial';
+        if(/清关|进口税|进口增值税|外省增值税|thue nhap khau|thue gtgt ngoai tinh|ky quy|保证金|deposit/.test(text))return 'taxDeposit';
+        return '';
+    };
+    if(genericContract){
+        // For services without a recognized contract code, use the real
+        // contract name/transaction content, not the vendor name or IPC.
+        const content=norm([txn.contractName,txn.content,txn.costClassificationText,
+            source==='payment'?'':txn.description,txn.note,txn.contractType].filter(Boolean).join(' '));
+        // Specific service names are stronger signals than incidental words
+        // such as materials in a bank guarantee or transport description.
+        const specific=[
+            ['financial',/保函手续费|银行手续费|财务费用|授信|phi bao lanh|phi ngan hang|lai vay|han muc tin dung/],
+            ['otherDirect',/设计|运输|租赁|检测|测试|质检|机械|thiet ke|van chuyen|thue (may|thiet bi)|do kiem|kiem dinh|thi nghiem|bao ho lao dong/],
+            ['indirect',/行政办公|现场管理|物业管理|办公费|管理费|chi hanh chinh|van phong|quan ly|lan trai|bao hiem|工资|奖金|伙食费/],
+            ['taxDeposit',/进口税|进口增值税|外省增值税|投标保证金|履约保证金|预付款保证金|thue nhap khau|ky quy/]
+        ].filter(([,pattern])=>pattern.test(content)).map(([bucket])=>bucket);
+        if(specific.length===1)return specific[0];
+        if(specific.length>1)return strict?null:'other';
+        const inferred=infer(content);
+        return inferred||(strict?null:'other');
+    }
+    return infer(cat)||(strict?null:(infer(norm(txn.description)+' '+norm(txn.contractType))||'other'));
 }
 
 function excelProjectDailyRows(month,project){
@@ -10446,6 +10614,7 @@ function exportCurrentProjectBalancesExcel(){
         return;
     }
 
+    const lang=cashLang;
     const cutoff=isoToday();
     const month=cutoff.slice(0,7);
     const projects=allProjects();
@@ -10459,12 +10628,12 @@ function exportCurrentProjectBalancesExcel(){
     const total=balances.reduce((sum,row)=>sum+Number(row[2]||0),0);
     const rows=[
         [],[],[],
-        ['STT','Dự án',`Số dư đến ${fmtDate(cutoff)}`],
+        lang==='zh'?['序号','项目',`截至${cutoff}余额`]:lang==='en'?['No.','Project',`Balance as of ${cutoff}`]:['STT','Dự án',`Số dư đến ${fmtDate(cutoff)}`],
         ...balances,
-        ['','TỔNG',total]
+        ['',lang==='zh'?'合计':lang==='en'?'TOTAL':'TỔNG',total]
     ];
     const ws=XLSX.utils.aoa_to_sheet(rows);
-    excelStyleTitle(ws,'SỐ DƯ HIỆN TẠI CỦA TẤT CẢ DỰ ÁN',`Tính theo thu · chi thực tế đến hết ngày ${fmtDate(cutoff)}`,2);
+    excelStyleTitle(ws,lang==='zh'?'全部项目当前余额':lang==='en'?'CURRENT BALANCES OF ALL PROJECTS':'SỐ DƯ HIỆN TẠI CỦA TẤT CẢ DỰ ÁN',lang==='zh'?`按截至${cutoff}实际收支计算`:lang==='en'?`Based on actual cash through ${cutoff}`:`Tính theo thu · chi thực tế đến hết ngày ${fmtDate(cutoff)}`,2);
     excelApplyBaseStyle(ws,ws['!ref']);
     excelStyleHeader(ws,3,2);
     excelFormatMoneyColumns(ws,[2],4,4+balances.length);
@@ -10487,8 +10656,8 @@ function exportCurrentProjectBalancesExcel(){
     });
 
     const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,ws,'So_du_hien_tai');
-    XLSX.writeFile(wb,`So_du_tat_ca_du_an_${cutoff}.xlsx`);
+    XLSX.utils.book_append_sheet(wb,ws,lang==='zh'?'当前余额':lang==='en'?'Current balances':'So_du_hien_tai');
+    XLSX.writeFile(wb,`${lang==='zh'?'全部项目余额':lang==='en'?'All_project_balances':'So_du_tat_ca_du_an'}_${cutoff}.xlsx`);
 }
 
 function exportProjectCashLedgersExcel(){
@@ -10558,6 +10727,7 @@ $('exportRangeMode').onchange=()=>{
 $('runRangeExport').onclick=async()=>{
     const mode=$('exportRangeMode').value;
     const projects=exportRangeProject||[];
+    const language=normalizeExcelLanguage(exportRangeLanguage);
     let selected=[];
 
     if(mode==='single'){
@@ -10585,6 +10755,7 @@ $('runRangeExport').onclick=async()=>{
     $('exportRangeModal').classList.remove('show');
     const sheetMode=$('exportSheetMode').value;
 
+    withExcelLanguage(language,()=>{
     if(exportRangeTarget==='modern'){
         if(sheetMode==='monthly')exportModernCashFlowMonthly(selected,projects);
         else exportModernCashFlowExcel(selected,projects);
@@ -10592,13 +10763,14 @@ $('runRangeExport').onclick=async()=>{
         if(sheetMode==='monthly')exportLegacyCashFlowRange(selected,projects);
         else exportLegacyCashFlowMerged(selected,projects);
     }
+    });
 };
 
 const exportLegacyCashExcelBtn=$('exportLegacyCashExcelBtn');
 if(exportLegacyCashExcelBtn){
     exportLegacyCashExcelBtn.onclick=()=>{
         const month=$('rMonth')?.value||CURRENT;
-        openExportRangeModal('legacy',getReportSelectedProjects(),month);
+        openExportRangeModal('legacy',getReportSelectedProjects(),month,exportLegacyCashExcelBtn.dataset.excelLanguage||cashLang);
     };
 }
 
@@ -10703,7 +10875,7 @@ function buildLegacyCombinedReportSheet(month,selectedProject,lang=cashLang){
         legacyCashExportRows(month,project).forEach(x=>{
             const expense=num(x.subcontract)+num(x.material)+num(x.otherDirect)+num(x.indirect)+num(x.financial)+num(x.otherPayable);
             balance+=num(x.income)-expense;
-            rows.push([x.date,x.company,x.contractNo,x.content,x.ipc,x.type,x.income||'',x.subcontract||'',x.material||'',x.otherDirect||'',x.indirect||'',x.financial||'',x.otherPayable||'',balance]);
+            rows.push([x.date,x.company,x.contractNo,excelReportKnownText(x.content,lang),x.ipc,excelReportKnownText(x.type,lang),x.income||'',x.subcontract||'',x.material||'',x.otherDirect||'',x.indirect||'',x.financial||'',x.otherPayable||'',balance]);
         });
     });
     const ws=XLSX.utils.aoa_to_sheet(rows);
@@ -10727,7 +10899,46 @@ function buildLegacyCombinedReportSheet(month,selectedProject,lang=cashLang){
     ws['!cols']=[{wch:13},{wch:30},{wch:36},{wch:44},{wch:12},{wch:14},{wch:17},{wch:17},{wch:17},{wch:19},{wch:17},{wch:17},{wch:17},{wch:19}];
     return ws;
 }
-function exportCashManagementExcel(projectOverride){
+// Direct exports follow the page language; report menu choices are explicit and one-shot.
+function excelReportKnownText(value,lang){
+    const raw=String(value??'');if(!raw||lang==='vi')return raw;
+    const dict={
+        'Ghi chú':['备注','Notes'],'Nhập trực tiếp':['手工录入','Manual entry'],
+        'Lương & thuế':['工资与税费','Payroll & tax'],'Lương & nhân sự':['工资与人事','Payroll & personnel'],
+        'Vay nội bộ':['内部借款','Internal loan'],'Điều chuyển nội bộ':['内部调剂','Internal allocation'],
+        'Cho vay nội bộ':['内部借出','Internal lending'],'Nhận vay nội bộ':['内部借入','Internal borrowing'],
+        'Hoàn vay':['还款','Repayment'],'Nhận hoàn vay':['收回借款','Loan recovery'],
+        'Nhận điều chuyển':['内部调剂','Allocation received'],'Chuyển nội bộ':['内部调剂','Internal transfer'],
+        'Lương Việt Nam':['越籍员工工资','Vietnamese payroll'],'Lương Trung Quốc':['中方员工工资','Chinese payroll'],
+        'Bảo hiểm VN':['越籍保险','Vietnam insurance'],'Bảo hiểm Việt Nam':['越籍保险','Vietnam insurance'],
+        'Bảo hiểm TQ':['中方保险','China insurance'],'Bảo hiểm Trung Quốc':['中方保险','China insurance'],
+        'Thuế TNCN':['个人所得税','Personal income tax'],'Thưởng':['奖金','Bonus'],
+        'Phí công đoàn':['工会经费','Union fee'],'Tiền ăn':['伙食费','Meal allowance'],
+        'Thu tiền':['收款','Receipt'],'Chi phí nhân sự':['职工薪酬','Employee compensation'],
+        'Dữ liệu lịch sử':['历史数据','Historical data'],'Lịch sử':['历史','History'],
+        'Dự kiến thu':['预计收款','Expected receipt'],'Thu CĐT / IPC':['业主收款 / IPC','Client receipt / IPC'],
+        'Đã thực chi':['已支付','Paid'],'Chưa thực chi':['未支付','Unpaid'],
+        'Đã chỉnh sửa':['已修改','Edited'],'Tháng lương':['工资月份','Payroll month']
+    };
+    const found=dict[raw.trim()];if(found)return found[lang==='zh'?0:1];
+    const ipc=raw.match(/^Thu (?:tiền|CĐT)\s*·\s*(IPC\d+)$/i);
+    if(ipc)return lang==='zh'?'内部结算'+ipc[1]:'Client receipt · '+ipc[1];
+    const direction=raw.match(/^(Chuyển|Nhận|Hoàn vay|Nhận hoàn)\s*([→←])\s*(.+)$/);
+    if(direction){const labels=lang==='zh'?{'Chuyển':'调剂转出','Nhận':'调剂转入','Hoàn vay':'还款','Nhận hoàn':'收回借款'}:{'Chuyển':'Transfer out','Nhận':'Transfer in','Hoàn vay':'Repayment','Nhận hoàn':'Recovery'};return labels[direction[1]]+' '+direction[2]+' '+direction[3];}
+    return excelExportText(raw,lang);
+}
+function normalizeExcelLanguage(value,fallback=cashLang){
+    return ['vi','zh','en'].includes(value)?value:['vi','zh','en'].includes(fallback)?fallback:'vi';
+}
+function withExcelLanguage(language,build){
+    const previous=window.cashExportLang;
+    window.cashExportLang=normalizeExcelLanguage(language);
+    try{return build()}finally{window.cashExportLang=previous}
+}
+function exportCashManagementExcel(projectOverride,language=cashLang){
+    return withExcelLanguage(language,()=>buildCashManagementExcel(projectOverride));
+}
+function buildCashManagementExcel(projectOverride){
     if(!window.XLSX){alert(cashLang==='zh'?'Excel 库未加载，请检查网络后重试。':cashLang==='en'?'Excel library failed to load. Check your connection and try again.':'Không tải được thư viện Excel. Kiểm tra Internet rồi thử lại.');return;}
     const lang=(window.cashExportLang||cashLang);
     const month=$('rMonth')?.value||$('fundsMonth')?.value||CURRENT;
@@ -10752,11 +10963,11 @@ function exportCashManagementExcel(projectOverride){
         overviewRows.push([p,st.op,st.actualIn,st.actualOut,st.actualBalance,st.expectedIn,st.payment,st.indirect,st.payroll,st.taxPlan,st.other,need,st.projected,paymentOpen,st.taxOutstanding,payrollOpen,internal,ar]);
     });
     const ws1=XLSX.utils.aoa_to_sheet([[],[],[],...overviewRows]);
-    excelStyleTitle(ws1,T.overviewTitle,`${fmtMonth(month)} · ${scope}`,17);excelApplyBaseStyle(ws1,ws1['!ref']);excelStyleHeader(ws1,3,17);excelFormatMoneyColumns(ws1,Array.from({length:17},(_,i)=>i+1),4,3+overviewRows.length-1);ws1['!cols']=[{wch:18},...Array(17).fill({wch:17})];ws1['!autofilter']={ref:`A4:R${3+overviewRows.length}`};ws1['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws1,T.overviewSheet);
+    excelStyleTitle(ws1,T.overviewTitle,`${excelExportMonthText(month,lang)} · ${scope}`,17);excelApplyBaseStyle(ws1,ws1['!ref']);excelStyleHeader(ws1,3,17);excelFormatMoneyColumns(ws1,Array.from({length:17},(_,i)=>i+1),4,3+overviewRows.length-1);ws1['!cols']=[{wch:18},...Array(17).fill({wch:17})];ws1['!autofilter']={ref:`A4:R${3+overviewRows.length}`};ws1['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws1,T.overviewSheet);
 
     const ledger=excelBuildLedger(month,selectedProjects);
-    const modernRows=[T.actual,...ledger.map(x=>[x.date,x.project,excelSourceLabel(x.source,lang),excelExportText(x.category,lang),x.paymentSubtype||'',excelLedgerDescription(x,lang),x.cashIn||'',x.cashOut||'',x.movement,x.balance])];
-    const ws2a=XLSX.utils.aoa_to_sheet([[],[],[],...modernRows]);excelStyleTitle(ws2a,T.actualTitle,`${fmtMonth(month)} · ${scope} · ${T.actualSub}`,9);excelApplyBaseStyle(ws2a,ws2a['!ref']);excelStyleHeader(ws2a,3,9);excelFormatMoneyColumns(ws2a,[6,7,8,9],4,3+modernRows.length-1);ws2a['!cols']=[{wch:13},{wch:18},{wch:20},{wch:24},{wch:24},{wch:46},{wch:18},{wch:18},{wch:18},{wch:22}];ws2a['!autofilter']={ref:`A4:J${Math.max(4,3+modernRows.length)}`};ws2a['!freeze']={xSplit:2,ySplit:4};
+    const modernRows=[T.actual,...ledger.map(x=>[x.date,x.project,excelSourceLabel(x.source,lang),excelReportKnownText(x.category,lang),excelReportKnownText(x.paymentSubtype||'',lang),excelReportKnownText(excelLedgerDescription(x,lang),lang),x.cashIn||'',x.cashOut||'',x.movement,x.balance])];
+    const ws2a=XLSX.utils.aoa_to_sheet([[],[],[],...modernRows]);excelStyleTitle(ws2a,T.actualTitle,`${excelExportMonthText(month,lang)} · ${scope} · ${T.actualSub}`,9);excelApplyBaseStyle(ws2a,ws2a['!ref']);excelStyleHeader(ws2a,3,9);excelFormatMoneyColumns(ws2a,[6,7,8,9],4,3+modernRows.length-1);ws2a['!cols']=[{wch:13},{wch:18},{wch:20},{wch:24},{wch:24},{wch:46},{wch:18},{wch:18},{wch:18},{wch:22}];ws2a['!autofilter']={ref:`A4:J${Math.max(4,3+modernRows.length)}`};ws2a['!freeze']={xSplit:2,ySplit:4};
     /* V2.24d: cột "Số dư sau giao dịch" dùng cùng style với các cột số khác.
        Không tô nền riêng, không bold riêng, không thêm viền nhấn. */
     XLSX.utils.book_append_sheet(wb,ws2a,T.actualSheet);
@@ -10765,7 +10976,7 @@ function exportCashManagementExcel(projectOverride){
 
     const planAOA=[T.plan];
     projects.forEach(p=>{const st=ccPlanProjectStats(p,month,planRows,taxMap),need=st.payment+st.indirect+st.payroll+st.taxPlan+st.other;planAOA.push([p,st.actualBalance,st.expectedIn,st.payment,st.indirect,st.payroll,st.taxPlan,st.other,need,st.projected,st.projected<0?T.gap:T.funded]);});
-    const ws3=XLSX.utils.aoa_to_sheet([[],[],[],...planAOA]);excelStyleTitle(ws3,T.planTitle,`${fmtMonth(month)} · ${scope}`,10);excelApplyBaseStyle(ws3,ws3['!ref']);excelStyleHeader(ws3,3,10);excelFormatMoneyColumns(ws3,[1,2,3,4,5,6,7,8,9],4,3+planAOA.length-1);ws3['!cols']=[{wch:18},...Array(9).fill({wch:18}),{wch:16}];ws3['!autofilter']={ref:`A4:K${3+planAOA.length}`};ws3['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws3,T.planSheet);
+    const ws3=XLSX.utils.aoa_to_sheet([[],[],[],...planAOA]);excelStyleTitle(ws3,T.planTitle,`${excelExportMonthText(month,lang)} · ${scope}`,10);excelApplyBaseStyle(ws3,ws3['!ref']);excelStyleHeader(ws3,3,10);excelFormatMoneyColumns(ws3,[1,2,3,4,5,6,7,8,9],4,3+planAOA.length-1);ws3['!cols']=[{wch:18},...Array(9).fill({wch:18}),{wch:16}];ws3['!autofilter']={ref:`A4:K${3+planAOA.length}`};ws3['!freeze']={xSplit:1,ySplit:4};XLSX.utils.book_append_sheet(wb,ws3,T.planSheet);
 
     /* 04 · Unpaid tax: project summary + project-by-project detail + grand total. */
     const allTaxOutstanding=outstandingTaxRows().filter(x=>!hasProjectFilter||selectedSet.has(normProject(x.project)));
@@ -10789,7 +11000,7 @@ function exportCashManagementExcel(projectOverride){
             /^\d{4}-\d{2}$/.test(String(x.period||''))?excelExportMonthText(x.period,lang):(x.period||'—'),
             /^\d{4}-\d{2}$/.test(String(x.dueMonth||''))?excelExportMonthText(x.dueMonth,lang):(x.dueMonth||'—'),
             num(x.amount),
-            excelExportText(x.source||'',lang)
+            excelReportKnownText(x.source||'',lang)
         ]));
         const subtotal=rows.reduce((s,x)=>s+num(x.amount),0);
         taxAOA.push([`${p} · ${T.taxSubtotal}`,'','','',subtotal,'']);
@@ -10800,7 +11011,7 @@ function exportCashManagementExcel(projectOverride){
     taxAOA.push([T.taxGrand,'','','',taxGrandTotal,'']);
     const taxGrandRow=taxAOA.length-1;
     const wsTax=XLSX.utils.aoa_to_sheet(taxAOA);
-    excelStyleTitle(wsTax,T.taxTitle,`${fmtMonth(month)} · ${scope}`,5);
+    excelStyleTitle(wsTax,T.taxTitle,`${excelExportMonthText(month,lang)} · ${scope}`,5);
     excelApplyBaseStyle(wsTax,wsTax['!ref']);
     excelStyleHeader(wsTax,taxSummaryHeaderRow,3);
     excelStyleHeader(wsTax,taxDetailHeaderRow,5);
@@ -10830,7 +11041,7 @@ function exportCashManagementExcel(projectOverride){
     const debts=debtPositions().filter(x=>!hasProjectFilter||selectedSet.has(normProject(x.lender))||selectedSet.has(normProject(x.borrower)));
     const transfers=allTransfers().filter(x=>monthOf(x.actualDate)===month).filter(x=>!hasProjectFilter||selectedSet.has(normProject(x.fromProject))||selectedSet.has(normProject(x.toProject))).sort((a,b)=>String(b.actualDate).localeCompare(String(a.actualDate)));
     const ws5=XLSX.utils.aoa_to_sheet([[],[],[],[T.debtNow],T.debtHeads,...debts.map(x=>[x.lender,x.borrower,x.amount]),[],[T.history],T.loanHeads,...transfers.map(x=>[x.actualDate,excelTransferTypeLabel(x,lang,''),x.fromProject,x.toProject,x.amount,excelTransferContent(x,lang)])]);
-    excelStyleTitle(ws5,T.loanTitle,`${fmtMonth(month)} · ${scope}`,5);
+    excelStyleTitle(ws5,T.loanTitle,`${excelExportMonthText(month,lang)} · ${scope}`,5);
     excelApplyBaseStyle(ws5,ws5['!ref']);
     excelStyleHeader(ws5,4,2);
 
@@ -10852,12 +11063,14 @@ function exportCashManagementExcel(projectOverride){
         : selectedProjects.length
             ? `${selectedProjects.length}_${explicitOverride?'ACTIVE_PROJECTS':'PROJECTS'}`
             : (explicitOverride?'NO_ACTIVE_PROJECT':'ALL_PROJECTS');
-    XLSX.writeFile(wb,`Cash_Management_${lang}_${month}_${fileScope}.xlsx`);
+    const localizedScope=lang==='zh'?(selectedProjects.length===1?fileScope:selectedProjects.length?selectedProjects.length+'个项目':'全部项目'):fileScope;
+    XLSX.writeFile(wb,lang==='zh'?`资金管理月报_${month}_${localizedScope}.xlsx`:`Cash_Management_${lang}_${month}_${fileScope}.xlsx`);
 }
 
 const exportCashExcelBtn=$('exportCashExcelBtn');
 if(exportCashExcelBtn){
     exportCashExcelBtn.onclick=async()=>{
+        const language=normalizeExcelLanguage(exportCashExcelBtn.dataset.excelLanguage);
         const month=$('rMonth').value||CURRENT;
         const projects=getReportSelectedProjects();
 
@@ -10868,7 +11081,7 @@ if(exportCashExcelBtn){
         if(currentAuthUser){
             await ensureSelectedProjectMonths([month],projects);
         }
-        exportCashManagementExcel();
+        exportCashManagementExcel(undefined,language);
     };
 }
 
@@ -10899,6 +11112,7 @@ function reportProjectsActiveInMonth(month,projectScope){
 const exportActiveCashExcelBtn=$('exportActiveCashExcelBtn');
 if(exportActiveCashExcelBtn){
     exportActiveCashExcelBtn.onclick=async()=>{
+        const language=normalizeExcelLanguage(exportActiveCashExcelBtn.dataset.excelLanguage);
         const month=$('rMonth')?.value||CURRENT;
         const selected=getReportSelectedProjects();
 
@@ -10924,7 +11138,7 @@ if(exportActiveCashExcelBtn){
                 return;
             }
 
-            exportCashManagementExcel(active);
+            exportCashManagementExcel(active,language);
         }finally{
             exportActiveCashExcelBtn.disabled=false;
             exportActiveCashExcelBtn.textContent=oldText;
@@ -10970,24 +11184,11 @@ function buildDailyProjectBalances(month,project,openingAmount){
 function internalDebtPositionAt(project,cutoffDate){
   const normalizedProject=normProject(project);
   return cachedCashCalculation(`internalDebt:${normalizedProject}:${cutoffDate}`,()=>{
-    const pairs={};
-    allTransfers().forEach(item=>{
-      if(item.status!=='paid'||!item.actualDate||String(item.actualDate).slice(0,10)>cutoffDate)return;
-      if(item.transferType!=='loan'&&item.transferType!=='repayment')return;
-      const lender=item.lender||(item.transferType==='loan'?item.fromProject:item.toProject);
-      const borrower=item.borrower||(item.transferType==='loan'?item.toProject:item.fromProject);
-      if(!lender||!borrower||lender===borrower)return;
-      const pair=[lender,borrower].sort(), key=pair.join('|||'), sign=lender===pair[0]?1:-1;
-      const amount=Number(item.actualAmount||item.amount||0);
-      pairs[key]=(pairs[key]||0)+amount*(item.transferType==='loan'?1:-1)*sign;
-    });
     const receivables=[],payables=[];
-    Object.entries(pairs).forEach(([key,value])=>{
-      if(Math.abs(value)<1)return;
-      const [a,b]=key.split('|||'), lender=value>0?a:b, borrower=value>0?b:a, amount=Math.abs(value);
+    for(const {lender,borrower,amount} of debtPositionsFor(allTransfers(),cutoffDate)){
       if(normProject(lender)===normalizedProject)receivables.push({project:borrower,amount});
       if(normProject(borrower)===normalizedProject)payables.push({project:lender,amount});
-    });
+    }
     receivables.sort((a,b)=>b.amount-a.amount);payables.sort((a,b)=>b.amount-a.amount);
     return {
       receivables,payables,
@@ -11002,7 +11203,7 @@ function buildProjectInternalDebtTimeline(month,project){
   return cachedCashCalculation(`internalDebtTimeline:${month}:${normalizedProject}`,()=>{
     const opening=internalDebtPositionAt(normalizedProject,`${month}-00`),daily={};
     const dates=[...new Set(allTransfers()
-      .filter(item=>item.status==='paid'&&(item.transferType==='loan'||item.transferType==='repayment')&&String(item.actualDate||'').slice(0,7)===month)
+      .filter(item=>paidInternalDebt(item)&&String(item.actualDate||'').slice(0,7)===month)
       .filter(item=>[item.fromProject,item.toProject,item.lender,item.borrower].some(value=>normProject(value)===normalizedProject))
       .map(item=>String(item.actualDate).slice(0,10)))].sort();
     dates.forEach(date=>{daily[date]=internalDebtPositionAt(normalizedProject,date)});
@@ -12386,7 +12587,7 @@ function exportSalaryHistoryExcel(){
 
   rows.forEach(x=>{
     aoa.push([
-      (x.type==='bonus'&&x.bonusYear?'Năm '+x.bonusYear:x.payrollMonth)||'',
+      (x.type==='bonus'&&x.bonusYear?(cashLang==='zh'?x.bonusYear+'年度':cashLang==='en'?'Year '+x.bonusYear:'Năm '+x.bonusYear):x.payrollMonth)||'',
       salaryHistoryGroupLabel(x),
       PAYROLL_TYPE_LABELS[x.type]||x.type||'',
       salaryHistoryStandardContent(x),
@@ -12534,7 +12735,7 @@ function exportSalaryHistoryExcel(){
     Author:'MEP Cash Control'
   };
   XLSX.utils.book_append_sheet(wb,ws,cashLang==='zh'?'工资历史':cashLang==='en'?'Payroll history':'Lịch sử lương');
-  XLSX.writeFile(wb,`Lich_su_luong_${String(project).replace(/\s+/g,'_')}.xlsx`);
+  XLSX.writeFile(wb,`${cashLang==='zh'?'工资历史明细':cashLang==='en'?'Payroll_history':'Lich_su_luong'}_${String(project).replace(/\s+/g,'_')}.xlsx`);
 }
 
 function salaryViewRows(){
@@ -12991,6 +13192,7 @@ async function saveLegacySalaryOverride(){
             recognizedMonth,
             expectedDate:recognizedMonth,
             amount,
+            actualAmount:actualDate?amount:0,
             actualDate,
             status:actualDate?'paid':'unpaid',
             subCode,
@@ -14440,6 +14642,7 @@ if($('fundsOnlyActiveProjects')){
 if($('fundsSearch'))$('fundsSearch').oninput=renderFunds;if($('fundsCutoffDate'))$('fundsCutoffDate').onchange=renderFunds;
 if($('fundsAddTxn'))$('fundsAddTxn').onclick=()=>addTxn();
 if($('fundsExport'))$('fundsExport').onclick=async()=>{
+    const language=cashLang;
     const month=$('fundsMonth')?.value||CURRENT;
     if(currentAuthUser&&!isFundsPaymentMonthComplete(month)){
         const ok=await ensureFundsPaymentMonthLoaded(month);
@@ -14447,7 +14650,7 @@ if($('fundsExport'))$('fundsExport').onclick=async()=>{
     }
     if($('rMonth'))$('rMonth').value=month;
     if($('rProject'))$('rProject').value='';
-    exportCashManagementExcel();
+    exportCashManagementExcel(undefined,language);
 };
 if($('planHubMonth'))$('planHubMonth').onchange=renderPlanHub;
 if($('planHubSearch'))$('planHubSearch').oninput=renderPlanHub;
@@ -14472,7 +14675,7 @@ document.addEventListener('click',e=>{
     if(!e.target.closest('#reportProjectMulti'))$('reportProjectPanel')?.classList.add('hidden');
 });
 
-if($('reportHideZero'))$('reportHideZero').onchange=renderReport;if($('exportModernCashExcelBtn'))$('exportModernCashExcelBtn').onclick=()=>{const m=$('rMonth')?.value||CURRENT;openExportRangeModal('modern',getReportSelectedProjects(),m)};
+if($('reportHideZero'))$('reportHideZero').onchange=renderReport;if($('exportModernCashExcelBtn'))$('exportModernCashExcelBtn').onclick=()=>{const m=$('rMonth')?.value||CURRENT;openExportRangeModal('modern',getReportSelectedProjects(),m,$('exportModernCashExcelBtn').dataset.excelLanguage||cashLang)};
 if(document.querySelector('.pf-detail-head'))document.querySelector('.pf-detail-head').ondblclick=()=>document.querySelector('.pf-detail')?.classList.remove('drawer-open');
 document.querySelectorAll('[data-txn-direction]').forEach(btn=>{
     btn.onclick=()=>{
@@ -14799,8 +15002,8 @@ $('addTransferBtn').onclick=()=>{const d=new Date();editingTransferId='';editing
         return;
     }
 
-    const lender=type==='loan'?from:type==='repayment'?to:'',
-          borrower=type==='loan'?to:type==='repayment'?from:'',
+    const lender=isInternalDebtAdvance(type)?from:type==='repayment'?to:'',
+          borrower=isInternalDebtAdvance(type)?to:type==='repayment'?from:'',
           description=$('tDesc').value.trim()||'Chuyển nội bộ';
 
     if(editingTransferId){
@@ -15499,7 +15702,7 @@ const V40_LANG={
     funds:{kicker:'TỔNG QUAN VỐN',title:'Tổng quan vốn theo dự án',sub:'Mỗi dự án một dòng: số dư thực tế, kế hoạch thu/chi và phần thiếu hoặc dư dự kiến.',cutoff:'Chốt đến ngày',export:'⇩ Xuất báo cáo tháng',add:'＋ Thu / Chi thực tế',metrics:['Số dư đầu kỳ','Dự kiến thu','Kế hoạch chi','Số dư dự kiến sau kế hoạch','Số dư tại ngày chốt','Thuế chưa nộp'],sheet:'Tình hình vốn dự án',search:'Tìm dự án...',groups:['THỰC TẾ ĐẾN NGÀY CHỐT','KẾ HOẠCH CÒN LẠI','DỰ KIẾN SAU KẾ HOẠCH'],heads:['Dự án','Đầu kỳ','Thực thu đến ngày','Thực chi đến ngày','Số dư tại ngày chốt','Dự kiến thu còn lại','KH thanh toán còn lại','CP gián tiếp còn lại','Lương / BH còn chi','Thuế chưa nộp','Khác còn chi','Tổng nhu cầu còn lại','Số dư dự kiến sau kế hoạch','Trạng thái']},
     plan:{kicker:'CÒN PHẢI THU / CHI TRONG THÁNG',title:'Còn phải thu / chi trong tháng',sub:'Chỉ hiện các khoản chưa thu, chưa chi hoặc chưa nộp trong tháng đang xem.',export:'⇩ Xuất danh sách còn lại',tabs:['Tất cả','Chưa thu','Thanh toán','Chi phí gián tiếp','Lương / BH','Thuế TNCN','Khác'],summary:['Còn phải thu','Lương / BH / TNCN','Còn phải chi khác'],summarySmall:['Quản lý IPC / khoản thu →','Mở Lương & thuế →','Mở chi tiết →'],sheet:'Chi tiết khoản còn lại theo dự án',note:'Khoản đã thực thu / thực chi / nộp xong sẽ tự rời khỏi danh sách.',search:'Tìm dự án hoặc nội dung...',heads:['Dự án','Loại','Nội dung','Kỳ / dự kiến','Số tiền','Trạng thái','Nguồn']},
     report:{title:'Báo cáo quản trị',sub:'Chỉ giữ 3 góc nhìn cần dùng: dòng tiền thực tế, kế hoạch vốn và nghĩa vụ đang treo.',all:'Tất cả dự án',hide:'Ẩn dự án không phát sinh trong tháng',buttons:['⇩ Excel quản trị','Excel dòng tiền mới','Excel dòng tiền cũ','In / PDF'],titles:['01 · Dòng tiền thực tế tháng','02 · Kế hoạch vốn tháng','03 · Nghĩa vụ / tồn đọng'],subs:['Tiền thật đã vào / ra. Không trộn kế hoạch chưa xảy ra.','Số dư + thu dự kiến − nhu cầu chi. Chỉ khoản thuộc tab Chi phí gián tiếp của Payment mới tách riêng.','Các khoản dự án còn đang treo: thanh toán, lương/BH, thuế, vay nội bộ và phải thu CĐT.'],heads:[['Dự án','Đầu kỳ','Thu CĐT / khác','Nhận nội bộ','Thanh toán thực trả','Chi khác','Cho vay / chuyển nội bộ','Cuối kỳ'],['Dự án','Số dư hiện có','Dự kiến thu còn lại','Kế hoạch thanh toán còn lại','Chi phí gián tiếp còn lại','Lương còn chi','Thuế đến hạn','Khác còn chi','Tổng nhu cầu còn lại','Nguồn sau kế hoạch','Trạng thái'],['Dự án','Thanh toán chờ trả','Thuế chưa nộp','Lương / BH còn chi','Vay nội bộ còn nợ','Phải thu CĐT','Tổng nghĩa vụ chi']],empty:['Không có phát sinh thực tế trong kỳ.','Không có kế hoạch trong kỳ.','Không có nghĩa vụ tồn đọng.'],total:'TỔNG',status:['ĐỦ','SÁT NGƯỠNG','THIẾU']},
-    loan:{title:'Vay nội bộ',sub:'Theo dõi tiền giữa các dự án: ai cho vay, ai đang vay và còn bao nhiêu chưa hoàn.',gross:'Đã cho vay',repaid:'Đã hoàn',outstanding:'Còn đang vay',pairs:'cặp dự án',debtTitle:'Dư nợ hiện tại',debtSub:'Danh sách dư nợ hiện tại. Lịch sử bên dưới luôn hiện đầy đủ; click một cặp để lọc nhanh đúng cặp đó.',history:'Lịch sử giao dịch',historySub:'Cho vay · hoàn vay · điều chuyển. Click giao dịch cụ thể để xem PDF.',heads:['Bên cho vay','Bên vay','Còn nợ','Ngày','Loại','Từ dự án','Đến dự án','Số tiền','Nội dung','Hồ sơ / sửa'],detail:'Hồ sơ giao dịch',searchDebt:'Tìm bên cho vay / bên vay...',search:'Tìm dự án, nội dung...',drive:'⚙ Drive',export:'⇩ Xuất Excel',add:'＋ Thêm giao dịch',types:{loan:'Cho vay',repayment:'Hoàn vay',transfer:'Điều chuyển'},clear:'Bỏ lọc'}
+    loan:{title:'Vay nội bộ',sub:'Theo dõi vay, điều tiền và hoàn trả giữa các dự án.',gross:'Đã cho vay / điều tiền',repaid:'Đã hoàn',outstanding:'Còn đang vay',pairs:'cặp dự án',debtTitle:'Dư nợ hiện tại',debtSub:'Danh sách dư nợ hiện tại. Lịch sử bên dưới luôn hiện đầy đủ; click một cặp để lọc nhanh đúng cặp đó.',history:'Lịch sử giao dịch',historySub:'Cho vay · hoàn vay · điều chuyển. Click giao dịch cụ thể để xem PDF.',heads:['Bên cho vay','Bên vay','Còn nợ','Ngày','Loại','Từ dự án','Đến dự án','Số tiền','Nội dung','Hồ sơ / sửa'],detail:'Hồ sơ giao dịch',searchDebt:'Tìm bên cho vay / bên vay...',search:'Tìm dự án, nội dung...',drive:'⚙ Drive',export:'⇩ Xuất Excel',add:'＋ Thêm giao dịch',types:{loan:'Cho vay',repayment:'Hoàn vay',transfer:'Điều chuyển'},clear:'Bỏ lọc'}
   },
   zh:{
     brand:'项目资金 · 应收应付 · 付款 · 授信管理',rules:['原则','计划 = 预计金额。','实际 = 实际已收 / 已支金额。','内部借款不计入费用。'],more:'其他业务',collapse:'收起其他业务',
@@ -15507,7 +15710,7 @@ const V40_LANG={
     funds:{kicker:'资金总览',title:'项目资金总览',sub:'每个项目一行：实际余额、预计收支计划及预计资金缺口或结余。',cutoff:'截止日期',export:'⇩ 导出月报',add:'＋ 实际收 / 支',metrics:['期初余额','预计收款','计划支出','计划后预计余额','截至日余额','未缴税费'],sheet:'项目资金情况表',search:'搜索项目...',groups:['截至日实际情况','剩余计划','计划后预计'],heads:['项目','期初余额','截至日实际收入','截至日实际支出','截至日余额','剩余预计收款','剩余付款计划','剩余间接费','待付工资 / 社保','未缴税费','其他待支出','剩余资金需求合计','计划后预计余额','状态']},
     plan:{kicker:'本月待收待付',title:'本月待收待付',sub:'仅显示当前月份尚未收款、支付或缴纳的项目。',export:'⇩ 导出剩余清单',tabs:['全部','待收','付款','间接费','工资 / 社保','个人所得税','其他'],summary:['待收','工资 / 社保 / 个税','其他待支付'],summarySmall:['管理 IPC / 收款 →','打开工资与税费 →','查看明细 →'],sheet:'各项目剩余项目明细',note:'已实际收款、支付或缴清的项目会自动移出此清单。',search:'搜索项目或内容...',heads:['项目','类型','内容','期间 / 预计','金额','状态','来源']},
     report:{title:'管理报表',sub:'仅保留 3 个核心视角：实际现金流、资金计划和未结义务。',all:'全部项目',hide:'隐藏本月无发生额的项目',buttons:['⇩ 管理 Excel','新现金流 Excel','旧现金流 Excel','打印 / PDF'],titles:['01 · 本月实际现金流','02 · 本月资金计划','03 · 未结义务 / 待处理事项'],subs:['仅统计实际已收 / 已支，不混入尚未发生的计划。','现有余额 + 预计收入 − 支出需求。间接费与付款计划分开显示。','项目仍未结清的项目：付款、工资/社保、税费、内部借款及业主应收。'],heads:[['项目','期初余额','业主 / 其他收入','内部转入','实际付款','其他支出','借出 / 内部转出','期末余额'],['项目','当前余额','剩余预计收入','剩余付款计划','剩余间接费','待付工资','到期税费','其他待支出','剩余资金需求合计','计划后可用资金','状态'],['项目','待付款','未缴税费','待付工资 / 社保','内部借款未还','业主应收','支出义务合计']],empty:['本期无实际收支发生。','本期无资金计划。','没有未结义务。'],total:'合计',status:['充足','接近临界','不足']},
-    loan:{title:'内部借款',sub:'跟踪项目之间的借款、还款及未归还余额。',gross:'累计借出',repaid:'累计归还',outstanding:'未归还余额',pairs:'组项目',debtTitle:'当前未归还',debtSub:'当前未归还余额。下方交易历史默认显示全部；点击一组项目可快速筛选该项目往来。',history:'交易历史',historySub:'借出 · 还款 · 调剂。点击具体交易查看 PDF 附件。',heads:['借出方','借入方','未归还','日期','类型','转出项目','转入项目','金额','说明','附件 / 编辑'],detail:'交易附件',searchDebt:'搜索借出方 / 借入方...',search:'搜索项目、说明...',drive:'⚙ Drive 设置',export:'⇩ 导出 Excel',add:'＋ 新增交易',types:{loan:'借出',repayment:'还款',transfer:'内部调剂'},clear:'清除筛选'}
+    loan:{title:'内部借款',sub:'跟踪项目之间的借款、资金调剂、还款及未归还余额。',gross:'累计借出及调剂',repaid:'累计归还',outstanding:'未归还余额',pairs:'组项目',debtTitle:'当前未归还',debtSub:'当前未归还余额。下方交易历史默认显示全部；点击一组项目可快速筛选该项目往来。',history:'交易历史',historySub:'借出 · 还款 · 调剂。点击具体交易查看 PDF 附件。',heads:['借出方','借入方','未归还','日期','类型','转出项目','转入项目','金额','说明','附件 / 编辑'],detail:'交易附件',searchDebt:'搜索借出方 / 借入方...',search:'搜索项目、说明...',drive:'⚙ Drive 设置',export:'⇩ 导出 Excel',add:'＋ 新增交易',types:{loan:'借出',repayment:'还款',transfer:'内部调剂'},clear:'清除筛选'}
   },
   en:{
     brand:'Project cash flow · AR/AP · Payments · Credit',rules:['Rules','Plan = expected amount.','Actual = actual cash received / paid.','Internal loans are not treated as expenses.'],more:'Other operations',collapse:'Collapse other operations',
@@ -15515,7 +15718,7 @@ const V40_LANG={
     funds:{kicker:'CASH POSITION',title:'Project cash position',sub:'One row per project: actual balance, planned inflows/outflows, and projected surplus or funding gap.',cutoff:'Cut-off date',export:'⇩ Export monthly report',add:'＋ Actual in / out',metrics:['Opening balance','Expected inflow','Planned outflow','Projected balance after plan','Balance at cut-off','Unpaid tax'],sheet:'Project cash position',search:'Search projects...',groups:['ACTUAL TO CUT-OFF','REMAINING PLAN','PROJECTED AFTER PLAN'],heads:['Project','Opening','Actual inflow to date','Actual outflow to date','Balance at cut-off','Remaining expected inflow','Remaining payment plan','Remaining indirect cost','Remaining payroll / insurance','Unpaid tax','Other remaining outflow','Total remaining need','Projected balance after plan','Status']},
     plan:{kicker:'MONTHLY OUTSTANDING',title:'Monthly outstanding inflow / outflow',sub:'Shows only items still uncollected, unpaid, or unsettled in the selected month.',export:'⇩ Export outstanding list',tabs:['All','Receivable','Payment','Indirect cost','Payroll / insurance','Personal income tax','Other'],summary:['Receivable','Payroll / insurance / PIT','Other payable'],summarySmall:['Manage IPC / receipts →','Open payroll & tax →','Open details →'],sheet:'Outstanding items by project',note:'Items disappear automatically after they are actually received, paid, or settled.',search:'Search project or description...',heads:['Project','Type','Description','Period / planned','Amount','Status','Source']},
     report:{title:'Management reports',sub:'Three core views only: actual cash flow, funding plan, and outstanding obligations.',all:'All projects',hide:'Hide projects with no activity this month',buttons:['⇩ Management Excel','New cash-flow Excel','Legacy cash-flow Excel','Print / PDF'],titles:['01 · Monthly actual cash flow','02 · Monthly funding plan','03 · Outstanding obligations'],subs:['Actual cash received / paid only; excludes unrealized plans.','Current balance + expected inflow − funding needs. Indirect costs are shown separately from the payment plan.','Open project items: payments, payroll/insurance, tax, internal loans, and client receivables.'],heads:[['Project','Opening','Client / other inflow','Internal inflow','Actual payment','Other outflow','Lending / internal transfer','Closing'],['Project','Current balance','Remaining expected inflow','Remaining payment plan','Remaining indirect cost','Remaining payroll','Tax due','Other remaining outflow','Total remaining need','Funds after plan','Status'],['Project','Pending payment','Unpaid tax','Payroll / insurance due','Internal loan outstanding','Client receivable','Total outflow obligation']],empty:['No actual cash activity in this period.','No funding plan in this period.','No outstanding obligations.'],total:'TOTAL',status:['FUNDED','NEAR LIMIT','GAP']},
-    loan:{title:'Internal loans',sub:'Track inter-project lending, repayments, and outstanding balances.',gross:'Total lent',repaid:'Total repaid',outstanding:'Outstanding',pairs:'project pairs',debtTitle:'Current outstanding',debtSub:'Current outstanding balances. The history below shows all transactions; click a pair to filter it.',history:'Transaction history',historySub:'Lending · repayment · transfer. Click a transaction to view its PDF.',heads:['Lender','Borrower','Outstanding','Date','Type','From project','To project','Amount','Description','Attachment / edit'],detail:'Transaction attachment',searchDebt:'Search lender / borrower...',search:'Search project, description...',drive:'⚙ Drive',export:'⇩ Export Excel',add:'＋ Add transaction',types:{loan:'Lend',repayment:'Repayment',transfer:'Internal transfer'},clear:'Clear filter'}
+    loan:{title:'Internal loans',sub:'Track inter-project lending, allocations, repayments, and outstanding balances.',gross:'Total lent / allocated',repaid:'Total repaid',outstanding:'Outstanding',pairs:'project pairs',debtTitle:'Current outstanding',debtSub:'Current outstanding balances. The history below shows all transactions; click a pair to filter it.',history:'Transaction history',historySub:'Lending · repayment · transfer. Click a transaction to view its PDF.',heads:['Lender','Borrower','Outstanding','Date','Type','From project','To project','Amount','Description','Attachment / edit'],detail:'Transaction attachment',searchDebt:'Search lender / borrower...',search:'Search project, description...',drive:'⚙ Drive',export:'⇩ Export Excel',add:'＋ Add transaction',types:{loan:'Lend',repayment:'Repayment',transfer:'Internal transfer'},clear:'Clear filter'}
   }
 };
 function v40(){return V40_LANG[cashLang]||V40_LANG.vi}
@@ -16931,8 +17134,8 @@ setTimeout(()=>{
 <script id="cc-v29-debt-detail-script">
 function internalDebtLogicalParties(x){
   const type=String(x?.transferType||'');
-  const lender=normProject(x?.lender||(type==='loan'?x?.fromProject:x?.toProject)||'');
-  const borrower=normProject(x?.borrower||(type==='loan'?x?.toProject:x?.fromProject)||'');
+  const lender=normProject(type==='transfer'?x?.fromProject:(x?.lender||(type==='loan'?x?.fromProject:x?.toProject)||''));
+  const borrower=normProject(type==='transfer'?x?.toProject:(x?.borrower||(type==='loan'?x?.toProject:x?.fromProject)||''));
   return {lender,borrower};
 }
 function internalDebtPairKey(a,b){
@@ -16946,7 +17149,7 @@ function openInternalDebtDetail(project){
 
   const pairKeys=new Set(positions.map(x=>internalDebtPairKey(x.lender,x.borrower)));
   const txs=allTransfers()
-    .filter(x=>x.transferType==='loan'||x.transferType==='repayment')
+    .filter(x=>paidInternalDebt(x))
     .filter(x=>pairKeys.has(internalDebtPairKey(x.fromProject||x.lender,x.toProject||x.borrower)))
     .sort((a,b)=>String(b.actualDate||'').localeCompare(String(a.actualDate||'')));
 
@@ -16976,7 +17179,7 @@ function openInternalDebtDetail(project){
 
   document.getElementById('internalDebtHistoryBody').innerHTML=txs.map(x=>{
     const type=x.transferType==='repayment';
-    const label=type?(zh?'还款':en?'Repayment':'Hoàn vay'):(zh?'借款':en?'Loan':'Cho vay');
+    const label=type?(zh?'还款':en?'Repayment':'Hoàn vay'):x.transferType==='transfer'?(zh?'内部调剂':en?'Internal allocation':'Điều tiền'):(zh?'借款':en?'Loan':'Cho vay');
     return `<tr>
       <td>${fmtDate(x.actualDate)}</td>
       <td><span class="internal-debt-type ${type?'repayment':'loan'}">${label}</span></td>
@@ -18561,8 +18764,8 @@ body.cc-wallpaper-on .view.active{
       };
     }
     return {
-      lender:projectNorm(x?.lender||x?.fromProject||''),
-      borrower:projectNorm(x?.borrower||x?.toProject||'')
+      lender:projectNorm(x?.transferType==='transfer'?x?.fromProject:(x?.lender||x?.fromProject||'')),
+      borrower:projectNorm(x?.transferType==='transfer'?x?.toProject:(x?.borrower||x?.toProject||''))
     };
   }
   function openDebtDetail(project){
@@ -18574,7 +18777,7 @@ body.cc-wallpaper-on .view.active{
       .filter(x=>showAll||projectNorm(x.borrower)===pr);
     const pairs=new Set(positions.map(x=>pairKey(x.lender,x.borrower)));
     const txs=(typeof allTransfers==='function'?allTransfers():[])
-      .filter(x=>x && (x.transferType==='loan'||x.transferType==='repayment'))
+      .filter(x=>paidInternalDebt(x))
       .filter(x=>{
         const p=logicalParties(x);
         return pairs.has(pairKey(p.lender,p.borrower));
@@ -18612,7 +18815,7 @@ body.cc-wallpaper-on .view.active{
     const hBody=document.getElementById('internalDebtHistoryBody');
     if(hBody) hBody.innerHTML=txs.length?txs.map(x=>{
       const repay=x.transferType==='repayment';
-      const label=repay?(zh?'还款':en?'Repayment':'Hoàn vay'):(zh?'借款':en?'Loan':'Cho vay');
+      const label=repay?(zh?'还款':en?'Repayment':'Hoàn vay'):x.transferType==='transfer'?(zh?'内部调剂':en?'Internal allocation':'Điều tiền'):(zh?'借款':en?'Loan':'Cho vay');
       return `<tr>
         <td>${safe(fmtDay(x.actualDate||x.date))}</td>
         <td><span class="internal-debt-type ${repay?'repayment':'loan'}">${label}</span></td>
@@ -19386,7 +19589,6 @@ try{syncActiveManagementExportLabel();}catch(e){}
 
 <script id="cc-v24e-compact-export-menu-script">
 (function(){
-  window.cashExportLang=window.cashExportLang||'vi';
   let pendingType='';
 
   const dd=document.getElementById('reportExcelDropdown');
@@ -19456,7 +19658,6 @@ try{syncActiveManagementExportLabel();}catch(e){}
   document.querySelectorAll('[data-report-export-lang]').forEach(btn=>{
     btn.addEventListener('click',()=>{
       const lang=btn.dataset.reportExportLang||'vi';
-      window.cashExportLang=lang;
       const type=pendingType;
       close();
 
@@ -19467,7 +19668,7 @@ try{syncActiveManagementExportLabel();}catch(e){}
         legacy:'exportLegacyCashExcelBtn'
       }[type];
 
-      if(id)document.getElementById(id)?.click();
+      if(id){const target=document.getElementById(id);if(target){target.dataset.excelLanguage=lang;target.click();delete target.dataset.excelLanguage;}}
     });
   });
 

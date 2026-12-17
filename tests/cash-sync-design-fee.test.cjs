@@ -80,3 +80,35 @@ test('historical design fee erroneously in indirect is projected into direct, pr
    v.slice(6,13).reduce((n,x)=>n+x,0));
  }
 });
+
+test('LAB segment is subcontract, preserves row sum and leaves original source untouched',()=>{
+ const {isLabContractCode,presentationValues}=require('../server/cash-sync-design-fee.cjs');
+ const {category}=require('../server/cash-sync-project-source-attestation.cjs');
+ for(const code of ['CSCECVN-S.E.A-EATON PARK P1-MEP-LAB-001','PH-LAB-003','mep/lab/002']){
+  assert.equal(isLabContractCode(code),true);assert.equal(category({contractNo:code,costType:'劳务款'},'TEST'),7);
+  assert.equal(category({contractNo:code,costType:'其他直接费用'},'TEST'),7);
+  const row=['2026-11-01','X',code,'劳务合同','IPC1','劳务款',0,100,0,900,0,0,0,0];const copy=row.slice();const out=presentationValues(row);assert.equal(out[7],1000);assert.equal(out[9],0);assert.deepEqual(row,copy);assert.equal(out.slice(7,14).reduce((a,b)=>a+b,0),row.slice(7,14).reduce((a,b)=>a+b,0));
+ }
+ for(const code of ['LABOR-01','COLLAB-01','SLAB-1','MEP-MAT-001',''])assert.equal(isLabContractCode(code),false);
+ assert.equal(category({contractNo:'MEP-DES-001',costType:'设计费'},'TEST'),9);
+});
+
+test('LAB correction accepts prior raw mirror and historical binding, projects corrected display without duplicate or hash change',()=>{
+ const {sha,planMonth}=require('../server/cash-sync-multi-project-core.cjs');
+ const v=['2026-11-01','X','MEP-LAB-001','劳务合同','IPC1','劳务款',0,0,0,900,0,0,0,0];
+ const fixed=v.slice();fixed[7]=900;fixed[9]=0;
+ const hist=[...v.slice(0,13),1000];
+ const mirror=[{id:'a-1',project:'TEST',values:v,hash:sha(v),status:'history:1'}];
+ const args={project:'TEST',month:'2026-11',source:[{id:'a-1',project:'TEST',month:'2026-11',values:fixed}],history:[hist],mirror};
+ const p=planMonth(args);assert.equal(p.status,'CANDIDATES_ONLY');assert.equal(p.viewRows.length,1);assert.equal(p.changes.length,0);assert.equal(p.mirrorNext[0].hash,sha(v));assert.equal(p.closingBalance,1000);
+ const migrated=planMonth({...args,mirror:[{...mirror[0],values:fixed,hash:sha(fixed)}]});assert.equal(migrated.status,'CANDIDATES_ONLY');assert.equal(migrated.viewRows.length,1);
+ const bound=planMonth({...args,mirror:[]});assert.equal(bound.status,'CANDIDATES_ONLY');assert.equal(bound.bindings.length,1);
+ const posted=planMonth({...args,history:[],openingBalance:1900,mirror:[{...mirror[0],status:'synced'}]});assert.equal(posted.status,'CANDIDATES_ONLY');assert.equal(posted.changes.length,0);
+ const old=[['TEST项目现金流明细表'],[],['日期','','','','','','','','','','','','','余额'],[],hist,['合计','','','','','',0,0,0,900,0,0,0,1000]];
+ const formulas=[[],[],[],[],[human.rowFormula(0,false,1900)],['=N5']];
+ const display=structuredClone(old);display[4][7]=900;display[4][9]=0;display[5][7]=900;display[5][9]=0;
+ assert.equal(human.verifyHumanView(old,formulas,posted,{project:'TEST'}),true);assert.equal(human.verifyHumanView(display,formulas,posted,{project:'TEST'}),true);
+ assert.equal(human.humanRows(posted,posted,old,{project:'TEST'})[4].values[7].userEnteredValue.numberValue,900);
+ const bad=structuredClone(display);bad[4][7]++;assert.throws(()=>human.verifyHumanView(bad,formulas,posted,{project:'TEST'}));
+ const different=fixed.slice();different[7]++;assert.equal(planMonth({...args,source:[{...args.source[0],values:different}]}).status,'REVIEW_REQUIRED');
+});

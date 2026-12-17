@@ -248,3 +248,83 @@ test('corrections fail closed for historic-bound IDs or a move to another month'
    mirror:original.mirrorNext,openingBalance:0,allowCorrections:true}),
    /ngoài kỳ nguồn/);
 });
+
+const crossPayment=(project,day,members,amount=88165859,contract='CSCECVN-S.E.A-CN8-2-MEP-LAB-001')=>({
+  id:project+':'+members.join('+'),project,month:day.slice(0,7),sourceClass:'PAYMENT',
+  members,values:v(day,amount,contract)
+});
+test('cross-month date-only move replaces one immutable Payment ID, recalculates both periods and is idempotent',()=>{
+ const project='CN8-2',history=[old('2026-10-01',100,900)],original=structuredClone(history);
+ const member=['expense:pay_syntheticA'];
+ const nov=crossPayment(project,'2026-11-27',member);
+ const saved=planMonth({project,month:'2026-11',source:[nov],history});
+ const dec=crossPayment(project,'2026-12-02',member);
+ const opts={project,month:'2026-12',source:[dec],history,mirror:saved.mirrorNext,
+   allowCorrections:true,allowCrossMonthPaymentCorrections:true};
+ const move=planMonth(opts);
+ assert.equal(move.status,'CANDIDATES_ONLY');
+ assert.deepEqual(move.changes.map(x=>x.action),['correct']);
+ assert.equal(move.corrections[0].before.date,'2026-11-27');
+ assert.equal(move.corrections[0].after.date,'2026-12-02');
+ assert.equal(move.mirrorNext.length,1);
+ assert.equal(move.mirrorNext[0].id,nov.id);
+ assert.equal(move.viewRows.filter(r=>r.sourceId===nov.id).length,1);
+ assert.equal(move.viewRows.filter(r=>r.values[0]==='2026-11-27').length,0);
+ assert.equal(move.closingBalance,saved.closingBalance);
+ assert.equal(move.viewRows.filter(r=>r.values[0]<'2026-12-01').at(-1).balance,900);
+ assert.deepEqual(history,original);
+ const again=planMonth({...opts,mirror:move.mirrorNext});
+ assert.equal(again.changes.length,0);
+ assert.equal(again.mirrorNext.length,1);
+ const reverse=planMonth({...opts,month:'2026-11',source:[nov],mirror:move.mirrorNext});
+ assert.deepEqual(reverse.changes.map(x=>x.action),['correct']);
+ assert.equal(reverse.mirrorNext.length,1);
+ assert.equal(reverse.mirrorNext[0].values[0],'2026-11-27');
+});
+test('cross-month date correction rejects missing provenance, altered amount or identity, and historic-bound rows',()=>{
+ const project='CN8-2',member=['expense:pay_syntheticB'],history=[old('2026-10-01',100,900)];
+ const nov=crossPayment(project,'2026-11-27',member);
+ const saved=planMonth({project,month:'2026-11',source:[nov],history});
+ const dec=crossPayment(project,'2026-12-02',member);
+ const opts={project,month:'2026-12',source:[dec],history,mirror:saved.mirrorNext,
+   allowCorrections:true,allowCrossMonthPaymentCorrections:true};
+ for(const candidate of [
+   {...dec,sourceClass:'CASH'},
+   {...dec,members:[]},
+   crossPayment(project,'2026-12-02',member,88165860),
+   crossPayment(project,'2026-12-02',member,88165859,'OTHER-LAB-001')
+ ]){
+   assert.equal(planMonth({...opts,source:[candidate]}).status,'REVIEW_REQUIRED');
+ }
+ assert.equal(planMonth({...opts,allowCrossMonthPaymentCorrections:false}).status,'REVIEW_REQUIRED');
+ const historyBound=[old('2026-11-27',88165859,900,nov.values[2])];
+ const bound=planMonth({project,month:'2026-11',source:[nov],history:historyBound});
+ assert.match(bound.mirrorNext[0].status,/^history:/);
+ assert.equal(planMonth({...opts,history:historyBound,mirror:bound.mirrorNext}).status,'REVIEW_REQUIRED');
+ assert.throws(()=>planMonth({...opts,month:'2026-11',source:[]}),/tháng có ngày thanh toán mới trước/);
+});
+test('cross-month split or merged Payment member is never appended as a duplicate',()=>{
+ const project='CN8-2',history=[old('2026-10-01',100,900)];
+ const members=['expense:pay_syntheticC','expense:pay_syntheticD'];
+ const nov=crossPayment(project,'2026-11-27',members);
+ const saved=planMonth({project,month:'2026-11',source:[nov],history});
+ const dec=crossPayment(project,'2026-12-02',[members[0]],500);
+ const opts={project,month:'2026-12',source:[dec],history,mirror:saved.mirrorNext,
+   allowCorrections:true,allowCrossMonthPaymentCorrections:true};
+ const result=planMonth(opts);
+ assert.equal(result.status,'REVIEW_REQUIRED');
+ assert.equal(result.reviews[0].reason,'PAYMENT_MEMBER_ALREADY_SYNCED_REVIEW_GROUP');
+ assert.deepEqual(result.changes,[]);
+ assert.equal(planMonth({...opts,source:[crossPayment(project,'2026-12-02',members)]}).status,'REVIEW_REQUIRED');
+});
+test('cross-month move refuses a second matching posting in original history',()=>{
+ const project='CN8-2',member=['expense:pay_syntheticE'];
+ const dec=crossPayment(project,'2026-12-02',member),nov=crossPayment(project,'2026-11-27',member);
+ const history=[old('2026-12-02',88165859,900,nov.values[2])];
+ // Construct existing verified machine state before a potential collision.
+ const saved=planMonth({project,month:'2026-11',source:[nov],history});
+ const result=planMonth({project,month:'2026-12',source:[dec],history,mirror:saved.mirrorNext,
+   allowCorrections:true,allowCrossMonthPaymentCorrections:true});
+ assert.equal(result.status,'REVIEW_REQUIRED');
+ assert.deepEqual(result.changes,[]);
+});

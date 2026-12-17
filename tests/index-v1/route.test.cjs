@@ -23,7 +23,7 @@ for(const html of htmls){
       db:{},paymentsRef:{},
       where:(field,op,arr)=>({field,op,arr}),
       query:(_,w)=>w,
-      getDocs:async(q)=>{reads++;queries.push(q);return {forEach(cb){
+      getDocsFromServer:async(q)=>{reads++;queries.push(q);return {forEach(cb){
         cb({id:'doc1',data:()=>({project:'EATON PARK',contractNo:'A',ipcNo:'IPC001'})});
       }};},
       normalizeLoadedPaymentData:x=>x
@@ -91,8 +91,9 @@ for(const page of htmls){
     assert.ok(confirm>0&&freshness>confirm&&recheck>freshness&&
       valid>recheck&&write>valid,
       'Reused or V2 indexed previews must recheck and compare warnings before a batch can write');
-    assert.match(src,/beforeWarnings!==afterWarnings/);
-    assert.match(src,/if\(confirmExcelImportBtn.disabled\|\|beforeWarnings!==afterWarnings\)/);
+    assert.match(src,/beforeReview!==afterReview/);
+    assert.match(src,/if\(!refreshed \|\| confirmExcelImportBtn.disabled/);
+    assert.match(src,/riskDisappeared/);
     assert.match(src,/clearExcelPreviewHistoryCache\(\)/);
     assert.match(src,/importDuplicateHistoryLoaded===true/);
     assert.match(src,/if\(importDuplicateHistoryLoaded===true\)/);

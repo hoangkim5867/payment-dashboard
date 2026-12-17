@@ -23,9 +23,10 @@ const date=v=>{
  return dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d?
    [y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-'):'';
 };
+const labMoney=(code,amounts)=>{const v=amounts.slice();if(/(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(canonical(code))&&v.length>=4){v[1]+=v[3];v[3]=0;}return v;};
 const signature=values=>JSON.stringify([
  date(values[0]),...values.slice(1,6).map(canonical),
- ...values.slice(6).map(money)
+ ...labMoney(values[2],values.slice(6).map(money))
 ]);
 const mirrorPrefix=['sourceId','projectKey','month','date','company','contractNo',
  'content','ipc','type','income','subcontract','material','otherDirect',
@@ -36,7 +37,7 @@ function monthlyMirrorById(rows,project,month){
  const header=rows[0];
  const last=project==='PHU HUNG'?'balance':'importTaxVat';
  if(header?.length!==19||!mirrorPrefix.every((name,i)=>header[i]===name)||
-    header[16]!==last||header[17]!=='sourceHash'||header[18]!=='syncStatus')
+    !(header[16]===last||project==='PHU HUNG'&&header[16]==='importTaxVat')||header[17]!=='sourceHash'||header[18]!=='syncStatus')
    throw Error('GOOGLE_SYNC_INDEX_LAYOUT');
  const seen=new Set();
  for(const row of rows.slice(1)){
@@ -50,14 +51,15 @@ function monthlyMirrorById(rows,project,month){
       amounts.some(n=>!Number.isFinite(n)))
      throw Error('GOOGLE_SYNC_INDEX_INVALID');
    seen.add(id);
-   if(period===month)index.set(id,{day,amounts,status});
+   if(period===month)index.set(id,{day,amounts:labMoney(row[5],amounts),contract:canonical(row[5]),status});
  }
  return index;
 }
 function samePosting(posting,values){
  return posting.day===date(values[0])&&
    posting.amounts.length===values.length-6&&
-   posting.amounts.every((n,i)=>Math.abs(n-money(values[i+6]))<0.000001);
+   (!/(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(posting.contract)||posting.contract===canonical(values[2]))&&
+   posting.amounts.every((n,i)=>Math.abs(n-labMoney(values[2],values.slice(6).map(money))[i])<0.000001);
 }
 // A shared contract/IPC, date and posting can identify rows worth reviewing
 // even if the company, description or type labels differ.
