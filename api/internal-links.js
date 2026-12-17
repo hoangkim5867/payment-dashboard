@@ -1,0 +1,89 @@
+'use strict';
+const {verifyFirebaseAdminToken}=require('../server/cash-sync-guard.cjs');
+const PROJECT='cscecmep-payment', PATH='internal-links-v1.json';
+const INITIAL=Object.freeze([
+  {
+    "project": "PHU HUNG",
+    "url": "https://docs.google.com/spreadsheets/d/1MAmprYCcy4WlA8vHiZ6UWAoFpD-QqF2yu2Q5CtI0V1Q/edit?gid=0#gid=0"
+  },
+  {
+    "project": "H14-3",
+    "url": "https://docs.google.com/spreadsheets/d/17x3pbx_-OlYSo60mA7kfFMHddz9rCVITKsQUx_cGiC4/edit?gid=0#gid=0"
+  },
+  {
+    "project": "EATON",
+    "url": "https://docs.google.com/spreadsheets/d/1iRxyqn_iF3UDUViwkfTMuRB8gSJfdEyImSVaftvtyRI/edit?gid=1350186176#gid=1350186176"
+  },
+  {
+    "project": "CN8-2 · CR5-1B · S19-3",
+    "url": "https://docs.google.com/spreadsheets/d/1hIHqV6ePxLl1zRh3AM2xhZH4SSpOKOlMkEgw_sHek7s/edit?usp=sharing"
+  },
+  {
+    "project": "MD4-1",
+    "url": "https://docs.google.com/spreadsheets/d/19huuzx9fAt1DzpERL3Z7DMeiNwF-2F4GiLIVketzx8w/edit?usp=sharing"
+  }
+]);
+function fail(status){throw Object.assign(Error('Internal links request rejected'),{statusCode:status});}
+function cleanLinks(rows){
+ if(!Array.isArray(rows)||rows.length>100)fail(400);
+ const seen=new Set();
+ return rows.map(row=>{
+  if(!row||typeof row.project!=='string'||typeof row.url!=='string')fail(400);
+  const project=row.project.trim(),url=row.url.trim(),key=project.normalize('NFKC').toUpperCase();
+  if(!project||project.length>100||/[\x00-\x1f\x7f]/.test(project)||seen.has(key)||url.length>1500)fail(400);
+  let parsed;try{parsed=new URL(url)}catch{fail(400)}
+  if(parsed.origin!=='https://docs.google.com'||parsed.username||parsed.password||!/^\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit\/?$/.test(parsed.pathname))fail(400);
+  seen.add(key);return {project,url:parsed.href};
+ });
+}
+function tokenUid(jwt){
+ try{if(typeof jwt!=='string'||jwt.length>8192)fail(403);const parts=jwt.split('.');if(parts.length!==3)fail(403);const uid=JSON.parse(Buffer.from(parts[1],'base64url').toString('utf8')).sub;if(!/^[A-Za-z0-9_-]{4,128}$/.test(uid))fail(403);return uid;}catch{fail(403)}
+}
+async function authorize(jwt,fetcher=fetch,verifyToken=verifyFirebaseAdminToken){
+ const uid=tokenUid(jwt);
+ await verifyToken(jwt,{project:PROJECT,uid},{fetcher});
+ const r=await fetcher('https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases/(default)/documents/authUsers/'+encodeURIComponent(uid),{headers:{Authorization:'Bearer '+jwt},cache:'no-store',signal:AbortSignal.timeout(8000)});
+ if(!r.ok)fail(403);const p=(await r.json()).fields||{};
+ const role=String(p.role?.stringValue||'').toLowerCase();
+ if(!['admin','staff'].includes(role)||('disabled' in p&&p.disabled?.booleanValue!==false)||('active' in p&&p.active?.booleanValue!==true))fail(403);
+ return role;
+}
+async function readDirectory(blob){
+ const item=await blob.get(PATH,{access:'private',useCache:false});
+ if(!item)return {links:cleanLinks(INITIAL),version:null};
+ if(item.statusCode!==200||!item.stream||!item.blob?.etag||item.blob.size>200000)fail(503);
+ const raw=await new Response(item.stream).text();if(raw.length>200000)fail(503);
+ let data;try{data=JSON.parse(raw)}catch{fail(503)}
+ if(data?.schema!==1)fail(503);
+ try{return {links:cleanLinks(data.links),version:item.blob.etag};}catch{fail(503)}
+}
+async function handleDirectory({body,jwt,blob,authorizeRole=authorize}){
+ const role=await authorizeRole(jwt);
+ if(!body||!['list','save'].includes(body.action))fail(400);
+ if(body.action==='save'&&role!=='admin')fail(403);
+ if(body.action==='list')return {...await readDirectory(blob),canManage:role==='admin'};
+ const links=cleanLinks(body.links);
+ const current=await readDirectory(blob);
+ if(body.version!==current.version)fail(409);
+ if(JSON.stringify(links)===JSON.stringify(current.links))return {...current,canManage:true};
+ let saved;
+ try{saved=await blob.put(PATH,JSON.stringify({schema:1,links}),{access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:current.version!==null,...(current.version?{ifMatch:current.version}:{})});}
+ catch(error){if(error?.name==='BlobPreconditionFailedError'||/already exists|precondition|etag/i.test(String(error?.message)))fail(409);fail(503)}
+ if(!saved?.etag)fail(503);
+ return {links,version:saved.etag,canManage:true};
+}
+async function handler(req,res){
+ res.setHeader('Cache-Control','private, no-store, max-age=0');
+ res.setHeader('Vary','Origin');
+ if(req.method!=='POST')return res.status(405).json({error:'METHOD'});
+ if(process.env.VERCEL_ENV!=='production'||!req.headers.host||req.headers.origin!=='https://'+req.headers.host)return res.status(403).json({error:'ACCESS'});
+ try{
+  const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
+  const blob=await import('@vercel/blob');
+  const result=await handleDirectory({body,jwt:String(req.headers['x-firebase-id-token']||''),blob});
+  return res.status(200).json(result);
+ }catch(error){const status=[400,403,409,503].includes(error?.statusCode)?error.statusCode:503;return res.status(status).json({error:status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE'});}
+}
+module.exports=handler;
+module.exports.cleanLinks=cleanLinks;
+module.exports.handleDirectory=handleDirectory;
