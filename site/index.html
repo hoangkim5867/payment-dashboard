@@ -502,7 +502,7 @@
       const res=await fetch("/api/internal-links",{method:"POST",headers:{"Content-Type":"application/json","x-firebase-id-token":token},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(20000)});
       const data=await res.json();if(!res.ok)throw Object.assign(Error("Internal links request failed"),{status:res.status});
       if(!Array.isArray(data.links)||data.links.length>100||!(data.version===null||typeof data.version==="string")||typeof data.canManage!=="boolean")throw Error("Invalid directory response");
-      const rows=data.links.map(x=>{const u=new URL(x.url);if(typeof x.project!=="string"||u.origin!=="https://docs.google.com"||!/^\\/spreadsheets\\/d\\/[A-Za-z0-9_-]+\\/edit\\/?$/.test(u.pathname))throw Error("Invalid link");return {project:x.project,url:u.href};});
+      const rows=data.links.map(x=>{const u=new URL(x.url);const p=u.pathname.split("/").filter(Boolean);if(typeof x.project!=="string"||u.origin!=="https://docs.google.com"||u.username||u.password||p.length!==4||p[0]!=="spreadsheets"||p[1]!=="d"||!/^[A-Za-z0-9_-]+$/.test(p[2])||p[3]!=="edit")throw Error("Invalid link");return {project:x.project,url:u.href};});
       return {...data,links:rows};
     }
     async function ilLoad(){
