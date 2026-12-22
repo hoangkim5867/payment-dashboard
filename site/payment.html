@@ -8791,7 +8791,7 @@ function applyRealtimePaymentSnapshot(
 
     if(exportWatchUserAllowed()){
         const fingerprint = JSON.stringify([currentAuthUser.uid,paymentMonthFilter.value,
-            allPayments.map(p => [p.id,p.paymentMonth,p.amount,p.deleted === true,p.monthOutcome === "cancelled"])]);
+            allPayments.map(p => [p.id,p.paymentMonth,p.amount,p.deleted === true,p.monthOutcome === "cancelled",isPaymentArchived(p)])]);
         if(fingerprint !== exportWatchPaymentFingerprint){
             exportWatchPaymentFingerprint = fingerprint;
             invalidateExportWatch();
@@ -30032,6 +30032,16 @@ function exportWatchLogMatchesCurrentMonth(log, context = exportWatchContext()){
     return String(log?.paymentMonth || "") === selectedMonth;
 }
 
+// Archived payments no longer require acknowledgement of past ADD/EDIT events.
+// Keep genuine deletion/cancellation events and never infer archive status from an absent row.
+function exportWatchExcludeArchivedChanges(logs,payments){
+    const archivedIds = new Set(payments.filter(isPaymentArchived).map(payment => String(payment.id || "")).filter(Boolean));
+    return logs.filter(log => {
+        const action = String(log?.action || "").trim().toUpperCase();
+        return !["ADD","EDIT","RESTORE"].includes(action) || !archivedIds.has(String(log?.paymentId || ""));
+    });
+}
+
 function exportWatchLogRelevant(log, context = exportWatchContext()){
     const action =
         String(log?.action || "")
@@ -30219,7 +30229,8 @@ async function loadExportWatchChanges(context = exportWatchContext(), {force = f
         const removedIds = new Set();
         const scopeComplete = activePaymentsScopeKey === context.month && !!paymentsRealtimeReadyPromise && await paymentsRealtimeReadyPromise && exportWatchContextCurrent(context);
         const cleanLogs = filterExportWatchImportMistakes(rawLogs,{payments:allPayments,scopeComplete,acknowledged});
-        const logs = cleanLogs.map(log => String(log.action).toUpperCase() === "RESTORE" ? {...log,action:"ADD"} : log)
+        const logs = exportWatchExcludeArchivedChanges(cleanLogs,scopeComplete ? allPayments : [])
+            .map(log => String(log.action).toUpperCase() === "RESTORE" ? {...log,action:"ADD"} : log)
             .filter(log => exportWatchLogRelevant(log,context) &&
             (exportWatchLogDate(log)?.getTime() || 0) > (Number(acknowledged[log.paymentId]) || 0))
             .filter(log => {
@@ -38965,6 +38976,10 @@ async function closeMonthToPaymentArchive(){
             payment.archiveState = "archived";
             payment.archiveMonth = month;
         });
+        if(newlyArchivedPayments.length && exportWatchUserAllowed()){
+            invalidateExportWatch();
+            renderExportWatchPanel(null);
+        }
         selectedPaymentIds.clear();
         renderPayments();
         updateBatchSelectionUI();
