@@ -29409,8 +29409,11 @@ function getPaymentsForExcelScope(scope){
             }
         );
 
-    return orderPaymentsForExcelExport(
-        rows
+    return sortHighlight(
+        orderPaymentsForExcelExport(
+            filterHighlight(rows,paymentHighlightFilter)
+        ),
+        paymentHighlightSort
     );
 }
 
@@ -30751,12 +30754,12 @@ function appendExportWatchRemovedRows(
                                     rgb:"8A1C1C"
                                 }
                             },
-                            fill:{
+                            ...(column.index === -1 ? {} : {fill:{
                                 patternType:"solid",
                                 fgColor:{
                                     rgb:"FDECEC"
                                 }
-                            },
+                            }}),
                             border:{
                                 top:{
                                     style:"thin",
@@ -31697,6 +31700,17 @@ function buildExcelWorksheetForScope(
         throw new Error(t("hiddenAll"));
     }
 
+    // Export-only swatch column: never overwrite Export Watch fills on existing cells.
+    if(canExportExcel() && payments.some(item => normalizeHighlight(item[HIGHLIGHT_FIELD]))){
+        const sttIndex = exportColumns.findIndex(column => column.index === 1);
+        exportColumns.splice(sttIndex + 1,0,{
+            index:-1,
+            label:currentLanguage === "zh" ? "色标" : currentLanguage === "en" ? "Mark" : "Màu",
+            width:7,
+            value:() => ""
+        });
+    }
+
     const remarkColumn =
         exportColumns.find(
             column =>
@@ -31843,6 +31857,22 @@ function buildExcelWorksheetForScope(
             }
         }
     );
+
+    // Apply only the dedicated swatches after Export Watch. An unmarked
+    // new payment must have a genuinely empty swatch, not the green change fill.
+    const highlightColumnIndex = exportColumns.findIndex(column => column.index === -1);
+    if(highlightColumnIndex >= 0){
+        payments.forEach((item,index) => {
+            const address = XLSX.utils.encode_cell({r:index + 1,c:highlightColumnIndex});
+            const cell = worksheet[address] || (worksheet[address] = {t:"s",v:""});
+            cell.s = {...(cell.s || {})};
+            delete cell.s.fill;
+            const color = normalizeHighlight(item[HIGHLIGHT_FIELD]);
+            if(color){
+                cell.s.fill = {patternType:"solid",fgColor:{rgb:color.slice(1).toUpperCase()}};
+            }
+        });
+    }
 
     appendExcelTotalRow(
         worksheet,
