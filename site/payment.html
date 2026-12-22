@@ -15152,6 +15152,12 @@ function paperStatusDisplay(value){
     return {className:"paper-empty",label:"—"};
 }
 
+// Keep exported paper statuses aligned with the web display, without UI icons.
+function paperStatusExcelText(value){
+    const display=paperStatusDisplay(value);
+    return display.className==="paper-empty" ? "" : display.label.replace(/^[✎◎]\s*/, "");
+}
+
 function renderPaperStatusControl(payment){
     const display=paperStatusDisplay(payment.processPaper);
     const status=normalizePaperStatus(payment.processPaper);
@@ -28738,7 +28744,7 @@ exportExcelBtn.addEventListener(
                 { index:12,  label:COLUMN_LABELS[12], value:item => Number(item.amount) || 0, width:18 },
                 { index:13,  label:COLUMN_LABELS[13], value:item => localizeCarryForwardRemark(item.remark || ""), width:30 },
                 { index:14,  label:COLUMN_LABELS[14], value:item => isDone(item.processPlatformPlan) ? "✓" : "", width:12 },
-                { index:15,  label:COLUMN_LABELS[15], value:item => isDone(item.processPaper) ? "✓" : "", width:10 },
+                { index:15,  label:COLUMN_LABELS[15], value:item => paperStatusExcelText(item.processPaper), width:18 },
                 { index:16,  label:COLUMN_LABELS[16], value:item => isDone(item.processSettlement) ? "✓" : "", width:12 },
                 { index:17,  label:COLUMN_LABELS[17], value:item => item.processPaymentNo || "", width:20 },
                 { index:18,  label:COLUMN_LABELS[18], value:item => isDone(item.processPlatformPayment) ? "✓" : "", width:12 },
@@ -29609,7 +29615,7 @@ function getExcelExportColumns(scope,bankFormat=false){
         { index:12, label:COLUMN_LABELS[12], value:item => Number(item.amount) || 0, width:18 },
         { index:13, label:COLUMN_LABELS[13], value:item => localizeCarryForwardRemark(item.remark || ""), width:30 },
         { index:14, label:COLUMN_LABELS[14], value:item => isDone(item.processPlatformPlan) ? "✓" : "", width:12 },
-        { index:15, label:COLUMN_LABELS[15], value:item => isDone(item.processPaper) ? "✓" : "", width:10 },
+        { index:15, label:COLUMN_LABELS[15], value:item => paperStatusExcelText(item.processPaper), width:18 },
         { index:16, label:COLUMN_LABELS[16], value:item => isDone(item.processSettlement) ? "✓" : "", width:12 },
         { index:17, label:COLUMN_LABELS[17], value:item => item.processPaymentNo || "", width:20 },
         { index:18, label:COLUMN_LABELS[18], value:item => isDone(item.processPlatformPayment) ? "✓" : "", width:12 },
