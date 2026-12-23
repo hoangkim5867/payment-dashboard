@@ -1,0 +1,96 @@
+#dailyOracle[hidden]{display:none!important}
+#dailyOracle{--dor-ink:#273142;--dor-gold:#b99553;--dor-navy:#17263e;--dor-paper:#fbf6ec;max-width:100%;margin:24px 0 0;color:var(--dor-ink);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans","Microsoft YaHei","Microsoft JhengHei",sans-serif}
+#dailyOracle *{box-sizing:border-box}
+#dailyOracle .dor-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:12px}
+#dailyOracle h2,#dailyOracle h3,#dailyOracle h4,#dailyOracle p{margin:0}
+#dailyOracle .dor-head h2{font-size:19px;font-weight:750;color:inherit}
+#dailyOracle .dor-head p,#dailyOracle .dor-date,#dailyOracle .dor-local{font-size:12px;color:inherit;opacity:.73}
+#dailyOracle .dor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#dailyOracle .dor-tile{position:relative;display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:14px;min-height:116px;padding:18px;text-align:left;border:1px solid #c5a46c;border-radius:15px;cursor:pointer;box-shadow:0 5px 15px #17263e0d;transition:transform .2s,box-shadow .2s;font:inherit}
+#dailyOracle .dor-tile:hover{transform:translateY(-3px);box-shadow:0 9px 24px #17263e22}
+#dailyOracle .dor-tarot{color:#fff7e1;background:radial-gradient(ellipse at 10% 0%,#374763,#17263e 65%)}
+#dailyOracle .dor-lot{color:#612b22;background:linear-gradient(135deg,#fff9e9,#f2e3c9)}
+#dailyOracle .dor-tile strong{font-size:17px;display:block;line-height:1.3}
+#dailyOracle .dor-tile small{display:block;font-size:12px;line-height:1.5;margin:5px 0;color:inherit;opacity:.9}
+#dailyOracle .dor-icon{display:grid;place-items:center;width:42px;height:58px;border:1px solid #d1b774;font-size:28px;color:#e7c880;box-shadow:inset 0 0 0 4px #ffffff0e}
+#dailyOracle .dor-mini-card{border-radius:5px;transform:rotate(-8deg)}
+#dailyOracle .dor-mini-lot{border-radius:4px 4px 14px 14px;color:#ffdd9a;background:#873e32;border-color:#af7c50;font-family:serif;transform:rotate(5deg)}
+#dailyOracle .dor-state{font-size:11px;display:inline-flex;align-items:center;gap:5px;font-weight:600}
+#dailyOracle .dor-state:before{content:'';width:6px;height:6px;display:inline-block;border-radius:50%;background:#d1ad68}
+#dailyOracle .dor-state.dor-drawn:before{background:#62b58b}
+#dailyOracle .dor-local{margin-top:8px}
+#dailyOracle .dor-dialog{width:min(690px,calc(100% - 24px));max-height:calc(100% - 30px);padding:0;border:1px solid #cbb07d;border-radius:22px;background:var(--dor-paper);color:var(--dor-ink);box-shadow:0 20px 80px #17263e66;overflow:auto;margin:auto}
+#dailyOracle .dor-dialog::backdrop{background:#102033a8;backdrop-filter:blur(3px)}
+#dailyOracle .dor-modal{padding:24px;background:radial-gradient(ellipse at top right,#f2e4c8,transparent 55%)}
+#dailyOracle .dor-modal header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #dfd0b5;padding-bottom:14px;margin-bottom:19px;position:static}
+#dailyOracle .dor-dialog-date{font-size:11px;letter-spacing:.05em;color:#876837}
+#dailyOracle #dor-dialog-title{font-size:24px;line-height:1.3;color:#17263e}
+#dailyOracle .dor-close{background:transparent;border:1px solid #cbb994;color:#6a5232;border-radius:50%;width:35px;height:35px;font-size:24px;cursor:pointer;flex:none}
+#dailyOracle .dor-intro{text-align:center;line-height:1.6;font-size:14px;margin:0 auto 24px;max-width:430px}
+#dailyOracle .dor-cards{display:flex;justify-content:center;gap:clamp(9px,3vw,24px);margin:15px auto 28px}
+#dailyOracle .dor-card-back{position:relative;width:min(29%,142px);aspect-ratio:3/5;display:flex;flex-direction:column;justify-content:space-between;align-items:center;background:radial-gradient(ellipse at center,#354c60,#17263e 65%);color:#e8c98a;border:2px solid #bc9b5e;border-radius:10px;box-shadow:inset 0 0 0 5px #19293e,inset 0 0 0 6px #bc9b5e,0 8px 18px #17263e44;padding:12px 8px;cursor:pointer;transition:transform .25s}
+#dailyOracle .dor-card-back:hover{transform:translateY(-9px) rotate(-2deg)}
+#dailyOracle .dor-card-star{font-size:clamp(35px,8vw,65px);line-height:1}
+#dailyOracle .dor-orbit{font-size:15px}
+#dailyOracle .dor-card-index{position:absolute;bottom:-22px;font-size:12px;color:#634d30}
+#dailyOracle .dor-shaker{width:150px;height:190px;position:relative;margin:0 auto 10px;transform-origin:center bottom}
+#dailyOracle .dor-sticks{position:absolute;left:28px;right:28px;top:0;height:145px}
+#dailyOracle .dor-sticks i{position:absolute;left:calc(var(--i)*10px);top:calc(7px + mod(var(--i),3)*7px);height:140px;width:9px;background:linear-gradient(90deg,#c29450,#f6d69a,#b98745);border-radius:3px;transform-origin:bottom;transform:rotate(calc((var(--i) - 4)*5deg));border-top:8px solid #a24739}
+#dailyOracle .dor-vessel{position:absolute;bottom:0;left:20px;right:20px;height:106px;background:linear-gradient(90deg,#6a2a20,#ad5040 45%,#733128);border:3px solid #b58a51;border-radius:9px 9px 29px 29px;color:#f5d99a;font:42px/100px serif;text-align:center;box-shadow:0 8px 15px #5d34223d,inset 0 0 0 4px #ffffff15}
+#dailyOracle .dor-action{display:block;margin:15px auto 20px;background:#8b382d;color:#fff3d6;border:1px solid #c4a66c;padding:11px 32px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer}
+#dailyOracle .dor-topic-label{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 auto 12px;font-size:13px;color:#6c5738;font-weight:650}
+#dailyOracle .dor-topic{border:1px solid #cbb17d;border-radius:8px;background:#fffaf0;color:#493522;padding:8px 10px;font:inherit;max-width:100%}
+#dailyOracle .dor-topic-chip{display:inline-block;margin-left:7px;padding:4px 8px;border-radius:999px;background:#f3e5c8;border:1px solid #d4b77b;font-size:11px;color:#73552c}
+#dailyOracle button:focus-visible,#dailyOracle a:focus-visible{outline:3px solid #ca9d51;outline-offset:3px}
+#dailyOracle .dor-result{display:grid;grid-template-columns:minmax(100px,170px) 1fr;gap:22px;align-items:start;animation:dor-fade .5s ease}
+#dailyOracle .dor-art{aspect-ratio:3/5;border:2px solid #c3a060;border-radius:9px;overflow:hidden;position:relative;background:#17263e;color:#edcf8d;box-shadow:0 7px 18px #17263e40}
+#dailyOracle .dor-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#17263e}
+#dailyOracle .dor-art.dor-reversed{transform:rotate(180deg)}
+#dailyOracle .dor-art-fallback{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:8px}
+#dailyOracle .dor-art-fallback span{font-size:60px}
+#dailyOracle .dor-tag{display:inline-block;font-size:11px;color:#73552c;border:1px solid #c9ae77;background:#f4e6c8;padding:4px 8px;border-radius:30px;font-weight:650}
+#dailyOracle .dor-tone-S{background:#e3efe3;color:#315c3f;border-color:#b0c9af}
+#dailyOracle .dor-tone-C{background:#f5e2db;color:#8a382d;border-color:#d1a198}
+#dailyOracle .dor-result h3{font-size:25px;line-height:1.3;margin:8px 0 12px}
+#dailyOracle .dor-result h4{font-size:12px;font-weight:700;color:#876837;margin:12px 0 5px}
+#dailyOracle .dor-result p{font-size:15px;line-height:1.7}
+#dailyOracle .dor-keyline{font-weight:600;color:#665238;margin:0 0 13px}
+#dailyOracle .dor-daily-signals{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+#dailyOracle .dor-daily-signals span{display:inline-flex;align-items:center;gap:5px;border:1px solid #d8c39a;background:#fff9ec;border-radius:999px;padding:5px 9px;font-size:12px;color:#6b5635}
+#dailyOracle .dor-daily-signals i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #fff;box-shadow:0 0 0 1px #b7a27e}
+#dailyOracle .dor-sections{display:grid;gap:10px}
+#dailyOracle .dor-sections section{padding:10px 12px;border-left:3px solid #d2b77b;background:#fffaf0;border-radius:0 8px 8px 0}
+#dailyOracle .dor-sections section.dor-advice{background:#eef5ec;border-left-color:#719b74}
+#dailyOracle .dor-sections h4{margin:0 0 4px!important;font-size:12px;color:#73552c}
+#dailyOracle .dor-sections p{font-size:14px;line-height:1.65}
+#dailyOracle .dor-oracle-voice{margin:16px 0;padding:17px 18px;border:1px solid #d4b36f;border-radius:13px;background:linear-gradient(135deg,#fff9e9,#f5ead3);box-shadow:0 7px 18px #8b60301a}
+#dailyOracle .dor-oracle-voice h4{margin:0 0 7px!important;color:#8a5c20;font-size:13px;letter-spacing:.02em}
+#dailyOracle .dor-oracle-voice p{font-family:Georgia,"Noto Serif",serif;font-size:17px;line-height:1.75;color:#493522}
+#dailyOracle .dor-oracle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#dailyOracle .dor-oracle-grid section{padding:11px 12px;border-left:3px solid #c79d57;background:#fffdf6;border-radius:0 8px 8px 0}
+#dailyOracle .dor-oracle-grid section.dor-advice{background:#eef5ec;border-left-color:#719b74}
+#dailyOracle .dor-oracle-grid h4{margin:0 0 4px!important;font-size:12px;color:#73552c}
+#dailyOracle .dor-oracle-grid p{font-size:13px;line-height:1.6}
+#dailyOracle .dor-art-link,#dailyOracle .dor-refs a{font-size:12px;color:#72532b;text-decoration:underline}
+#dailyOracle .dor-lot-number{border:1px solid #b38c56;border-radius:10px;background:linear-gradient(155deg,#a74d3d,#722e25);color:#f7db9c;display:grid;place-content:center;text-align:center;min-height:164px;padding:15px;box-shadow:inset 0 0 0 5px #ffffff12}
+#dailyOracle .dor-lot-number span{font-family:serif;font-size:17px}
+#dailyOracle .dor-lot-number strong{font:700 56px Georgia,serif}
+#dailyOracle blockquote{margin:8px 0 16px;padding:12px 16px;border-left:3px solid #bda167;background:#f0e7d4;line-height:1.8;font-family:"Noto Serif CJK TC","Noto Serif SC","Microsoft JhengHei","Microsoft YaHei","Songti SC","SimSun",serif;font-size:18px;font-weight:600;letter-spacing:.08em;color:#563f2b}
+#dailyOracle .dor-note{font-size:11px;line-height:1.55;color:#776b5c;border-top:1px solid #dfd0b5;margin-top:22px;padding-top:11px}
+#dailyOracle .dor-storage{font-size:12px;color:#8a382d;margin:5px 0}
+#dailyOracle details{margin-top:10px;font-size:12px;color:#745d3d}
+#dailyOracle details{display:none!important}
+#dailyOracle .dor-refs{display:grid;gap:5px;padding:8px 0}
+#dailyOracle .dor-processing{text-align:center;font-size:12px;color:#745d3d}
+#dailyOracle .dor-reveal .dor-shaker{animation:dor-shake .18s ease-in-out 5}
+#dailyOracle .dor-reveal .dor-card-back{animation:dor-flip .75s ease both}
+@keyframes dor-shake{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes dor-flip{0%{transform:rotateY(0)}100%{transform:rotateY(90deg);opacity:.15}}
+@keyframes dor-fade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){#dailyOracle .dor-grid{grid-template-columns:1fr}#dailyOracle .dor-head{align-items:flex-start;flex-direction:column;gap:4px}#dailyOracle .dor-modal{padding:16px}#dailyOracle .dor-result{grid-template-columns:100px 1fr;gap:13px}#dailyOracle .dor-result h3{font-size:21px}#dailyOracle blockquote{font-size:16px;padding:8px}#dailyOracle .dor-lot-number{min-height:120px}#dailyOracle .dor-oracle-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#dailyOracle *,#dailyOracle *::before,#dailyOracle *::after{animation:none!important;transition:none!important}}
+#dailyOracle .dor-selected-topic{border-left-color:#a64d3b!important;background:#fff1dd!important}
+#dailyOracle .dor-draft{padding:12px;background:#fff3da;color:#73552c;border-radius:8px}
+#dailyOracle .dor-result p{overflow-wrap:anywhere}
+#dailyOracle .dor-result h4{font-size:14px}
+#dailyOracle .dor-oracle-voice p{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans","Microsoft YaHei",sans-serif;line-height:1.7}
