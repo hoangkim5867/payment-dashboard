@@ -118,3 +118,17 @@ html.tet27-on .chat-name-card p{color:#8d6a54}
 html.tet27-on .chat-name-card input{color:var(--tet-chat-ink);background:#fffdf8;border-color:#e4c9a5}
 html.tet27-on .chat-name-cancel{color:#795c50;border-color:#e4c9a5;background:#fffdf8}
 html.tet27-on .chat-panel button:focus-visible,html.tet27-on .chat-launcher:focus-visible{outline:2px solid #b88750;outline-offset:2px}
+
+/* Oracle shortcuts in the real Index welcome hero; only rendered for the existing authorized owner. */
+html.tet27-on .tet27-hero-copy #dailyOracle{margin:18px 0 0;max-width:500px;position:relative;z-index:6;text-align:left}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-tile{min-height:68px;padding:10px 12px;grid-template-columns:31px minmax(0,1fr) auto;gap:9px;border-radius:12px;box-shadow:0 6px 16px #37051130}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-tarot{background:linear-gradient(135deg,#6a202c,#451421);border-color:#d5ab6a;color:#fff1d8}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-lot{background:linear-gradient(135deg,#fff4db,#efd3a3);border-color:#d5ab6a;color:#652a29}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-icon{width:28px;height:38px;font-size:20px}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-tile strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-tile small{display:none}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-state{font-size:10px;margin-top:4px}
+html.tet27-on .tet27-hero-copy #dailyOracle .dor-modal h2{font-size:24px;line-height:1.3;letter-spacing:normal;text-shadow:none;margin:0;color:#17263e}
+html:not(.tet27-on) .workspace>#dailyOracle{margin:0 0 18px}
+@media(max-width:740px){html.tet27-on .tet27-hero-copy #dailyOracle{margin:16px auto 0;max-width:420px}html.tet27-on .tet27-hero-copy #dailyOracle .dor-tile{padding:9px 8px;gap:6px;min-height:65px;grid-template-columns:27px minmax(0,1fr)}html.tet27-on .tet27-hero-copy #dailyOracle .dor-tile>span:last-child{display:none}html.tet27-on .tet27-hero-copy #dailyOracle .dor-tile strong{font-size:13px}}
