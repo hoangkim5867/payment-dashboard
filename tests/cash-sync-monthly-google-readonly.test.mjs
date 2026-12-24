@@ -404,3 +404,42 @@ test('November checkpoint: seven date-order-only and four exact, zero extra post
  assert.equal(summary.canWrite,false);
  assert.equal(summary.googleWrites,0);
 });
+
+const s19main=[
+ ['S19-3项目现金流明细表'],['期间：2026-11 ~ 2026-11'],
+ ['日期','公司名称','合同编号','合同内容','IPC','类型','收入','支出','','','','','','余额'],
+ ['','','','','','','','分包款','材料款','其他直接费用','间接费','财务费用','其他应付款'],
+ ['合计','','','','','',0,0,0,0,0,0,0,0]
+];
+const s19audit=()=>({...audit([]),status:'new-project-no-transactions',transactionRows:0,closingBalance:null});
+const s19record={id:'expense:manual_salary_test',project:'S19-3',month:'2026-12',values:['2026-12-16','越籍保险','','2026年11月越籍保险','','职工薪酬',0,0,0,0,100,0,0]};
+test('initialized empty S19-3 is a new candidate only when main and mirror prove zero opening and no previous postings',()=>{
+ const args={project:'S19-3',month:'2026-12',records:[s19record],history:[],mirror:[mirrorHeader],initializedMain:s19main,audit:s19audit};
+ const ok=compareHistoryToExport(args);
+ assert.equal(ok.emptyInitialized,true);assert.equal(ok.financialReview,false);
+ assert.equal(ok.newerCandidates,1);assert.equal(ok.closingBalance,0);
+ assert.equal(ok.result,'NEWER_THAN_HISTORY_CANDIDATE');assert.equal(ok.canWrite,false);assert.equal(ok.googleWrites,0);
+ for(const changed of [
+   {initializedMain:null},{mirror:[]},
+   {initializedMain:s19main.map((r,i)=>i===4?[...r.slice(0,13),5]:r)},
+   {initializedMain:[...s19main,['unexpected']]},
+   {history:[['unexpected']]},
+   {mirror:[mirrorHeader,synced(s19record)]}
+ ]){
+   const result=compareHistoryToExport({...args,...changed});
+   assert.equal(result.financialReview,true);assert.equal(result.result,'REVIEW_REQUIRED');
+ }
+});
+test('S19-3 archived ledger reads initialized main and technical index without any write',async()=>{
+ const calls=[];
+ const reply=await scanMonthlyGoogleReadOnly({month:'2026-12',groups:[{project:'S19-3',groupedExcelRows:1,records:[s19record],state:'HISTORY_COMPARISON_CANDIDATE',excelOnly:true}],links:{'S19-3':link},accessToken:'T'.repeat(60),audit:s19audit,fetcher:async(url,{method})=>{
+   calls.push(method);
+   return {ok:true,json:async()=>url.includes('?fields=')?{spreadsheetId:sheetId,sheets:[
+    {properties:{sheetId:17,title:'S19-3_HISTORY_BACKUP',hidden:true,gridProperties:{rowCount:1000}}},
+    {properties:{sheetId:18,title:'S19-3',gridProperties:{rowCount:1000}}},
+    {properties:{sheetId:19,title:'DATA_CASHCONTROL',hidden:true,gridProperties:{rowCount:1000}}}
+   ]}:{values:url.includes('DATA_CASHCONTROL')?[mirrorHeader]:url.includes('HISTORY_BACKUP')?[]:s19main}};
+ }});
+ assert.deepEqual(calls,['GET','GET','GET','GET']);assert.equal(reply.results[0].emptyInitialized,true);
+ assert.equal(reply.results[0].result,'NEWER_THAN_HISTORY_CANDIDATE');assert.equal(reply.googleWrites,0);
+});

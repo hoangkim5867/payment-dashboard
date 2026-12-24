@@ -56,9 +56,12 @@ function manualCashBucket(cash){
 // Replay the canonical Chinese labels used by the existing Xuất Excel
 // projection for linked, non-tax payroll. No free-text guess of a salary ID.
 function payrollGroup(record){
- const g=norm(record.staffGroup).toLowerCase();
- if(['vn','vietnam','viet nam','người việt','越籍','越南'].includes(g))return 'vn';
- if(['cn','tq','china','trung quoc','中方','中国'].includes(g))return 'cn';
+ const rawGroup=String(record.staffGroup||'');
+ const g=rawGroup.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/đ/g,'d').replace(/Đ/g,'D').trim().toLowerCase().replace(/\s+/g,' ');
+ if(['vn','viet nam','vietnam','nguoi viet','nhan su vn'].includes(g)||/越籍|越南/.test(rawGroup))return 'vn';
+ if(['cn','tq','trung quoc','china','nguoi trung','nhan su tq'].includes(g)||/中方|中国|中国籍/.test(rawGroup))return 'cn';
+ if(['unknown','chua xac dinh','khong ro'].includes(g))return 'unknown';
  if(record.type==='insurance_vn'||record.sourceType==='vn_paste')return 'vn';
  if(record.type==='insurance_cn'||record.sourceType==='cn_excel')return 'cn';
  const sub=norm(record.subCode).toUpperCase();
@@ -72,8 +75,8 @@ function payrollGroup(record){
 }
 function payrollZh(record,cash){
  const labels={salary:'实发工资',salary_vn:'越籍员工工资',
-  salary_cn:'中方员工工资',bonus:'奖金',insurance_vn:'越南社保',
-  insurance_cn:'中国社保',union:'工会经费',insurance:'社保',
+  salary_cn:'中方员工工资',bonus:'奖金',insurance_vn:'越籍保险',
+  insurance_cn:'中方保险',union:'工会经费',insurance:'社保',
   meal:'伙食费'};
  const type=norm(record.type),group=payrollGroup(record);
  const key=type==='salary'&&group!=='unknown'?'salary_'+group:type;
@@ -84,7 +87,8 @@ function payrollZh(record,cash){
   const remark=norm(record.note);
   if(remark)content=label+' · '+remark;
   else if(record.bonusYear)content=String(record.bonusYear)+'年'+label;
- }else{
+ }
+ if(content===label){
   const month=norm(record.payrollMonth||cash.period);
   if(month&&!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))return null;
   if(month)content=month.slice(0,4)+'年'+month.slice(5)+'月'+label;
@@ -326,25 +330,30 @@ function attestMonth({project,month,revision,records,payments,cashDocument,seedD
     const amount=cash?money(cash.actualAmount??cash.amount):NaN;
     const values=Array.isArray(r.values)&&r.values.length===(project==='FOXCONN'?14:13)?
       parseValues(r.values,{foxconn:project==='FOXCONN'}):null;
-    if(!cash||cash.kind!=='normal'||cash.project!==project||
-       cash.direction!=='out'||!activeCashRecord(cash,project,month)||
-       (cash.source!=='payroll'&&cash.linkedModule!=='payroll')||
-       cash.needsReview===true||!salary||salary.project!==project||
-       !labels||!Number.isSafeInteger(amount)||amount<=0||
-       (cash.amount!==undefined&&money(cash.amount)!==amount)||
-       (salary.actualDate&&salary.actualDate!==cash.actualDate)||
-       (salary.actualAmount!==undefined&&salary.actualAmount!==null&&
-        money(salary.actualAmount)!==amount)||
-       r.project!==project||r.month!==month||
-       r.id!==project+':'+memberId||seen.has(memberId)||
-       !values||sha(values)!==r.hash||
-       values[0]!==cash.actualDate||
-       norm(values[1])!==labels.company||
-       norm(values[3])!==labels.content||
-       norm(values[2])!==norm(cash.contractNo||'')||
-       norm(values[4])!==''||norm(values[5])!=='职工薪酬'||
-       values[6]!==0||values.slice(7,13).some((n,i)=>!eq(n,i===3?amount:0))){
+    const sourceValid=Boolean(cash&&cash.kind==='normal'&&cash.project===project&&
+       cash.direction==='out'&&activeCashRecord(cash,project,month)&&
+       (cash.source==='payroll'||cash.linkedModule==='payroll')&&
+       cash.needsReview!==true&&salary&&salary.project===project&&
+       salary.actualDate===cash.actualDate&&
+       (!salary.cashTxnId||salary.cashTxnId===id)&&
+       r.project===project&&r.month===month&&
+       r.id===project+':'+memberId&&!seen.has(memberId));
+    const hasSalaryAmount=salary&&[salary.amountVnd,salary.actualAmount].some(v=>v!==undefined&&v!==null&&v!=='');
+    const amountValid=Boolean(cash&&salary&&hasSalaryAmount&&
+       Number.isSafeInteger(amount)&&amount>0&&
+       (cash.amount===undefined||money(cash.amount)===amount)&&
+       [salary.amountVnd,salary.actualAmount].every(v=>v===undefined||v===null||money(v)===amount));
+    const projectionValid=Boolean(values&&labels&&cash&&sha(values)===r.hash&&
+       values[0]===cash.actualDate&&
+       norm(values[1])===labels.company&&norm(values[3])===labels.content&&
+       norm(values[2])===norm(cash.contractNo||'')&&
+       norm(values[4])===''&&norm(values[5])==='职工薪酬'&&
+       values[6]===0&&values.slice(7,13).every((n,i)=>eq(n,i===3?amount:0)));
+    if(!sourceValid||!amountValid||!projectionValid){
       blockers.push('PAYROLL_LINKED_SOURCE_OR_AMOUNT_MISMATCH');
+      if(!sourceValid)blockers.push('PAYROLL_LINKED_RECORD_INVALID');
+      if(!amountValid)blockers.push('PAYROLL_LINKED_AMOUNT_MISMATCH');
+      if(!projectionValid)blockers.push('PAYROLL_EXPORT_PROJECTION_MISMATCH');
       continue;
     }
     seen.add(memberId);
