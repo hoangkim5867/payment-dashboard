@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Payment Tracking</title>
+<script src="assets/js/season-account-2027.js?v=20261224"></script>
 
 <!-- =====================================================
      XLSX / SHEETJS
@@ -4620,11 +4621,39 @@ function refreshUnifiedThemeSelection(){
   option.classList.toggle("active",selected);option.setAttribute("aria-pressed",String(selected));
  });
 }
-function choosePaymentTetTheme(key){
+let paymentSeasonApplied=null;
+function paymentSeasonAccount(){
+ return window.CscecSeasonAccount.active(currentAuthUser,currentUserProfile);
+}
+function savePaymentSeasonChoice(value){
+ if(paymentNoelSeasonOpen()||!paymentSeasonAccount())return;
+ window.CscecSeasonAccount.write("payment",currentAuthUser.uid,value);
+ paymentSeasonApplied=currentAuthUser.uid+":"+value;
+}
+function restorePaymentSeasonTheme(){
+ if(paymentNoelSeasonOpen()||!paymentSeasonAccount())return false;
+ const prefs=window.CscecSeasonAccount;
+ const value=prefs.resolve("payment",currentAuthUser,currentUserProfile,
+  ["red","honey","pastel",...THEME_NAMES],vn=>vn?"red":"corporate");
+ if(!value)return false;
+ const signature=currentAuthUser.uid+":"+value;
+ if(paymentSeasonApplied===signature)return true;
+ paymentSeasonApplied=signature;
+ if(["red","honey","pastel"].includes(value)){
+  if(!Object.values(paymentTetControllers()).some(controller=>controller.isActive()))applyTheme("corporate",false);
+  choosePaymentTetTheme(value,false);
+ }else{
+  choosePaymentBasicTheme(value,false);
+ }
+ return true;
+}
+function choosePaymentTetTheme(key,remember=true){
  if(!canUsePaymentTetTheme())return;
  const controllers=paymentTetControllers();
  const selected=Object.hasOwn(controllers,key)?controllers[key]:null;
- if(!selected||selected.isActive())return;
+ if(!selected)return;
+ if(remember)savePaymentSeasonChoice(key);
+ if(selected.isActive())return;
  // Cancel any pending competing loads, leaving the currently displayed theme intact until replacement.
  for(const [other,controller] of Object.entries(controllers))if(other!==key&&!controller.isActive())controller.clear();
  syncPaymentTetControllers();
@@ -4632,8 +4661,9 @@ function choosePaymentTetTheme(key){
  const control=document.getElementById(ids[key]);
  if(control&&!control.disabled)control.click();
 }
-function choosePaymentBasicTheme(key){
+function choosePaymentBasicTheme(key,remember=true){
  if(!THEME_NAMES.includes(key))return;
+ if(remember)savePaymentSeasonChoice(key);
  const root=document.documentElement;
  const seasonal=canUsePaymentTetTheme()||root.classList.contains("payment-noel-chalet")||root.classList.contains("payment-noel-winter");
  if(seasonal){
@@ -4641,7 +4671,7 @@ function choosePaymentBasicTheme(key){
   clearPaymentNoel();
   if(canUsePaymentChaletTheme())try{localStorage.setItem(paymentNoelStorageKey(),"off");}catch{}
  }
- applyTheme(key);
+ applyTheme(key,remember);
  if(seasonal){syncPaymentTetControllers();syncPaymentChaletTheme();}
  refreshUnifiedThemeSelection();
 }
@@ -4661,6 +4691,7 @@ function syncPaymentNoelSeasonEnd(){
  noelTreePreview.unmount();
  if(canUsePaymentTetTheme())syncPaymentTetControllers();
  else syncPaymentThemePickerAccess();
+ if(paymentSeasonAccount())restorePaymentSeasonTheme();
  document.removeEventListener("visibilitychange",syncPaymentNoelSeasonEnd);
  window.removeEventListener("focus",syncPaymentNoelSeasonEnd);
  window.removeEventListener("pageshow",syncPaymentNoelSeasonEnd);
@@ -13708,6 +13739,7 @@ onAuthStateChanged(
 
         currentAuthUser =
             user || null;
+        paymentSeasonApplied=null;
         resetPaymentHighlightFilter();
         resetPaymentContractReviewSession("");
         paymentRedVintagePreview.clear();
@@ -34574,6 +34606,7 @@ function applyTheme(theme,save=true){
 
 
 function loadSavedTheme(){
+    if(restorePaymentSeasonTheme())return;
 
     const saved =
         localStorage.getItem(

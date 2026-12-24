@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="assets/css/index.css" data-stage1-extracted="primary">
   <link rel="stylesheet" href="assets/css/index-noel-scroll-2026.css" media="not all" data-index-noel-css>
   <link rel="stylesheet" href="assets/css/index-noel-cards-illustrated.css" media="not all" data-index-noel-css>
-  <script src="assets/js/index-season-v28-2027.js?v=20261207-chat"></script>
+  <script src="assets/js/season-account-2027.js?v=20261224"></script>
+  <script src="assets/js/index-season-v28-2027.js?v=20261224-account"></script>
   <script defer src="assets/js/index-noel-scroll-2026.js?v=20261207-season"></script>
   <script defer src="assets/js/index-noel-cards-illustrated.js?v=20261207-season"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-6QQBQ1C6FE"></script>
@@ -1194,6 +1195,7 @@
     });
     const showLoginError=message=>{loginError.textContent=message;loginError.style.display="block"};
     const applySignedOut=()=>{
+      window.CscecIndexTet?.setAccount(null,null);
       try { window.CscecDailyOracle?.setAccount(null); } catch (e) { console.warn("Daily Oracle ignored",e); }
       ilRole="";ilModal.hidden=true;ilReset();
       clearCashDirectory();
@@ -1231,7 +1233,8 @@
         document.querySelectorAll('[data-private-card]').forEach(card=>card.hidden=!privateAccess);
         cashDirectoryTrigger.hidden=!cashDirectoryAllowed;cashDirectoryBadge.dataset.i18n=privateAccess?'adminOnly':'cashPermissionStaffBadge';cashDirectoryBadge.textContent=t(cashDirectoryBadge.dataset.i18n);
         document.querySelectorAll('[data-admin-card]').forEach(card=>card.hidden=role!=='admin');
-        try { window.CscecDailyOracle?.setAccount(privateAccess && profile.disabled!==true && profile.active!==false ? user.uid : null); } catch (e) { console.warn('Daily Oracle ignored',e); }
+        window.CscecIndexTet?.setAccount(user,profile);
+        try { window.CscecDailyOracle?.setAccount(window.CscecSeasonAccount.active(user,profile) && (privateAccess || Date.now()>=window.CscecSeasonAccount.START) ? user.uid : null); } catch (e) { console.warn('Daily Oracle ignored',e); }
       }catch(error){
         if(!stillCurrent())return;
         applySignedOut();
