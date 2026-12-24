@@ -6491,7 +6491,8 @@ async function ccSyncMultiProjectManual(){
       if(!lock)throw Error('Đang đồng bộ ở tab khác.');
       status.textContent='Đang tải Payment thực trả tháng '+month+'…';
       const snapshot=await ccSyncLoadMonthlyExport(month,uid,{batch:true});
-      const {manifest,readiness,balances,revision,links,indexedCount}=snapshot;
+      const {manifest,readiness,balances,verifiedEmptyGoogleOpening,
+        revision,links,indexedCount}=snapshot;
       const requireFresh=()=>{
         if(!isAdmin()||ccGoogleSyncToken!==googleToken||
            Number(cashCloudState.revision||0)!==revision)
@@ -6672,14 +6673,25 @@ async function ccSyncLoadMonthlyExport(month,uid,{batch=false}={}){
     });
     const readiness=buildBatchReadiness({month,projects,links:hasLink,rowsByProject});
     const balances=Object.create(null);
+    const verifiedEmptyGoogleOpening=Object.create(null);
     if(batch&&covered){
       for(const project of projects){
         if(rowsByProject[project].length)
           balances[project]=opening(project,month)+movements(month,project)
             .reduce((sum,row)=>sum+row.in-row.out,0);
       }
+      // The owner confirmed S19-3 opened at zero on 01/08/2026. Only use
+      // that opening for a blank Google ledger when every earlier Payment
+      // month was loaded and the grouped Cash Control history has no rows.
+      if(projects.includes('S19-3')&&
+         Number(openingStartMap()['S19-3']??0)===0&&
+         opening('S19-3',month)===0&&
+         months.filter(m=>m<month).every(m=>
+           legacyCashExportRows(m,'S19-3').length===0))
+        verifiedEmptyGoogleOpening['S19-3']=0;
     }
-    return {manifest,readiness,balances,links,indexedCount:indexed.size,
+    return {manifest,readiness,balances,verifiedEmptyGoogleOpening,
+      links,indexedCount:indexed.size,
       revision:Number(cashCloudState.revision||0)};
   }finally{
     if(before!==null){

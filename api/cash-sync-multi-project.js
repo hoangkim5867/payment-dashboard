@@ -376,7 +376,7 @@ async function handler(req,res,testOnly=false){
   return res.status(200).json({mode:'verified',summary,writes:1});
  }catch(error){
   const code=[400,401,403,409,413,502,503].includes(error?.statusCode)?
-   error.statusCode:500;
+   error.statusCode:error?.code==='SYNC_REVIEW_REQUIRED'?409:500;
   const message=code===500?'Không xác minh được Google Sheets.':String(error.message||'Chặn đồng bộ.');
   return res.status(code).json({error:message+(googleWriteAttempted?
    ' Đã gửi yêu cầu ghi. Đọc lại Google trước khi thử tiếp.':' Chưa gửi yêu cầu ghi.'),

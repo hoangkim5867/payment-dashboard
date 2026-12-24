@@ -243,7 +243,11 @@ export function formatMonthlySyncApproval({month,review,targets=[]}={}){
   }
   return lines.join('\n');
  });
+ const ready=(review?.rows||[]).filter(row=>row.status==='READY')
+  .map(row=>'• '+label(row.project)+' · '+row.changes+' thay đổi kỹ thuật'+
+   (safeNum(row.closingBalance)?' · số dư '+money(row.closingBalance):''));
  return 'Đồng bộ '+(review?.readyProjects?.length||0)+' dự án tháng '+month+'\n'+
+  ready.join('\n')+'\n\n'+
   (changes.length?'ĐIỀU CHỈNH '+changes.length+' GIAO DỊCH:\n\n'+changes.join('\n\n')+'\n\n':'')+
-  'Chỉ cập nhật dòng hệ thống và số dư chạy; giữ nguyên sổ gốc. Đồng ý?';
+  'Chỉ ghi sau khi bấm Đồng ý; giữ nguyên sổ gốc. Số thay đổi kỹ thuật có thể gồm gắn ID cho dòng đã có, không phải toàn bộ là dòng tiền mới.';
 }
