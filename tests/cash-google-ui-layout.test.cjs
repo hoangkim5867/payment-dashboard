@@ -135,7 +135,7 @@ test('one-click Google audit only uses readonly OAuth and never writes or loads 
  const start=html.indexOf('async function ccSyncBatchAnalyzeInMemory(){');
  const stop=html.indexOf('function ccSyncProjectCatalogRender(){',start);
  const code=html.slice(start,stop);
- assert.match(html,/import \{scanMonthlyGoogleReadOnly\} from "\.\/assets\/js\/cash-sync-monthly-google-readonly\.mjs(?:\?v=[a-z0-9-]+)?"/);
+ assert.match(html,/import \{scanMonthlyGoogleReadOnly\} from "\.\/assets\/js\/cash-sync-monthly-google-readonly\.mjs"/);
  assert.match(code,/scanMonthlyGoogleReadOnly\(/);
  assert.match(code,/https:\/\/www\.googleapis\.com\/auth\/spreadsheets\.readonly/);
  assert.match(code,/includeGrantedScopes:false/);
