@@ -96,3 +96,24 @@
 #dailyOracle .dor-oracle-voice p{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans","Microsoft YaHei",sans-serif;line-height:1.7}
 
 #dailyOracle .dor-oracle-voice p{white-space:pre-line;line-height:1.85}#dailyOracle .dor-sections p{line-height:1.78}#dailyOracle .dor-keyline{font-weight:650;color:#795324;font-size:16px;margin:0 0 14px}
+
+/* A private, left-edge oracle dock. The dialog is a separate top-layer sibling. */
+#dailyOracle{position:fixed;left:0;top:42%;width:min(350px,calc(100vw - 12px));margin:0;z-index:2200;pointer-events:none;--dor-handle-width:38px}
+#dailyOracle .dor-dock{display:flex;align-items:center;transform:translateX(calc(-100% + var(--dor-handle-width)));transition:transform .26s ease;pointer-events:auto}
+#dailyOracle .dor-dock.dor-expanded{transform:translateX(0)}
+#dailyOracle .dor-handle{order:2;flex:0 0 var(--dor-handle-width);width:var(--dor-handle-width);height:76px;display:grid;place-content:center;justify-items:center;gap:2px;border:1px solid #c8a66a;border-left:0;border-radius:0 13px 13px 0;background:linear-gradient(160deg,#26344c,#17263e);color:#f8dca0;cursor:pointer;box-shadow:2px 4px 15px #17263e38;padding:0;font-size:23px;line-height:1}
+#dailyOracle .dor-handle-arrow{font-size:18px;transition:transform .2s}
+#dailyOracle .dor-expanded .dor-handle-arrow{transform:rotate(180deg)}
+#dailyOracle .dor-dock .dor-grid{order:1;flex:1;min-width:0;padding:9px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#fff8ed;border:1px solid #c5a46c;border-left:0;border-radius:0 13px 13px 0;box-shadow:4px 6px 22px #17263e30;visibility:hidden;opacity:0;transition:opacity .18s ease,visibility .18s}
+#dailyOracle .dor-expanded .dor-grid{visibility:visible;opacity:1}
+#dailyOracle .dor-dock .dor-tile{min-height:68px;padding:10px 12px;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;border-radius:10px}
+#dailyOracle .dor-dock .dor-tile:hover{transform:none;filter:brightness(1.07)}
+#dailyOracle .dor-dock .dor-tile strong{font-size:14px;line-height:1.35}
+#dailyOracle .dor-dock .dor-tile small{display:none}
+#dailyOracle .dor-dock .dor-icon{width:29px;height:39px;font-size:19px}
+#dailyOracle .dor-dialog{pointer-events:auto}
+html.tet27-on #dailyOracle .dor-handle{background:linear-gradient(145deg,#a52c30,#671521);border-color:#e1ba74;color:#ffdf9a}
+html.tet27-on #dailyOracle .dor-dock .dor-grid{background:#fbefdc;border-color:#d2ab6e}
+html.tet27-on #dailyOracle .dor-tarot{background:linear-gradient(135deg,#78242d,#491622);color:#fff0d7}
+@media(max-width:600px){#dailyOracle{top:38%;width:min(304px,calc(100vw - 8px));--dor-handle-width:34px}#dailyOracle .dor-handle{height:65px}#dailyOracle .dor-dock .dor-tile{padding:9px;gap:7px}}
+@media(prefers-reduced-motion:reduce){#dailyOracle .dor-dock,#dailyOracle .dor-dock .dor-grid,#dailyOracle .dor-handle-arrow{transition:none}}
