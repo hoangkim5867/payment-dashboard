@@ -94,3 +94,5 @@
 #dailyOracle .dor-result p{overflow-wrap:anywhere}
 #dailyOracle .dor-result h4{font-size:14px}
 #dailyOracle .dor-oracle-voice p{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans","Microsoft YaHei",sans-serif;line-height:1.7}
+
+#dailyOracle .dor-oracle-voice p{white-space:pre-line;line-height:1.85}#dailyOracle .dor-sections p{line-height:1.78}#dailyOracle .dor-keyline{font-weight:650;color:#795324;font-size:16px;margin:0 0 14px}
