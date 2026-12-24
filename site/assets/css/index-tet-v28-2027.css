@@ -118,3 +118,40 @@ html.tet27-on .chat-name-card p{color:#8d6a54}
 html.tet27-on .chat-name-card input{color:var(--tet-chat-ink);background:#fffdf8;border-color:#e4c9a5}
 html.tet27-on .chat-name-cancel{color:#795c50;border-color:#e4c9a5;background:#fffdf8}
 html.tet27-on .chat-panel button:focus-visible,html.tet27-on .chat-launcher:focus-visible{outline:2px solid #b88750;outline-offset:2px}
+/* The Index welcome screen includes the sticky header in its viewport budget.
+   Keep the existing wave and scroll cue inside the first fold on desktop. */
+.tet27-hero{--tet27-screen:calc(100svh - var(--tet27-header-h,68px));min-height:var(--tet27-screen)}
+.tet27-hero-layout{min-height:var(--tet27-screen)}
+.tet27-scroll-prompt{cursor:pointer}
+.tet27-scroll-prompt:focus-visible{outline:2px solid #ffdc9c;outline-offset:6px;border-radius:4px}
+@media(min-width:1101px){
+ .tet27-hero-layout{padding-top:clamp(24px,5svh,58px);padding-bottom:clamp(92px,11svh,110px)}
+ .tet27-medallion{max-width:min(710px,max(240px,calc(108svh - 238px)))}
+}
+@media(min-width:1101px) and (max-height:760px){
+ .tet27-hero h2{font-size:clamp(48px,min(7.6vw,11.8svh),112px);margin:19px 0 12px}
+ .tet27-hero-desc{margin-bottom:20px}
+ .tet27-hero-layout{padding-top:22px;padding-bottom:88px}
+ .tet27-hero-bottom{height:108px}
+ .tet27-scroll-prompt{bottom:48px}
+ .tet27-tet-countdown-unit{padding:8px 0}
+}
+@media(min-width:741px) and (max-width:1100px){
+ .tet27-hero-layout{align-content:center;padding-top:24px;padding-bottom:88px;row-gap:8px}
+ .tet27-hero h2{font-size:clamp(48px,min(7.5vw,10svh),90px);margin:18px 0 12px}
+ .tet27-hero-desc{margin-bottom:20px}
+ .tet27-medallion{max-width:min(100%,max(200px,calc(80svh - 200px)))}
+}
+@media(max-width:740px){
+ .tet27-hero{min-height:var(--tet27-screen)}
+ .tet27-hero-layout{min-height:var(--tet27-screen);align-content:center;padding-top:20px;padding-bottom:76px;row-gap:2px}
+ .tet27-hero h2{font-size:clamp(38px,min(11.6vw,7.5svh),62px);margin:11px 0 8px}
+ .tet27-hero-desc{margin-bottom:13px;line-height:1.5}
+ .tet27-btn-primary{padding:10px 17px;gap:12px}
+ .tet27-medallion{width:min(72vw,32svh,330px);margin:4px auto 0}
+ .tet27-tet-countdown{margin:3px auto 5px}
+ .tet27-tet-countdown-units{margin-top:4px}
+ .tet27-tet-countdown-unit{padding:5px 0}
+ .tet27-tet-countdown-unit strong{font-size:24px}
+ .tet27-scroll-prompt{bottom:39px}
+}
