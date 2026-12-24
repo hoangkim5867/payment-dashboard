@@ -4202,7 +4202,7 @@ const paymentPastelPreview=createPaymentPastelTetPreview({isAdmin:()=>isAdmin(),
 const paymentRedVintagePreview=createPaymentRedVintagePreview({isAdmin:()=>isAdmin(),canUseTheme:canUsePaymentTetTheme,stopOthers:()=>{paymentPastelPreview.stop(false);paymentHoneyPreview.clear();paymentHoneyPreview.sync();clearPaymentNoel();},restoreNoel:()=>syncPaymentChaletTheme(),getTheme:()=>currentTheme});
 import {buildBankOnlyPaymentPatch,buildBankOnlyFormSnapshotPatch} from "./assets/js/payment-bank-only-edit.mjs?v=20261204-bank-baseline";
 import {buildAmountOnlyFormPatch} from "./assets/js/payment-amount-only-edit.mjs";
-import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,sortHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261208-excel3";
+import {HIGHLIGHT_FIELD,normalizeHighlight,filterHighlight,sortHighlight,paintHighlight,createPaymentHighlightUI} from "./assets/js/payment-row-highlight.mjs?v=20261224-multi-color";
 
 import {
     initializeApp
