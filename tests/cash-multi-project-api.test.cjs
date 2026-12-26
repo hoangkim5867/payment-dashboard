@@ -130,7 +130,7 @@ function fixture(project='ELYSIAN',spreadsheetId=ID,sourceRecords=source){
   process.env.CASH_SYNC_FIREBASE_PROJECT_ID=
     extra.simulateStaging?'cash-control-staging':'cscecmep-payment';
   if(extra.enabled){
-   process.env.CASH_SYNC_MULTI_APPROVED_MONTH='2026-11';
+   process.env.CASH_SYNC_MULTI_APPROVED_MONTH=extra.approvedMonth||'2026-11';
    process.env.CASH_SYNC_MULTI_PRODUCTION_WRITES='YES';
    process.env.CASH_SYNC_MULTI_ALLOWED_TARGETS=JSON.stringify({
     [project]:{spreadsheetId,historySheetId:42}
@@ -209,6 +209,34 @@ test('once enabled in isolated mock, atomic multi-project commit verifies and re
   confirm:'SYNC_THIS_PROJECT'});
  assert.equal(unchanged.mode,'unchanged');
  assert.equal(f.state.writes,1);
+});
+test('S19-3 empty original previews and writes three December rows only with verified zero opening',async()=>{
+ const records=[1,2,3].map(i=>{
+  const values=['2026-12-'+String(10+i).padStart(2,'0'),'S19-3','',
+   'Lương '+i,'','工资',0,0,0,0,100*i,0,0];
+  return {id:'S19-3:expense:salary_'+i,project:'S19-3',month:'2026-12',
+   sourceClass:'PAYROLL',members:['expense:salary_'+i],values,hash:sha([...values,0])};
+ });
+ const f=fixture('S19-3',ID,records);
+ f.state.history=[];
+ const args={enabled:true,approvedMonth:'2026-12',month:'2026-12',
+  expectedMonthClosing:-600};
+ const noOpening=await f.call('preview',args);
+ assert.equal(noOpening.status,409);
+ assert.match(noOpening.error,/số dư đầu kỳ/);
+ assert.equal(f.state.writes,0);
+ const preview=await f.call('preview',{...args,openingBalance:0});
+ assert.equal(preview.status,200);
+ assert.equal(preview.summary.newRows,3);
+ assert.equal(preview.summary.monthClosingBalance,-600);
+ const saved=await f.call('commit',{...args,openingBalance:0,
+  signature:preview.signature,confirm:'SYNC_THIS_PROJECT'});
+ assert.equal(saved.status,200);
+ assert.equal(saved.mode,'verified');
+ assert.equal(f.state.writes,1);
+ assert.deepEqual(f.state.history,[]);
+ const repeat=await f.call('preview',{...args,openingBalance:0});
+ assert.equal(repeat.summary.changes,0);
 });
 test('external modification of generated VIEW blocks second commit',async()=>{
  const f=fixture();

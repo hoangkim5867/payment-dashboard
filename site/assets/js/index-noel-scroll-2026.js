@@ -4,6 +4,7 @@
  */
 (() => {
   'use strict';
+  if (window.cscecIndexSeason && window.cscecIndexSeason !== 'noel') return;
   const root = document.documentElement;
   const workspace = document.querySelector('.workspace');
   const originalHeading = workspace?.querySelector('.heading');

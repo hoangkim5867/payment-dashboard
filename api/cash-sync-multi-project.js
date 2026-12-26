@@ -85,10 +85,9 @@ async function state(bearer,id,historySheetId,project=''){
   die('Chưa xác minh được tab lịch sử theo gid.');
  const mirrored=tabByTitle(meta,MIRROR);
  const legacy=tabByTitle(meta,VIEW);
- const main=project&&tabByTitle(meta,project);
+ const main=project&&human.canonicalTab(meta,project);
  const modern=!!(mirrored&&!legacy&&main&&
-  (historic.title===project+'_HISTORY_BACKUP'||
-   (project==='PHU HUNG'&&historic.title==='PHU_HUNG_HISTORY_BACKUP'))&&
+  human.isHistoryTitle(historic.title,project)&&
   historic.hidden===true&&main.sheetId!==historic.sheetId);
  // Some established workbooks still expose the original history tab and
  // a machine-readable CASHCONTROL_VIEW. After a verified one-time layout
@@ -170,7 +169,8 @@ async function prepare(bearer,input){
  const plan=planMonth({project:input.project,month:input.month,
   source:normalized,history:snapshot.history,mirror:snapshot.mirror,
   foxconn,openingBalance:opening,
-  allowCorrections:input.project!=='S13-2'});
+  allowCorrections:input.project!=='S13-2',
+  allowCrossMonthPaymentCorrections:input.project!=='S13-2'});
  if(plan.status!=='CANDIDATES_ONLY')
   return {blocked:plan.reviews,plan,snapshot};
  let batch;
@@ -304,8 +304,9 @@ async function handler(req,res,testOnly=false){
    return res.status(200).json({mode:'unchanged',summary,writes:0});
   if(!testOnly&&input.project!=='S13-2'){
    // Original Google history is independently compared by prepare(); the
-   // source proof is required only for BRAND-NEW machine appended postings,
-   // not the 68 already-existing rows to which we merely bind source IDs.
+   // source proof is required for new machine postings and corrections,
+   // including a moved Payment ID verified in its new paid month. Historical
+   // bindings do not mutate the original worksheet.
    const missingIds=new Set(plan.changes.filter(change=>
      change.action==='append'||change.action==='append-backfill'||change.action==='correct')
      .map(change=>change.id));
@@ -375,7 +376,7 @@ async function handler(req,res,testOnly=false){
   return res.status(200).json({mode:'verified',summary,writes:1});
  }catch(error){
   const code=[400,401,403,409,413,502,503].includes(error?.statusCode)?
-   error.statusCode:500;
+   error.statusCode:error?.code==='SYNC_REVIEW_REQUIRED'?409:500;
   const message=code===500?'Không xác minh được Google Sheets.':String(error.message||'Chặn đồng bộ.');
   return res.status(code).json({error:message+(googleWriteAttempted?
    ' Đã gửi yêu cầu ghi. Đọc lại Google trước khi thử tiếp.':' Chưa gửi yêu cầu ghi.'),
