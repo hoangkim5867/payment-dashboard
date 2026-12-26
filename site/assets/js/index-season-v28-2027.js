@@ -23,7 +23,7 @@ if(season==='noel'){
  return;
 }
 if(season!=='tet')return;
-const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/index-tet-v28-2027.css?v=20261207-chat';document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/index-tet-v28-2027.css?v=20261226-ngoc-xuan';document.head.append(css);
 let account=null,profile=null,onAccount=()=>{};
  window.CscecIndexTet={setAccount(user,data){account=user;profile=data;onAccount();}};
  document.addEventListener('DOMContentLoaded',()=>{
@@ -54,21 +54,22 @@ en:{headerEdition:'CSCEC MEP · NEW YEAR EDITION 2027',previewLabel:'Demo · Pre
  const btn=document.createElement('button');btn.type='button';btn.className='tet27-switch';btn.id='tet27Toggle';langs.after(btn);
  const sparks=hero.querySelector('.tet27-fireflies');if(sparks){const frag=document.createDocumentFragment();for(let i=0;i<34;i++){const el=document.createElement('i');el.className='tet27-spark';el.style.setProperty('--x',((i*41+13)%100)+'%');el.style.setProperty('--y',((i*59+7)%90)+'%');el.style.setProperty('--duration',(2+i%4)+'s');el.style.setProperty('--delay','-'+((i*7)%9)+'s');frag.append(el)}sparks.append(frag);}
  const counter=hero.querySelector('.tet27-tet-countdown'),title=counter.querySelector('.tet27-tet-countdown-label'),digits=counter.querySelector('.tet27-tet-countdown-units'),greeting=counter.querySelector('.tet27-tet-countdown-greeting');
- let enabled=preview,timer=0;
+ let theme=preview?'ngoc-xuan':'basic',enabled=preview,timer=0;
  const prefs=window.CscecSeasonAccount;
  function restoreAccount(){
   const allowed=prefs.active(account,profile);
   btn.hidden=!preview&&!allowed;
   btn.style.display=btn.hidden?'none':'';
-  enabled=preview?true:prefs.resolve('index',account,profile,['tet','basic'],vn=>vn?'tet':'basic')==='tet';
+  theme=preview?'ngoc-xuan':(prefs.resolve('index',account,profile,['tet','ngoc-xuan','basic'],vn=>vn?'ngoc-xuan':'basic')||'basic');
+  enabled=theme!=='basic';
   apply();
  }
  onAccount=restoreAccount;
  function render(){const t=countCopy[lang()],sec=Math.max(0,Math.ceil((LUNAR-now())/1000)),done=sec===0,values=[Math.floor(sec/86400),Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60];counter.setAttribute('aria-label',done?t.greet:t.title);title.textContent=t.title;title.hidden=done;digits.hidden=done;greeting.hidden=!done;greeting.textContent=t.greet;['days','hours','minutes','seconds'].forEach((k,i)=>{counter.querySelector('[data-count-unit="'+k+'"]').textContent=String(values[i]).padStart(2,'0');counter.querySelector('[data-count-label="'+k+'"]').textContent=t.labels[i]});}
  function translate(){const k=lang(),t=d[k],c=countCopy[k];for(const part of [hero,ending,footer]){const els=[...part.querySelectorAll('[data-tet27]')];if(part.hasAttribute('data-tet27'))els.push(part);for(const el of els){const v=t[el.dataset.tet27];if(v===undefined)continue;if(el.dataset.tet27==='endingTitle')el.innerHTML=v;else el.textContent=v}}btn.textContent=(k==='zh'?'新春 2027':k==='en'?'Spring 2027':'Tết 2027');btn.title=enabled?c.off:c.on;btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-pressed',String(enabled));render();}
  function refresh(){clearInterval(timer);render();if(enabled&&!document.hidden&&now()<LUNAR)timer=setInterval(()=>{render();if(now()>=LUNAR)clearInterval(timer)},1000);}
- function apply(){root.classList.toggle('tet27-on',enabled);measureHeroHeader();for(const part of [hero,ending,footer])part.hidden=!enabled;translate();refresh();}
- btn.addEventListener('click',()=>{if(!preview&&!prefs.active(account,profile))return;enabled=!enabled;if(!preview)prefs.write('index',account.uid,enabled?'tet':'basic');apply()});
+ function apply(){root.classList.toggle('tet27-on',enabled);root.classList.toggle('tet27-ngoc-xuan',enabled&&theme==='ngoc-xuan');measureHeroHeader();for(const part of [hero,ending,footer])part.hidden=!enabled;translate();refresh();}
+ btn.addEventListener('click',()=>{if(!preview&&!prefs.active(account,profile))return;enabled=!enabled;theme=enabled?'ngoc-xuan':'basic';if(!preview)prefs.write('index',account.uid,theme);apply()});
  langs.addEventListener('click',()=>setTimeout(translate,0));new MutationObserver(translate).observe(langs,{subtree:true,attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',refresh);
  restoreAccount();
 },{once:true});

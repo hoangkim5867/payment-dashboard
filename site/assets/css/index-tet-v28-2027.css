@@ -155,3 +155,23 @@ html.tet27-on .chat-panel button:focus-visible,html.tet27-on .chat-launcher:focu
  .tet27-tet-countdown-unit strong{font-size:24px}
  .tet27-scroll-prompt{bottom:39px}
 }
+
+/* Ngọc Xuân · the Payment palette (rose, ivory, warm gold) on the existing Index
+   artwork and layout. Legacy saved "tet" remains the original red edition. */
+html.tet27-on.tet27-ngoc-xuan body{background:#fdf9f0}
+html.tet27-on.tet27-ngoc-xuan .topbar{background:#994658;color:#fff9f0;border-color:#f2d2ba}
+html.tet27-ngoc-xuan .tet27-hero{background:radial-gradient(ellipse at 74% 43%,#f9e9df 0,#f2d4d2 48%,#dfb3b7 100%);color:#63343d}
+html.tet27-ngoc-xuan .tet27-hero-art:before{color:#b96d7b}
+html.tet27-ngoc-xuan .tet27-hero h2{color:#75313f}
+html.tet27-ngoc-xuan .tet27-hero h2 .tet27-year{color:#9c4c5d}
+html.tet27-ngoc-xuan :is(.tet27-eyebrow,.tet27-hero-desc,.tet27-scroll-prompt,.tet27-minor-note,.tet27-tet-countdown,.tet27-tet-countdown-unit strong,.tet27-tet-countdown-unit small,.tet27-tet-countdown-greeting){color:#783c49}
+html.tet27-ngoc-xuan .tet27-tet-countdown-label:before{color:#a66351}
+html.tet27-ngoc-xuan .tet27-tet-countdown-units,html.tet27-ngoc-xuan .tet27-tet-countdown-unit{border-color:#a76b7460}
+html.tet27-ngoc-xuan .tet27-hero .tet27-btn-primary{background:#994658;color:#fff9f0;box-shadow:0 10px 28px #91445930}
+html.tet27-on.tet27-ngoc-xuan .workspace>.grid>.card.card-primary{background:radial-gradient(ellipse at 100% 35%,#bc7380,#a35163 49%,#853e4e);border-color:#d6a1a4}
+html.tet27-ngoc-xuan .tet27-interlude{background:#834150}
+html.tet27-ngoc-xuan .tet27-interlude:before{background:radial-gradient(circle at 50% 50%,#d18b9773,transparent 38%),repeating-radial-gradient(ellipse at 50% 105%,transparent 0 17px,#f4d2c122 18px 20px,transparent 21px 36px)}
+html.tet27-ngoc-xuan .tet27-footer{background:#6e3543;color:#ffe3b7}
+html.tet27-on.tet27-ngoc-xuan .chat-launcher{background:radial-gradient(circle at 34% 24%,#b66c7b,#91495b 58%,#753745)}
+html.tet27-on.tet27-ngoc-xuan .chat-head{background:linear-gradient(115deg,#813b4d,#af6170 65%,#914658)}
+html.tet27-on.tet27-ngoc-xuan .chat-message.me .chat-bubble,html.tet27-on.tet27-ngoc-xuan :is(.chat-send,.chat-name-save){background:linear-gradient(135deg,#aa5a6b,#853f50);border-color:#995264}

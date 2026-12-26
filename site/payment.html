@@ -4634,7 +4634,7 @@ function restorePaymentSeasonTheme(){
  if(paymentNoelSeasonOpen()||!paymentSeasonAccount())return false;
  const prefs=window.CscecSeasonAccount;
  const value=prefs.resolve("payment",currentAuthUser,currentUserProfile,
-  ["red","honey","pastel",...THEME_NAMES],vn=>vn?"red":"corporate");
+  ["red","honey","pastel",...THEME_NAMES],vn=>vn?"pastel":"corporate");
  if(!value)return false;
  const signature=currentAuthUser.uid+":"+value;
  if(paymentSeasonApplied===signature)return true;
