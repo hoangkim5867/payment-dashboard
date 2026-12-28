@@ -888,6 +888,72 @@ body:not(.amount-range-dragging) #paymentTable tbody td.amount-total-selected{
 </style>
 
 
+<style id="payment-wave-footer-layout">
+#paymentWaveBar[hidden],#paymentWaveMoveEarly[hidden],#paymentWaveMoveLate[hidden],#staffNextMonthAccessBox[hidden]{
+    display:none!important;
+}
+/* Keep the monthly wave filter in the existing fixed totals row. Its own
+   scroll area handles tighter screens without consuming another table row. */
+html body #paymentLiveTotalBar#paymentLiveTotalBar:has(#paymentWaveBar:not([hidden])){
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    scrollbar-width:none;
+}
+#paymentLiveTotalBar:has(#paymentWaveBar:not([hidden])) .payment-live-total-left{
+    flex:0 0 auto;
+}
+#paymentWaveBar{
+    display:flex;
+    flex:0 1 auto;
+    align-items:center;
+    gap:4px;
+    min-width:150px;
+    max-width:100%;
+    margin-right:auto;
+    padding:1px 0;
+    overflow-x:auto;
+    overflow-y:hidden;
+    scrollbar-width:thin;
+    white-space:nowrap;
+    color:inherit;
+}
+#paymentWaveLabel{flex:0 0 auto;font-size:10px;font-weight:700}
+#paymentLiveTotalBar #paymentWaveBar button{
+    flex:0 0 auto;
+    font-size:11px;
+    line-height:1.1;
+    min-height:26px;
+    height:26px;
+    padding:3px 8px;
+    margin:0;
+    white-space:nowrap;
+    border-radius:6px;
+}
+#paymentLiveTotalBar #paymentWaveBar button[aria-pressed="true"]{
+    background:var(--theme-primary,#234d75)!important;
+    color:#fff!important;
+    border-color:var(--theme-primary,#234d75)!important;
+}
+#paymentLiveTotalBar #paymentWaveBar button:focus-visible{
+    outline:2px solid var(--theme-primary,#234d75);
+    outline-offset:-2px;
+}
+@media(max-width:1150px){
+    #paymentWaveLabel{
+        position:absolute;
+        width:1px;height:1px;
+        padding:0;margin:-1px;
+        overflow:hidden;
+        clip-path:inset(50%);
+    }
+}
+@media(max-width:720px){
+    #paymentLiveTotalBar:has(#paymentWaveBar:not([hidden])){justify-content:flex-start}
+    #paymentWaveBar{min-width:180px}
+    #paymentLiveTotalBar #paymentWaveBar button{font-size:10px;padding-inline:6px}
+}
+</style>
+
 <style id="selection-status-docked-fix">
 /* Dock the range-selection summary INTO the fixed bottom total bar.
    It no longer floats above and covers the total row. */
@@ -2142,13 +2208,6 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
      TABLE
 ===================================================== -->
 
-<div id="paymentWaveBar" hidden style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;background:var(--theme-surface,#fff);border:1px solid var(--theme-border,#dfe4eb);border-radius:7px;margin:4px 0;">
-    <strong id="paymentWaveLabel" style="font-size:11px"></strong>
-    <button type="button" class="btn-gray" data-payment-wave=""></button>
-    <button type="button" class="btn-gray" data-payment-wave="early"></button>
-    <button type="button" class="btn-gray" data-payment-wave="late"></button>
-</div>
-<style>#paymentWaveBar[hidden],#paymentWaveMoveEarly[hidden],#paymentWaveMoveLate[hidden],#staffNextMonthAccessBox[hidden]{display:none!important}#paymentWaveBar button{font-size:11px;min-height:28px;padding:4px 9px}#paymentWaveBar button[aria-pressed="true"]{background:var(--theme-primary,#234d75)!important;color:white!important;border-color:var(--theme-primary,#234d75)!important}</style>
 <div class="batch-toolbar" id="batchToolbar">
     <div class="batch-toolbar-text" id="batchToolbarText">0 payment selected</div>
     <button class="btn-hide-rows" id="hideSelectedRowsBtn">◉ Hide selected</button>
@@ -2292,6 +2351,13 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
     <div class="payment-live-total-left">
         <span id="paymentLiveTotalScope">Đang hiển thị</span>
         <strong id="paymentLiveTotalCount">0 khoản</strong>
+    </div>
+
+    <div id="paymentWaveBar" role="group" aria-labelledby="paymentWaveLabel" hidden>
+        <strong id="paymentWaveLabel"></strong>
+        <button type="button" class="btn-gray" data-payment-wave=""></button>
+        <button type="button" class="btn-gray" data-payment-wave="early"></button>
+        <button type="button" class="btn-gray" data-payment-wave="late"></button>
     </div>
 
     <div class="payment-live-total-right">
