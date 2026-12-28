@@ -2142,11 +2142,20 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
      TABLE
 ===================================================== -->
 
+<div id="paymentWaveBar" hidden style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;background:var(--theme-surface,#fff);border:1px solid var(--theme-border,#dfe4eb);border-radius:7px;margin:4px 0;">
+    <strong id="paymentWaveLabel" style="font-size:11px"></strong>
+    <button type="button" class="btn-gray" data-payment-wave=""></button>
+    <button type="button" class="btn-gray" data-payment-wave="early"></button>
+    <button type="button" class="btn-gray" data-payment-wave="late"></button>
+</div>
+<style>#paymentWaveBar[hidden],#paymentWaveMoveEarly[hidden],#paymentWaveMoveLate[hidden],#staffNextMonthAccessBox[hidden]{display:none!important}#paymentWaveBar button{font-size:11px;min-height:28px;padding:4px 9px}#paymentWaveBar button[aria-pressed="true"]{background:var(--theme-primary,#234d75)!important;color:white!important;border-color:var(--theme-primary,#234d75)!important}</style>
 <div class="batch-toolbar" id="batchToolbar">
     <div class="batch-toolbar-text" id="batchToolbarText">0 payment selected</div>
     <button class="btn-hide-rows" id="hideSelectedRowsBtn">◉ Hide selected</button>
     <button class="btn-unhide-rows" id="unhideSelectedRowsBtn" style="display:none">↩ Unhide selected</button>
     <button class="btn-gray" id="clearBatchSelectionBtn">Clear Selection</button>
+    <button type="button" class="btn-primary" id="paymentWaveMoveEarly" hidden></button>
+    <button type="button" class="btn-gray" id="paymentWaveMoveLate" hidden></button>
     <button class="btn-batch" id="openBatchPaymentBtn">✓ Update Selected</button>
 </div>
 
@@ -3662,9 +3671,9 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
     <div class="modal-box" style="max-width:520px;">
         <div class="modal-header">
             <div>
-                <h2>Mở tháng cũ cho Staff</h2>
+                <h2>Quyền tháng cho Staff</h2>
                 <div style="font-size:11px;color:#667085;margin-top:4px;line-height:1.45;">
-                    Chỉ mở thêm 1 tháng cũ để xem. Staff vẫn không có quyền “Tất cả tháng”.
+                    Tháng cũ chỉ xem; kế hoạch tháng sau có quyền nhập và sửa khi được mở.
                 </div>
             </div>
             <button class="close" id="closeStaffMonthAccessModal" type="button">×</button>
@@ -3686,6 +3695,14 @@ html[data-theme] .data-first-summary .enterprise-filter-main > .global-search-fi
             </div>
         </div>
 
+        <div id="staffNextMonthAccessBox" class="staff-month-access-box" hidden style="margin-top:10px">
+            <strong id="staffNextMonthTitle"></strong>
+            <div id="staffNextMonthStatus" class="staff-month-access-status"></div>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+                <button type="button" class="btn-primary" id="openStaffNextMonthBtn"></button>
+                <button type="button" class="btn-red" id="closeStaffNextMonthBtn"></button>
+            </div>
+        </div>
         <div class="modal-footer">
             <button class="btn-red" id="lockStaffMonthAccessBtn" type="button">🔒 Khóa tháng cũ</button>
             <button class="btn-primary" id="saveStaffMonthAccessBtn" type="button">👁 Mở tháng này cho Staff</button>
@@ -6099,10 +6116,10 @@ function applyLanguage(){
         if(typeof toolsStaffMonthAccessBtn !== "undefined" && toolsStaffMonthAccessBtn){
             toolsStaffMonthAccessBtn.textContent =
                 currentLanguage === "zh"
-                    ? "👁 临时开放旧月份给员工"
+                    ? (isPaymentWaveOwner()?"👁 员工月份权限":"👁 临时开放旧月份给员工")
                     : currentLanguage === "en"
-                        ? "👁 Temporarily open old month for Staff"
-                        : "👁 Mở tháng cũ cho Staff";
+                        ? (isPaymentWaveOwner()?"👁 Staff month access":"👁 Temporarily open old month for Staff")
+                        : (isPaymentWaveOwner()?"👁 Mở/đóng tháng cho Staff":"👁 Mở tháng cũ cho Staff");
         }
     }
 
@@ -7250,22 +7267,14 @@ const summaryCompleted =
 
 function getCurrentMonth(){
 
-    const now =
-        new Date();
-
-    return (
-        now.getFullYear() +
-        "-" +
-        String(
-            now.getMonth()+1
-        ).padStart(2,"0")
-    );
+    return new Date(Date.now()+7*60*60*1000).toISOString().slice(0,7);
 
 }
 
 
 const CURRENT_MONTH =
     getCurrentMonth();
+let paymentPlanWaveFilter="";
 
 const CURRENT_DATE = new Date().toISOString().slice(0,10);
 
@@ -8275,6 +8284,16 @@ function getStaffTemporaryPaymentMonth(){
 }
 
 
+function isPaymentWaveOwner(){
+    return isAdmin() && currentAuthUser?.uid === "HTx2QuATHxh8zgAawwreg88w65M2" &&
+        String(currentAuthUser.email || "").toLowerCase() === "lehoangoanh@cscecmep.internal";
+}
+
+function getStaffNextPaymentMonth(){
+    const next=shiftPaymentMonth(CURRENT_MONTH,1);
+    return isStaff() && currentUserProfile?.nextPaymentMonthAccess===next ? next : "";
+}
+
 function canStaffViewPaymentMonth(month){
     const normalizedMonth =
         normalizePaymentListenerMonth(month);
@@ -8287,7 +8306,7 @@ function canStaffViewPaymentMonth(month){
         return true;
     }
 
-    if(normalizedMonth === CURRENT_MONTH){
+    if(normalizedMonth === CURRENT_MONTH || normalizedMonth === getStaffNextPaymentMonth()){
         return true;
     }
 
@@ -8372,6 +8391,7 @@ function updatePaymentMonthFilters(){
                 ...new Set(
                     [
                         CURRENT_MONTH,
+                        getStaffNextPaymentMonth(),
                         getStaffTemporaryPaymentMonth()
                     ].filter(Boolean)
                 )
@@ -8942,6 +8962,7 @@ function startPaymentsRealtime(
         return paymentsRealtimeReadyPromise;
     }
 
+    if(activePaymentsScopeKey!==nextScopeKey)paymentPlanWaveFilter="";
     stopPaymentsRealtime();
 
     activePaymentsScopeKey = nextScopeKey;
@@ -9070,6 +9091,80 @@ async function loadPayments(){
 /* =====================================================
    GET FILTERED PAYMENTS
 ===================================================== */
+
+const paymentWaveBar=document.getElementById("paymentWaveBar");
+const paymentWaveMoveEarly=document.getElementById("paymentWaveMoveEarly");
+const paymentWaveMoveLate=document.getElementById("paymentWaveMoveLate");
+const paymentWaveCopy=()=>({
+    vi:{title:"Đợt thanh toán",all:"Cả tháng",early:"Đầu tháng",late:"Cuối tháng",moveEarly:"→ Đầu tháng",moveLate:"→ Cuối tháng",pick:"Chọn đợt tháng",done:"Đã đổi đợt",fail:"Không đổi được đợt",next:"Kế hoạch tháng sau",open:"Mở",close:"Đóng",refresh:"Staff bấm Làm mới để cập nhật.",selected:"Chuyển các khoản đã chọn"},
+    zh:{title:"付款批次",all:"整月",early:"月初",late:"月末",moveEarly:"→ 月初",moveLate:"→ 月末",pick:"选择付款批次",done:"批次已更新",fail:"批次更新失败",next:"下月付款计划",open:"开放",close:"关闭",refresh:"员工请刷新页面。",selected:"转移选中的付款"},
+    en:{title:"Payment wave",all:"Full month",early:"Early month",late:"Late month",moveEarly:"→ Early month",moveLate:"→ Late month",pick:"Choose payment wave",done:"Wave updated",fail:"Could not update wave",next:"Next month plan",open:"Open",close:"Close",refresh:"Staff should refresh.",selected:"Move selected payments"}
+}[currentLanguage]||{title:"Đợt thanh toán",all:"Cả tháng",early:"Đầu tháng",late:"Cuối tháng",moveEarly:"→ Đầu tháng",moveLate:"→ Cuối tháng",pick:"Chọn đợt",done:"Đã đổi đợt",fail:"Không đổi được đợt",next:"Kế hoạch tháng sau",open:"Mở",close:"Đóng",refresh:"Staff bấm Làm mới.",selected:"Chuyển các khoản đã chọn"});
+function paymentWaveEnabled(month){return /^\d{4}-(0[1-9]|1[0-2])$/.test(month||"") && month >= "2027-01";}
+function getPaymentWave(payment){return payment?.paymentPlanWave === payment?.paymentMonth+":early" ? "early":"late";}
+function paymentWaveMatches(payment,month,filter){return !paymentWaveEnabled(month)||!filter||getPaymentWave(payment)===filter;}
+function promptCarryPaymentWave(month){
+    if(!isPaymentWaveOwner() || !paymentWaveEnabled(month))return "";
+    const c=paymentWaveCopy();
+    const answer=prompt(c.pick+" "+month+"\n1 = "+c.early+"\n2 = "+c.late,"1");
+    if(answer===null)return null;
+    if(answer.trim()==="1")return month+":early";
+    if(answer.trim()==="2")return "";
+    alert("1 / 2");
+    return null;
+}
+function renderPaymentWaveBar(){
+    const month=paymentMonthFilter.value;
+    paymentWaveBar.hidden=!currentAuthUser || !paymentWaveEnabled(month);
+    const c=paymentWaveCopy();
+    if(paymentWaveBar.hidden){paymentPlanWaveFilter="";return;}
+    document.getElementById("paymentWaveLabel").textContent=c.title;
+    const rows=allPayments.filter(p=>p.paymentMonth===month && p.deleted!==true&&!isPaymentCarriedForward(p)&&!isPaymentCancelled(p));
+    for(const button of paymentWaveBar.querySelectorAll("[data-payment-wave]")){
+        const wave=button.dataset.paymentWave;
+        const group=wave?rows.filter(p=>getPaymentWave(p)===wave):rows;
+        const total=group.reduce((n,p)=>n+(Number(p.amount)||0),0);
+        button.textContent=(wave?c[wave]:c.all)+" · "+group.length+" · "+formatMoney(total);
+        button.setAttribute("aria-pressed",String(wave===paymentPlanWaveFilter));
+    }
+}
+function renderPaymentWaveActions(){
+    const allowed=isPaymentWaveOwner()&&paymentWaveEnabled(paymentMonthFilter.value)&&getSelectedPayments().some(p=>p.paymentMonth===paymentMonthFilter.value);
+    const c=paymentWaveCopy();
+    paymentWaveMoveEarly.hidden=!allowed;paymentWaveMoveLate.hidden=!allowed;
+    paymentWaveMoveEarly.textContent=c.moveEarly;paymentWaveMoveLate.textContent=c.moveLate;
+}
+let paymentWaveBusy=false;
+async function moveSelectedPaymentWave(wave){
+    if(!isPaymentWaveOwner()||paymentWaveBusy||!["early","late"].includes(wave))return;
+    const month=paymentMonthFilter.value;
+    if(!paymentWaveEnabled(month))return;
+    const rows=getHighlightViewPayments().filter(p=>selectedPaymentIds.has(p.id)&&p.paymentMonth===month&&!isPaymentWorkflowLocked(p)&&getPaymentWave(p)!==wave);
+    if(!rows.length)return;
+    const c=paymentWaveCopy();
+    if(!confirm(c.selected+" "+rows.length+" → "+c[wave]+" "+month+"?"))return;
+    paymentWaveBusy=true;paymentWaveMoveEarly.disabled=paymentWaveMoveLate.disabled=true;
+    let done=0;
+    try{
+        for(let start=0;start<rows.length;start+=100){
+            if(!isPaymentWaveOwner())throw Error("Permission changed");
+            const batch=writeBatch(db);
+            for(const p of rows.slice(start,start+100))batch.update(doc(db,"payments",p.id),{paymentPlanWave:wave==="early"?month+":early":""});
+            await batch.commit();done+=Math.min(100,rows.length-start);
+        }
+        selectedPaymentIds.clear();
+        alert(c.done+": "+done);
+    }catch(error){console.error("PAYMENT WAVE ERROR",error);alert(c.fail+" ("+done+"/"+rows.length+"): "+error.message);}
+    finally{paymentWaveBusy=false;paymentWaveMoveEarly.disabled=paymentWaveMoveLate.disabled=false;updateBatchSelectionUI();}
+}
+paymentWaveBar.addEventListener("click",event=>{
+    const btn=event.target.closest("[data-payment-wave]");
+    if(!btn||paymentWaveBar.hidden)return;
+    paymentPlanWaveFilter=btn.dataset.paymentWave;
+    selectedPaymentIds.clear();renderPayments();updateBatchSelectionUI();
+});
+paymentWaveMoveEarly.addEventListener("click",()=>moveSelectedPaymentWave("early"));
+paymentWaveMoveLate.addEventListener("click",()=>moveSelectedPaymentWave("late"));
 
 function getFilteredPayments(skipHeaderColumnIndex = null, scopeOverride = null, ignorePaymentStatus = false){
 
@@ -9292,6 +9387,7 @@ function getFilteredPayments(skipHeaderColumnIndex = null, scopeOverride = null,
 
                 matchSearch &&
                 matchMonth &&
+                paymentWaveMatches(item,month,paymentPlanWaveFilter) &&
                 matchActualMonth &&
                 matchProject &&
                 matchIPC &&
@@ -9389,6 +9485,7 @@ function getPaymentStatusContextRows(attentionOnly=false){
             : (isAdmin() || !isPaymentArchived(item))) &&
         !isPaymentLocallyHidden(item) &&
         (!month || item.paymentMonth === month) &&
+        paymentWaveMatches(item,month,paymentPlanWaveFilter) &&
         (
             specialPaymentView === INDIRECT_COST_WORKSPACE
                 ? isIndirectCostPayment(item)
@@ -11914,7 +12011,7 @@ function renderStaffMonthAccessStatus(state){
     }
 
     staffMonthAccessStatus.textContent =
-        `🔒 Hiện đang khóa tháng cũ · ${state?.staff?.length || 0} Staff chỉ thấy ${CURRENT_MONTH}`;
+        `🔒 Hiện đang khóa tháng cũ · ${state?.staff?.length || 0} quyền tháng sau hiển thị riêng`;
 }
 
 
@@ -11926,6 +12023,7 @@ async function openStaffMonthAccessModal(){
 
     staffMonthAccessModal.classList.add("show");
     staffMonthAccessStatus.textContent = "⏳ Đang kiểm tra…";
+    document.getElementById("staffNextMonthAccessBox").hidden=!isPaymentWaveOwner();
 
     try{
         const state = await readStaffMonthAccessState();
@@ -11937,6 +12035,7 @@ async function openStaffMonthAccessModal(){
             staffMonthAccessDefaultMonth() || CURRENT_MONTH;
 
         renderStaffMonthAccessStatus(state);
+        renderStaffNextMonthAccess(state.staff);
 
     }catch(error){
         console.error("LOAD STAFF MONTH ACCESS ERROR:",error);
@@ -11945,6 +12044,40 @@ async function openStaffMonthAccessModal(){
     }
 }
 
+
+function renderStaffNextMonthAccess(staff){
+    const box=document.getElementById("staffNextMonthAccessBox");
+    box.hidden=!isPaymentWaveOwner();
+    if(box.hidden)return;
+    const c=paymentWaveCopy(),next=shiftPaymentMonth(CURRENT_MONTH,1);
+    const count=staff.filter(p=>p.nextPaymentMonthAccess===next).length;
+    document.getElementById("staffNextMonthTitle").textContent=c.next+" · "+next;
+    document.getElementById("staffNextMonthStatus").textContent=next+" · "+count+"/"+staff.length+" Staff";
+    document.getElementById("openStaffNextMonthBtn").textContent=c.open+" "+next;
+    document.getElementById("closeStaffNextMonthBtn").textContent=c.close+" "+next;
+}
+async function setStaffNextMonthAccess(open){
+    if(!isPaymentWaveOwner())return;
+    const c=paymentWaveCopy(),next=shiftPaymentMonth(CURRENT_MONTH,1);
+    if(!confirm((open?c.open:c.close)+" "+next+" · Staff?"))return;
+    const buttons=["openStaffNextMonthBtn","closeStaffNextMonthBtn"].map(id=>document.getElementById(id));
+    buttons.forEach(b=>b.disabled=true);
+    try{
+        const state=await readStaffMonthAccessState();
+        const updates=state.staff.filter(p=>String(p.nextPaymentMonthAccess||"")!==(open?next:""));
+        for(let i=0;i<updates.length;i+=400){
+            if(!isPaymentWaveOwner())throw Error("Permission changed");
+            const batch=writeBatch(db);
+            for(const p of updates.slice(i,i+400))batch.update(doc(db,"authUsers",p.id),{nextPaymentMonthAccess:open?next:"",nextPaymentMonthAccessUpdatedAt:serverTimestamp(),nextPaymentMonthAccessUpdatedByUid:currentAuthUser.uid});
+            await batch.commit();
+        }
+        renderStaffNextMonthAccess(state.staff.map(p=>({...p,nextPaymentMonthAccess:open?next:""})));
+        alert((open?c.open:c.close)+" "+next+". "+c.refresh);
+    }catch(error){console.error("NEXT MONTH ACCESS",error);alert(error.message);}
+    finally{buttons.forEach(b=>b.disabled=false);}
+}
+document.getElementById("openStaffNextMonthBtn").addEventListener("click",()=>setStaffNextMonthAccess(true));
+document.getElementById("closeStaffNextMonthBtn").addEventListener("click",()=>setStaffNextMonthAccess(false));
 
 function closeStaffMonthAccess(){
     staffMonthAccessModal.classList.remove("show");
@@ -14160,6 +14293,8 @@ async function carryPaymentForward(paymentId){
         return;
     }
 
+    const carryWave=promptCarryPaymentWave(targetMonth);
+    if(carryWave===null)return;
     const reason = String(reasonInput || "").trim();
     const sourceRef = doc(db,"payments",payment.id);
     const targetId = `carry_${payment.id}_${targetMonth}`;
@@ -14213,6 +14348,7 @@ async function carryPaymentForward(paymentId){
             }
 
             const nextPayment = buildCarryForwardPayment(latestSource,targetMonth);
+            if(carryWave)nextPayment.paymentPlanWave=carryWave;
             nextPayment.remark = carryForwardRemark(latestSource,reason);
                     carriedPaymentForAudit = {id:targetId,...nextPayment};
 
@@ -14322,6 +14458,8 @@ async function carrySelectedPaymentsForward(selectedPayments){
         return;
     }
 
+    const carryWave=promptCarryPaymentWave(targetMonth);
+    if(carryWave===null)return;
     const reason = String(reasonInput || "").trim();
     let done = 0;
     let skipped = 0;
@@ -14377,6 +14515,7 @@ async function carrySelectedPaymentsForward(selectedPayments){
                     }
 
                     const nextPayment = buildCarryForwardPayment(latestSource,targetMonth);
+            if(carryWave)nextPayment.paymentPlanWave=carryWave;
                     nextPayment.remark = carryForwardRemark(latestSource,reason);
                     carriedPaymentForAudit = {id:targetId,...nextPayment};
 
@@ -16040,6 +16179,7 @@ function updatePaymentLiveTotalBar(rows){
 
 function renderPayments(){
 
+    renderPaymentWaveBar();
     setupSortableHeaders();
     initHeaderColumnMenus();
     renderHeaderColumnFilterIndicators();
@@ -16083,6 +16223,7 @@ function renderPayments(){
                     item.paymentMonth ===
                         selectedPaymentMonth
                 ) &&
+                paymentWaveMatches(item,selectedPaymentMonth,paymentPlanWaveFilter) &&
                 (
                     selectedSpecialPaymentView === INDIRECT_COST_WORKSPACE
                         ? isIndirectCostPayment(item)
@@ -17650,6 +17791,7 @@ function getSelectedPayments(){
 
 function updateBatchSelectionUI(){
 
+    renderPaymentWaveActions();
     cleanupStaleHiddenPaymentIds();
 
     const count = selectedPaymentIds.size;
@@ -20765,6 +20907,11 @@ savePaymentBtn.addEventListener(
 
         const paymentMonth =
             formPaymentMonth.value.trim();
+
+        if(!isAdmin() && paymentMonth > CURRENT_MONTH && !canStaffViewPaymentMonth(paymentMonth)){
+            alert(paymentWaveCopy().next+" · "+paymentWaveCopy().close);
+            return;
+        }
 
         const person =
             formPerson.value.trim();
@@ -34353,6 +34500,7 @@ function buildDataFirstLayout(){
             headerColumnFilters.clear();
             closeHeaderColumnMenu();
             resetPaymentHighlightFilter();
+            paymentPlanWaveFilter="";
 
             /* Daily work starts with active items, not the full archive. */
             paymentStatusFilter.value = "unpaid";
