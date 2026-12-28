@@ -8322,15 +8322,16 @@ function getSelectablePaymentMonths(){
        Firestore has no cheap DISTINCT-month query. Build the month choices
        locally so opening the page never has to read historical payments just
        to populate this select. Admin needs to review imported legacy history,
-       so expose January 2025 through the current month. This only builds
+       so expose January 2025 through the next month for Admin planning. This only builds
        <option> elements; it does NOT read any old Firestore month until the
        Admin actually selects that month. Staff remains restricted separately.
     */
     const months = [];
     const firstMonth = "2025-01";
+    const lastMonth = isAdmin() ? shiftPaymentMonth(CURRENT_MONTH,1) : CURRENT_MONTH;
     let month = firstMonth;
 
-    while(month && month <= CURRENT_MONTH){
+    while(month && month <= lastMonth){
         months.push(month);
         month = shiftPaymentMonth(month,1);
     }
@@ -8351,7 +8352,7 @@ function updatePaymentMonthFilters(){
                     .filter(month =>
                         /^\d{4}-\d{2}$/.test(String(month || "")) &&
                         String(month) >= "2025-01" &&
-                        String(month) <= CURRENT_MONTH
+                        String(month) <= (isAdmin() ? shiftPaymentMonth(CURRENT_MONTH,1) : CURRENT_MONTH)
                     )
             ])
         ]
