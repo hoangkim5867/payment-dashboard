@@ -5226,7 +5226,7 @@ Object.assign(I18N.en,{
     carryForward:"Carry forward",
     carryFromRemark:"Carried from {month}",
     carryForwardSelected:"Carry selected payments forward",
-    carryForwardBatchPrompt:"Carry {n} selected payments from {from} to {to}.\n\nReason (optional):",
+    carryForwardBatchPrompt:"Carry {n} selected payments from {from} to {to}.\n\nReason (optional, history only):",
     carryForwardBatchConfirm:"Create {n} unpaid payments in {to} and lock the original rows in {from}?",
     carryForwardBatchSameMonth:"Select active payments from the same payment month.",
     carryForwardBatchInvalid:"The selection contains paid, cancelled or previously carried payments. Remove those rows before continuing.",
@@ -5238,7 +5238,7 @@ Object.assign(I18N.en,{
     repairCarryProgressError:"Could not restore carried-payment progress:\n",
     carriedForward:"Carried to {month}",
     carryForwardLocked:"This payment was carried forward and is locked.",
-    carryForwardPrompt:"Carry this payment from {from} to {to}.\n\nReason (optional):",
+    carryForwardPrompt:"Carry this payment from {from} to {to}.\n\nReason (optional, history only):",
     carryForwardConfirm:"Create a new unpaid payment in {month} and lock the original row in {from}?",
     carryForwardDuplicate:"A matching payment already exists in {month}. Nothing was changed.",
     carryForwardDone:"Payment carried forward to {month}.",
@@ -5291,7 +5291,7 @@ Object.assign(I18N.zh,{
     carryForward:"转下月",
     carryFromRemark:"从 {month} 转入",
     carryForwardSelected:"将所选付款转至下月",
-    carryForwardBatchPrompt:"将所选 {n} 笔付款从 {from} 转至 {to}。\n\n原因（可不填）：",
+    carryForwardBatchPrompt:"将所选 {n} 笔付款从 {from} 转至 {to}。\n\n原因（可不填，仅记录在历史中）：",
     carryForwardBatchConfirm:"在 {to} 新建 {n} 笔未付款记录，并锁定 {from} 的原记录？",
     carryForwardBatchSameMonth:"请选择同一个付款月份的跟进中付款。",
     carryForwardBatchInvalid:"所选内容包含已付款、已取消或已转月记录，请先取消选择这些记录。",
@@ -5303,7 +5303,7 @@ Object.assign(I18N.zh,{
     repairCarryProgressError:"无法恢复转月付款进度：\n",
     carriedForward:"已转至 {month}",
     carryForwardLocked:"该付款已转至下月，原记录已锁定。",
-    carryForwardPrompt:"将此付款从 {from} 转至 {to}。\n\n原因（可不填）：",
+    carryForwardPrompt:"将此付款从 {from} 转至 {to}。\n\n原因（可不填，仅记录在历史中）：",
     carryForwardConfirm:"在 {month} 新建一笔未付款记录，并锁定 {from} 的原记录？",
     carryForwardDuplicate:"{month} 已存在相同付款，本次未作任何更改。",
     carryForwardDone:"已将付款转至 {month}。",
@@ -5356,7 +5356,7 @@ Object.assign(I18N.vi,{
     carryForward:"Chuyển tháng sau",
     carryFromRemark:"Chuyển từ {month}",
     carryForwardSelected:"Chuyển các khoản đã chọn sang tháng sau",
-    carryForwardBatchPrompt:"Chuyển {n} khoản đã chọn từ {from} sang {to}.\n\nLý do (có thể để trống):",
+    carryForwardBatchPrompt:"Chuyển {n} khoản đã chọn từ {from} sang {to}.\n\nLý do (không bắt buộc, chỉ lưu lịch sử):",
     carryForwardBatchConfirm:"Tạo {n} khoản chưa thanh toán ở {to} và khóa các dòng gốc của {from}?",
     carryForwardBatchSameMonth:"Hãy chọn các khoản đang theo dõi thuộc cùng một tháng thanh toán.",
     carryForwardBatchInvalid:"Vùng chọn có khoản đã thanh toán, đã hủy hoặc đã chuyển tháng. Hãy bỏ chọn các dòng đó trước khi tiếp tục.",
@@ -5368,7 +5368,7 @@ Object.assign(I18N.vi,{
     repairCarryProgressError:"Không thể khôi phục tiến trình chuyển tháng:\n",
     carriedForward:"Đã chuyển sang {month}",
     carryForwardLocked:"Khoản này đã chuyển sang tháng sau và dòng cũ đã được khóa.",
-    carryForwardPrompt:"Chuyển khoản này từ {from} sang {to}.\n\nLý do (có thể để trống):",
+    carryForwardPrompt:"Chuyển khoản này từ {from} sang {to}.\n\nLý do (không bắt buộc, chỉ lưu lịch sử):",
     carryForwardConfirm:"Tạo một khoản chưa thanh toán mới ở {month} và khóa dòng gốc của {from}?",
     carryForwardDuplicate:"Tháng {month} đã có khoản trùng. Hệ thống chưa thay đổi gì.",
     carryForwardDone:"Đã chuyển khoản thanh toán sang {month}.",
@@ -14197,10 +14197,18 @@ function localizeCarryForwardRemark(value){
         .trim();
 }
 
-function carryForwardRemark(payment, reason){
+function carryForwardRemark(payment){
     const existing = String(payment.remark || "").trim();
-    const note = `[[CARRY_FROM:${payment.paymentMonth}]]${reason ? " " + reason : ""}`;
-    return existing ? `${existing} · ${note}` : note;
+    // Keep the user's existing remark, not old automatic carry-month tags.
+    // The source month and optional reason remain in the structured carry
+    // fields and activity log; do not add them to the new payment's remark.
+    const canonical = canonicalizeCarryForwardRemark(existing);
+    if(!/\[\[CARRY_FROM:\d{4}-\d{2}\]\]/i.test(canonical)) return existing;
+    return canonical
+        .replace(/\[\[CARRY_FROM:\d{4}-\d{2}\]\][ \t]*/gi,"")
+        .replace(/(?:[ \t]*·[ \t]*){2,}/g," · ")
+        .replace(/^[ \t]*·[ \t]*|[ \t]*·[ \t]*$/g,"")
+        .trim();
 }
 
 const CARRY_FORWARD_PROGRESS_FIELDS = [
@@ -14349,7 +14357,7 @@ async function carryPaymentForward(paymentId){
 
             const nextPayment = buildCarryForwardPayment(latestSource,targetMonth);
             if(carryWave)nextPayment.paymentPlanWave=carryWave;
-            nextPayment.remark = carryForwardRemark(latestSource,reason);
+            nextPayment.remark = carryForwardRemark(latestSource);
                     carriedPaymentForAudit = {id:targetId,...nextPayment};
 
             transaction.set(targetRef,{
@@ -14516,7 +14524,7 @@ async function carrySelectedPaymentsForward(selectedPayments){
 
                     const nextPayment = buildCarryForwardPayment(latestSource,targetMonth);
             if(carryWave)nextPayment.paymentPlanWave=carryWave;
-                    nextPayment.remark = carryForwardRemark(latestSource,reason);
+                    nextPayment.remark = carryForwardRemark(latestSource);
                     carriedPaymentForAudit = {id:targetId,...nextPayment};
 
                     transaction.set(targetRef,{
