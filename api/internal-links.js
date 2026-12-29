@@ -41,9 +41,40 @@ function tokenUid(jwt){
 }
 async function authorize(jwt,fetcher=fetch,verifyToken=verifyFirebaseAdminToken){
  let uid;try{uid=tokenUid(jwt);await verifyToken(jwt,{project:PROJECT,uid},{fetcher});}catch(error){fail(error?.statusCode===403?403:503,'IL_AUTH_TOKEN');}
- let r;try{r=await fetcher('https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases/(default)/documents/authUsers/'+encodeURIComponent(uid),{headers:{Authorization:'Bearer '+jwt},cache:'no-store',signal:AbortSignal.timeout(8000)});}catch{fail(503,'IL_PROFILE_READ');}
- if(!r.ok)fail(r.status===401||r.status===403||r.status===404?403:503,'IL_PROFILE_READ');
- let p;try{p=(await r.json()).fields||{};}catch{fail(503,'IL_PROFILE_READ');}
+ const document='projects/'+PROJECT+'/databases/(default)/documents/authUsers/'+encodeURIComponent(uid);
+ const base='https://firestore.googleapis.com/v1/';
+ const headers={Authorization:'Bearer '+jwt};
+ const mask=['role','disabled','active'];
+ let p,r;
+ // Read only role/active/disabled, not unrelated profile balances or grants.
+ // A server-side REST transport failure may be recovered via the equivalent,
+ // rules-checked batchGet for this same UID and same Firebase ID token.
+ try{r=await fetcher(base+document+'?'+mask.map(f=>'mask.fieldPaths='+f).join('&'),{headers,signal:AbortSignal.timeout(8000)});}
+ catch(error){
+  console.warn('Internal links profile GET transport failure:',/^[A-Z0-9_]+$/.test(error?.cause?.code||'')?error.cause.code:'NETWORK');
+ }
+ if(r?.ok){
+  try{p=(await r.json()).fields||{};}catch{console.warn('Internal links profile GET invalid response');}
+ }else if(r){
+  console.warn('Internal links profile GET HTTP:',r.status);
+  if([401,403,404].includes(r.status))fail(403,'IL_PROFILE_HTTP_'+r.status);
+  if(r.status===429)fail(503,'IL_PROFILE_HTTP_429');
+  if(r.status!==400&&r.status<500)fail(503,'IL_PROFILE_HTTP_'+r.status);
+ }
+ if(!p){
+  try{
+   const response=await fetcher(base+'projects/'+PROJECT+'/databases/(default)/documents:batchGet',
+    {method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({documents:[document],mask:{fieldPaths:mask}}),signal:AbortSignal.timeout(8000)});
+   if(!response.ok){
+    console.warn('Internal links profile batchGet HTTP:',response.status);
+    fail([401,403,404].includes(response.status)?403:503,'IL_PROFILE_HTTP_'+response.status);
+   }
+   const items=await response.json();
+   if(!Array.isArray(items)||items.length!==1||items[0]?.found?.name!==document)fail(403,'IL_PROFILE_READ');
+   p=items[0].found.fields||{};
+   console.info('Internal links role verified via batchGet after GET failure');
+  }catch(error){if(error?.internalLinksCode)throw error;fail(503,'IL_PROFILE_READ');}
+ }
  const role=String(p.role?.stringValue||'').toLowerCase();
  if(!['admin','staff'].includes(role)||('disabled' in p&&p.disabled?.booleanValue!==false)||('active' in p&&p.active?.booleanValue!==true))fail(403,'IL_PROFILE_ROLE');
  return role;

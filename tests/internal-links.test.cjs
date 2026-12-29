@@ -47,3 +47,23 @@ test('role reads only after token verification; reject unauthorized, inactive, d
   await assert.rejects(authorize(jwt,async()=>({ok:true,json:async()=>({fields})}),verify),{statusCode:403,internalLinksCode:'IL_PROFILE_ROLE'});
  await assert.rejects(authorize(jwt,async()=>{throw Error('must not read')},async()=>{throw Object.assign(Error('invalid'),{statusCode:403})}),{statusCode:403,internalLinksCode:'IL_AUTH_TOKEN'});
 });
+test('profile read uses only role fields, retries transient GET through same-token batchGet',async()=>{
+ const jwt='x.'+Buffer.from(JSON.stringify({sub:'uid-1234'})).toString('base64url')+'.x';
+ let calls=0;
+ const r=await authorize(jwt,async(url,opts)=>{
+  calls++;assert.equal(opts.headers.Authorization,'Bearer '+jwt);
+  if(calls===1){assert.match(url,/authUsers\/uid-1234\?mask.fieldPaths=role/);return {ok:false,status:503};}
+  assert.match(url,/documents:batchGet$/);assert.equal(opts.method,'POST');
+  const body=JSON.parse(opts.body);assert.deepEqual(body.mask.fieldPaths,['role','disabled','active']);assert.deepEqual(body.documents,['projects/cscecmep-payment/databases/(default)/documents/authUsers/uid-1234']);
+  return {ok:true,json:async()=>[{found:{name:body.documents[0],fields:{role:{stringValue:'admin'}}}}]};
+ },async()=>{});
+ assert.equal(r,'admin');assert.equal(calls,2);
+});
+test('profile denial and quota errors never trigger fallback or authorize',async()=>{
+ const jwt='x.'+Buffer.from(JSON.stringify({sub:'uid-1234'})).toString('base64url')+'.x';
+ for(const status of [401,403,404,429]){
+  let calls=0;
+  await assert.rejects(authorize(jwt,async()=>{calls++;return {ok:false,status}},async()=>{}),{internalLinksCode:'IL_PROFILE_HTTP_'+status});
+  assert.equal(calls,1);
+ }
+});
