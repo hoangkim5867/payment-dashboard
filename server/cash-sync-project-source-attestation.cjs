@@ -170,8 +170,14 @@ function manualTransferValues(state,project,month,member){
   content=to+'向'+from+'借款';label=leg==='out'?'借出':'借入';
  }else if(type==='repayment'&&lender===to&&borrower===from){
   content=from+'归还'+to+'借款';label=leg==='out'?'还款':'收回借款';
- }else if(type==='transfer'&&!lender&&!borrower){
-  content=from+'调拨至'+to;label=leg==='out'?'内部转出':'内部转入';
+ }else if(type==='transfer'&&(
+    (lender===from&&borrower===to)||
+    ((lender==null||lender==='')&&(borrower==null||borrower==='')))){
+  // Cash Control saves repayable internal allocations with the same
+  // lender/borrower pair as loans. Older allocations may have neither.
+  // Match the Chinese Excel projection exactly, without changing signed
+  // income, source identity, or the independent per-project proof.
+  content=from+'调剂至'+to;label='内部调剂';
  }else return null;
  return parseValues([cash.actualDate,'内部调剂','',content,'',label,
   leg==='out'?-amount:amount,0,0,0,0,0,0],{foxconn:false});
