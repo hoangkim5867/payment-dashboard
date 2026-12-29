@@ -15,3 +15,15 @@ export function buildBankOnlyPaymentPatch(previous, form) {
   }
   return {bankAccount:form.bankAccount};
 }
+
+// Compare the raw visible form at open/save, not normalized legacy storage fields.
+export function buildBankOnlyFormSnapshotPatch(opened,current,storedBank){
+ if(!opened||!current||typeof opened!=="object"||typeof current!=="object")return null;
+ const keys=Object.keys(opened);
+ if(!keys.includes("bankAccount")||keys.length!==Object.keys(current).length)return null;
+ if(keys.some(k=>!Object.prototype.hasOwnProperty.call(current,k)||(k!=="bankAccount"&&!Object.is(opened[k],current[k]))))return null;
+ if(typeof opened.bankAccount!=="string"||typeof current.bankAccount!=="string")return null;
+ const bank=current.bankAccount.trim();
+ if(!bank||bank===opened.bankAccount.trim()||bank===String(storedBank??"").trim())return null;
+ return {bankAccount:bank};
+}

@@ -48,6 +48,44 @@ export function setupCashSyncPanel() {
     document.getElementById(id).addEventListener('click', reset, {capture:true});
 }
 
+// A browser may suppress window.confirm() after a long asynchronous Sheets
+// preflight. Keep the explicit Admin decision visible inside the sync modal.
+export function requestCashSyncApproval(message) {
+  const modal=document.getElementById('ccGoogleSyncPreviewModal');
+  const header=modal?.querySelector('.mhead');
+  if(!header||modal.querySelector('.cc-sync-approval'))
+    return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const panel=element('section','cc-sync-approval');
+    panel.setAttribute('role','alertdialog');
+    panel.setAttribute('aria-label','Xác nhận ghi Google Sheets');
+    const title=element('strong','','Xác nhận ghi Google Sheets');
+    const detail=element('p','',message);
+    const actions=element('div','cc-sync-approval-actions');
+    const cancel=element('button','btn','Để sau');
+    const approve=element('button','btn primary','Đồng ý ghi các dự án trên');
+    cancel.type=approve.type='button';
+    actions.append(cancel,approve);panel.append(title,detail,actions);
+    const finish=accepted=>{
+      modal.removeEventListener('click',closeListener,true);
+      document.removeEventListener('keydown',escapeListener,true);
+      panel.remove();resolve(accepted);
+    };
+    const closeListener=event=>{
+      if(event.target===modal||
+         event.target.closest('[data-close="ccGoogleSyncPreviewModal"]'))finish(false);
+    };
+    const escapeListener=event=>{if(event.key==='Escape')finish(false)};
+    cancel.addEventListener('click',()=>finish(false),{once:true});
+    approve.addEventListener('click',()=>finish(true),{once:true});
+    modal.addEventListener('click',closeListener,true);
+    document.addEventListener('keydown',escapeListener,true);
+    header.after(panel);
+    modal.querySelector('.mbox').scrollTop=0;
+    approve.focus();
+  });
+}
+
 export function markCashSyncProject(list, entries, project, message, row) {
   let item = entries.get(project);
   if (!item) {

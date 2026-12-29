@@ -23,9 +23,10 @@ const date=v=>{
  return dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d?
    [y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-'):'';
 };
+const labMoney=(code,amounts)=>{const v=amounts.slice();if(/(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(canonical(code))&&v.length>=4){v[1]+=v[3];v[3]=0;}return v;};
 const signature=values=>JSON.stringify([
  date(values[0]),...values.slice(1,6).map(canonical),
- ...values.slice(6).map(money)
+ ...labMoney(values[2],values.slice(6).map(money))
 ]);
 const mirrorPrefix=['sourceId','projectKey','month','date','company','contractNo',
  'content','ipc','type','income','subcontract','material','otherDirect',
@@ -36,7 +37,7 @@ function monthlyMirrorById(rows,project,month){
  const header=rows[0];
  const last=project==='PHU HUNG'?'balance':'importTaxVat';
  if(header?.length!==19||!mirrorPrefix.every((name,i)=>header[i]===name)||
-    header[16]!==last||header[17]!=='sourceHash'||header[18]!=='syncStatus')
+    !(header[16]===last||project==='PHU HUNG'&&header[16]==='importTaxVat')||header[17]!=='sourceHash'||header[18]!=='syncStatus')
    throw Error('GOOGLE_SYNC_INDEX_LAYOUT');
  const seen=new Set();
  for(const row of rows.slice(1)){
@@ -50,14 +51,15 @@ function monthlyMirrorById(rows,project,month){
       amounts.some(n=>!Number.isFinite(n)))
      throw Error('GOOGLE_SYNC_INDEX_INVALID');
    seen.add(id);
-   if(period===month)index.set(id,{day,amounts,status});
+   if(period===month)index.set(id,{day,amounts:labMoney(row[5],amounts),contract:canonical(row[5]),status});
  }
  return index;
 }
 function samePosting(posting,values){
  return posting.day===date(values[0])&&
    posting.amounts.length===values.length-6&&
-   posting.amounts.every((n,i)=>Math.abs(n-money(values[i+6]))<0.000001);
+   (!/(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(posting.contract)||posting.contract===canonical(values[2]))&&
+   posting.amounts.every((n,i)=>Math.abs(n-labMoney(values[2],values.slice(6).map(money))[i])<0.000001);
 }
 // A shared contract/IPC, date and posting can identify rows worth reviewing
 // even if the company, description or type labels differ.
@@ -82,7 +84,25 @@ export function parseLedgerLink(link){
  if(!Number.isSafeInteger(number)||number<0)throw Error('GOOGLE_GID_INVALID');
  return Object.freeze({spreadsheetId:id,gid:number});
 }
-export function compareHistoryToExport({project,month,records,history,mirror=[],audit,excelOnly=false}){
+// The owner previously confirmed S19-3 starts at zero. A blank archive is
+// not itself evidence: require the actual initialized main ledger and an
+// empty technical index, with exact headers and numeric zero totals.
+function verifiedEmptyS19(project,history,main,mirror){
+ const blank=v=>v===undefined||v===null||v==='';
+ const noContent=row=>Array.isArray(row)&&row.every(blank);
+ const exact=(row,expected)=>Array.isArray(row)&&expected.every((v,i)=>blank(v)?blank(row[i]):row[i]===v)&&row.slice(expected.length).every(blank);
+ if(project!=='S19-3'||!history.every(noContent)||!Array.isArray(main)||
+    !Array.isArray(mirror)||mirror.length<1||main.length<5)return false;
+ return exact(main[0],['S19-3项目现金流明细表'])&&
+   typeof main[1]?.[0]==='string'&&/^期间：20\d{2}-(?:0[1-9]|1[0-2]) ~ 20\d{2}-(?:0[1-9]|1[0-2])$/.test(main[1][0])&&main[1].slice(1).every(blank)&&
+   exact(main[2],['日期','公司名称','合同编号','合同内容','IPC','类型','收入','支出','','','','','','余额'])&&
+   exact(main[3],['','','','','','','','分包款','材料款','其他直接费用','间接费','财务费用','其他应付款'])&&
+   exact(main[4],['合计','','','','','',0,0,0,0,0,0,0,0])&&
+   main.slice(5).every(noContent)&&
+   exact(mirror[0],[...mirrorPrefix,'importTaxVat','sourceHash','syncStatus'])&&
+   mirror.slice(1).every(noContent);
+}
+export function compareHistoryToExport({project,month,records,history,mirror=[],audit,excelOnly=false,initializedMain=null}){
  if(!validMonth(month)||!project||!Array.isArray(records)||
    records.length>10000||!Array.isArray(history)||history.length>20000||
    typeof audit!=='function')throw Error('INVALID_READONLY_COMPARISON');
@@ -287,7 +307,9 @@ export function compareHistoryToExport({project,month,records,history,mirror=[],
  const historicalAudit=audit(history,{project,probeBalanceIndex:project==='FOXCONN'?14:undefined});
  if(!historicalAudit||typeof historicalAudit.status!=='string')
    throw Error('HISTORY_AUDIT_UNAVAILABLE');
- const financialReview=!['internally-consistent','review-date-order'].includes(historicalAudit.status)||
+ const emptyInitialized=historicalAudit.status==='new-project-no-transactions'&&
+   historicalAudit.transactionRows===0&&verifiedEmptyS19(project,history,initializedMain,mirror);
+ const financialReview=(!emptyInitialized&&!['internally-consistent','review-date-order'].includes(historicalAudit.status))||
    historicalAudit.financialIssues>0||historicalAudit.missingBalance>0||
    historicalAudit.balanceColumnUnconfirmed===true||
    historicalAudit.layoutErrors>0;
@@ -312,7 +334,7 @@ export function compareHistoryToExport({project,month,records,history,mirror=[],
    historyUnmatched,duplicateHistory,duplicateSource,invalidHistoryRows,invalidSource,
    likelyLabelDifferences,financialReview,dateReview,reviewCategory,
    reviewRows:Object.freeze(reviewRows),detailsTruncated,
-   historyStatus:historicalAudit.status,closingBalance:historicalAudit.closingBalance,
+   historyStatus:historicalAudit.status,emptyInitialized,closingBalance:emptyInitialized?0:historicalAudit.closingBalance,
    nonMonotonicDates:historicalAudit.nonMonotonicDates,
    result:financialReview||reviewCount?'REVIEW_REQUIRED':
      newerCandidates||backfillCandidates?'NEWER_THAN_HISTORY_CANDIDATE':
@@ -411,12 +433,24 @@ export async function scanMonthlyGoogleReadOnly({
      const quoted="'"+selected.title.replace(/'/g,"''")+"'";
      const raw=await get('/values/'+encodeURIComponent(quoted+'!A1:O20000')+
        '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
-     const mirror=group.excelOnly!==true&&mirrorTab&&(archive||visibleLegacy)?
+     let mirror=group.excelOnly!==true&&mirrorTab&&(archive||visibleLegacy)?
        await get('/values/'+encodeURIComponent("'DATA_CASHCONTROL'!A1:S20000")+
          '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER'):null;
+     let initializedMain=null;
+     if(group.project==='S19-3'&&archive&&
+        (raw.values||[]).every(row=>Array.isArray(row)&&row.every(v=>v===null||v===undefined||v===''))){
+       const main=tabs.find(t=>t?.title==='S19-3'&&t.hidden!==true);
+       if(main&&main.gridProperties?.rowCount<=20000){
+         const visible=await get('/values/'+encodeURIComponent("'S19-3'!A1:R20000")+
+           '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
+         initializedMain=visible.values||[];
+         if(!mirror)mirror=await get('/values/'+encodeURIComponent("'DATA_CASHCONTROL'!A1:S20000")+
+           '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
+       }
+     }
      const compared=compareHistoryToExport({
        project:group.project,month,records:group.records,history:raw.values||[],
-       mirror:mirror?.values||[],audit,excelOnly:group.excelOnly===true
+       mirror:mirror?.values||[],audit,excelOnly:group.excelOnly===true,initializedMain
      });
      results.push({...compared,googleReads:reads});
    }catch(err){

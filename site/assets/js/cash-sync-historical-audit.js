@@ -331,6 +331,7 @@
       if(!date||date<'2026-10-01')continue;
       months.add(date.slice(0,7));historicalScope++;
       const values=row.slice(6,13).map(x=>amount(x,true));
+      if(/(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(normalize(row[2]))&&values.length===7){values[1]+=values[3];values[3]=0;}
       if(values.length!==7||values.some(x=>!Number.isFinite(x))){invalidHistory++;continue}
       const id=token(date,values);
       add(counts,id);
@@ -342,6 +343,7 @@
       sourceScope++;
       const fields=['income','subcontract','material','otherDirect','indirect','financial','otherPayable'];
       const values=fields.map(x=>amount(row[x],true));
+      if(/(?:^|[^A-Z0-9])LAB(?:[^A-Z0-9]|$)/i.test(normalize(row.contractNo))){values[1]+=values[3];values[3]=0;}
       if(values.some(x=>!Number.isFinite(x))){invalidSource++;continue}
       const id=token(date,values);
       add(sourceCounts,id);

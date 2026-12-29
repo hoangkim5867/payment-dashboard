@@ -231,3 +231,71 @@ test('a canonical manual transfer binds the dated and signed amount to each exac
  assert.equal(run('CN8-2','out','借出',1300).verified,false);
  assert.equal(run('H14-3','in','借入',1300,{...cash,borrower:'OTHER'}).verified,false);
 });
+
+// Exercise the real browser Excel label functions so a wording change cannot
+// silently break the independently derived server proof again.
+test('internal allocations match the current Cash Control export on either project independently',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ const html=fs.readFileSync(path.join(__dirname,'../site/cash-control.html'),'utf8');
+ const start=html.indexOf('function excelInternalCounterpartyLabel(');
+ const end=html.indexOf('function excelLedgerDescription(',start);
+ assert.ok(start>=0&&end>start);
+ const ui=vm.runInNewContext(html.slice(start,end)+
+  '\n({excelInternalCounterpartyLabel,excelTransferTypeLabel,excelTransferContent})',
+  {cashLang:'zh',normProject:x=>String(x||'').trim()});
+ const date='2026-12-22',amount=164000000,from='PHU HUNG',to='中健厂房';
+ const cashId='manual_transfer_123456789';
+ const base={id:cashId,kind:'transfer',source:'manual',direction:'transfer',
+  status:'paid',actualDate:date,amount,actualAmount:amount,
+  transferType:'transfer',fromProject:from,toProject:to,lender:from,borrower:to};
+ const record=(entry,project,leg)=>{
+  const member='transfer:'+cashId+':'+leg;
+  const values=[date,ui.excelInternalCounterpartyLabel('zh'),'',
+   ui.excelTransferContent(entry,'zh'),'',ui.excelTransferTypeLabel(entry,'zh',project),
+   leg==='out'?-amount:amount,0,0,0,0,0,0];
+  if(project==='FOXCONN')values.push(0);
+  return {id:project+':'+member,project,month:'2026-12',sourceClass:'TRANSFER',
+   members:[member],values,hash:sha(parseValues(values,{foxconn:project==='FOXCONN'}))};
+ };
+ const run=(r,entries=[base],records=[r])=>attestMonth({project:r.project,
+  month:r.month,revision:341,records,payments:[],...archives(),appendOnly:true,
+  cashDocument:doc({...cloud(),manualRecords:entries})});
+ for(const entry of [base,{...base,lender:'',borrower:''}]){
+  const out=record(entry,from,'out'),incoming=record(entry,to,'in');
+  assert.equal(out.values[3],from+'调剂至'+to);
+  assert.equal(out.values[5],'内部调剂');
+  assert.equal(incoming.values[5],'内部调剂');
+  assert.equal(out.values[6]+incoming.values[6],0);
+  for(const r of [out,incoming]){
+   const result=run(r,[entry]);
+   assert.equal(result.verified,true,JSON.stringify(result.blockers));
+   assert.equal(result.canWrite,false);
+   assert.equal(result.googleWrites,0);
+  }
+ }
+ const out=record(base,from,'out');
+ for(const entry of [{...base,lender:to,borrower:from},
+  {...base,borrower:''},{...base,actualAmount:amount+1},
+  {...base,amount:amount+1},{...base,status:'planned'},
+  {...base,actualDate:'2026-12-23'},{...base,fromProject:'OTHER'}]){
+  assert.equal(run(out,[entry]).verified,false);
+ }
+ for(const [column,value] of [[0,'2026-12-23'],[3,'OTHER调剂至'+to],
+   [5,'借出'],[6,amount],[6,-amount+1],[10,1]]){
+  const values=out.values.slice();values[column]=value;
+  assert.equal(run({...out,values,hash:sha(parseValues(values))}).verified,false);
+ }
+ assert.equal(run(out,[base,base]).verified,false);
+ assert.equal(run(out,[base],[out,out]).verified,false);
+ assert.equal(run({...out,id:from+':fake'}).verified,false);
+ assert.equal(run(record(base,to,'out')).verified,false);
+ // Ordinary loans/repayments still match both directions and FOXCONN's
+ // fourteen-column layout, even when the other project is not selected.
+ for(const entry of [{...base,transferType:'loan',toProject:'FOXCONN',borrower:'FOXCONN'},
+  {...base,transferType:'repayment',toProject:'FOXCONN',lender:'FOXCONN',borrower:from}]){
+  for(const [project,leg] of [[from,'out'],['FOXCONN','in']]){
+   const r=record(entry,project,leg);
+   assert.equal(run(r,[entry]).verified,true);
+  }
+ }
+});

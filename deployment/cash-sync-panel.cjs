@@ -37,6 +37,10 @@ const stylesheet = `
 .cc-sync .cc-sync-filters select {max-width:100%;padding:5px 7px;border:1px solid #ccd8e4;border-radius:6px;background:#fff}
 .cc-sync .cc-sync-table {overflow:auto;margin-top:7px}
 .cc-sync .cc-sync-table table {min-width:540px;width:100%}
+.cc-sync .cc-sync-approval {border:2px solid #bd8745;border-radius:10px;background:#fff8e9;padding:15px;margin:0 0 14px;box-shadow:0 6px 20px #573b1726}
+.cc-sync .cc-sync-approval strong {display:block;font-size:17px;color:#63380e}
+.cc-sync .cc-sync-approval p {white-space:pre-wrap;max-height:230px;overflow:auto;margin:9px 0 12px;font-size:13px;line-height:1.55;color:#263648}
+.cc-sync .cc-sync-approval-actions {display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}
 .cc-sync .cc-sync-row[hidden],.cc-sync [hidden] {display:none!important}
 @media(max-width:560px){
  .cc-sync .cc-sync-row {grid-template-columns:minmax(0,1fr) auto}
@@ -63,29 +67,13 @@ function buildCashSyncPanel(html) {
   // The shared Admin runner must carry the canonical ID members and source
   // revision for server-side attestation (not just the Excel projection).
   // Build-site already inserts member IDs and revision before this panel transform.
-  // A single explicit approval lists each already-posted transaction's OLD
-  // and NEW money/date. Never let a generic 'sync' confirmation change money.
-  // Replace the complete confirmation callback, after legacy build-site
-  // transforms, rather than matching an old prompt that may have changed.
+  // Keep the shared source callback; do not override it with a second
+  // production-only approval message that could omit business details.
   const approvalStart=html.indexOf('        confirmBatch:async review=>{');
   const approvalEnd=html.indexOf('        onProject:row=>{',approvalStart);
-  if(approvalStart<0||approvalEnd<0)throw Error('Missing Admin batch approval callback');
-  html=html.slice(0,approvalStart)+`        confirmBatch:async review=>{
-          requireFresh();
-          const types=['Thu','Thầu phụ','Vật tư','Chi phí trực tiếp','Gián tiếp','Tài chính','Phải trả khác','Thuế NK/VAT'];
-          const money=n=>Number(n).toLocaleString('vi-VN',{maximumFractionDigits:6})+' đ';
-          const changes=(review.corrections||[]).map(c=>{
-            const diffs=types.flatMap((type,i)=>c.before.amounts[i]===c.after.amounts[i]?[]:
-              [type+': '+money(c.before.amounts[i])+' → '+money(c.after.amounts[i])]);
-            return c.project+' · '+c.id.slice(0,90)+'\\n'+
-              'Ngày: '+c.before.date+' → '+c.after.date+'\\n'+diffs.join(' · ');
-          });
-          return confirm('Đồng bộ '+review.readyProjects.length+' dự án tháng '+month+'\\n'+
-            (changes.length?'ĐIỀU CHỈNH '+changes.length+' GIAO DỊCH (số cũ → mới):\\n'+
-              changes.join('\\n\\n')+'\\n\\n':'')+
-            'Chỉ cập nhật dòng hệ thống và số dư chạy; giữ nguyên sổ gốc. Đồng ý?');
-        },
-`+html.slice(approvalEnd);
+  if(approvalStart<0||approvalEnd<0||
+     !html.slice(approvalStart,approvalEnd).includes('confirm(formatMonthlySyncApproval({month,review,targets}))'))
+    throw Error('Missing shared Admin batch approval callback');
   swap('↗ Google Sheets · Cập nhật</button>', '↗ Đồng bộ Google Sheets · CHÍNH THỨC</button>');
   swap('<div><h3>Đồng bộ Google Sheets</h3>',
     '<div><h3>Đồng bộ Google Sheets · CHÍNH THỨC</h3><p style="margin:4px 0 0;font-size:12px;color:#506174">Dùng chung cho các dự án; đối chiếu và duyệt trước khi ghi. Không dùng màn hình TEST PHU HUNG.</p>');
@@ -136,7 +124,9 @@ function buildCashSyncPanel(html) {
     '<button type="button" class="btn" aria-label="Đóng bảng đồng bộ" data-close="ccGoogleSyncPreviewModal">✕</button>');
 
   const integration = 'import {buildOneSheetXlsx} from "./assets/js/cash-sync-report-export.mjs";';
-  swap(integration, integration+'\nimport {setupCashSyncPanel,renderCashSyncSummary,markCashSyncProject,renderCashSyncAudit} from "./assets/js/cash-sync-panel.mjs";');
+  swap(integration, integration+'\nimport {setupCashSyncPanel,renderCashSyncSummary,markCashSyncProject,renderCashSyncAudit,requestCashSyncApproval} from "./assets/js/cash-sync-panel.mjs";');
+  swap('return confirm(formatMonthlySyncApproval({month,review,targets}));',
+    'return await requestCashSyncApproval(formatMonthlySyncApproval({month,review,targets}));');
   swap(`    const range="'"+project.replace(/'/g,"''")+"'!A1:O20000";`,
     `    const metaResponse=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+
       encodeURIComponent(fileId)+'?fields=spreadsheetId,sheets(properties(sheetId,title,hidden))',

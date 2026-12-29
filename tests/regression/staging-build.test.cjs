@@ -25,6 +25,11 @@ test('production Cash Control inline scripts remain parseable after PHU HUNG lin
  assert.match(panel,/class="cc-sync-actions"[\s\S]*Đồng bộ sang Google[\s\S]*Chỉ đối chiếu[\s\S]*id="ccSyncBatchResults"/);
  assert.match(panel,/id="ccSyncSecondaryTools" hidden[\s\S]*Quản lý link dự án[\s\S]*Tải báo cáo Excel[\s\S]*Công cụ kỹ thuật/);
  assert.doesNotMatch(panel,/Chưa bật ghi đồng bộ chung/);
+ assert.match(html,/requestCashSyncApproval\(formatMonthlySyncApproval\(\{month,review,targets\}\)\)/);
+ assert.match(html,/verifiedEmptyGoogleOpening\?\.\[project\]\?\?null/);
+ assert.match(html,/sourceClass:row\.sourceClass,members:row\.members/);
+ assert.match(html,/targets\.push\(\{project,month,revision,source/);
+ assert.doesNotMatch(html,/return confirm\(formatMonthlySyncApproval/);
  assert.ok(fs.existsSync(path.join(out,'assets/js/cash-sync-panel.mjs')));
 });
 test('production refuses indexed V1 even when all environment approvals are present',()=>{

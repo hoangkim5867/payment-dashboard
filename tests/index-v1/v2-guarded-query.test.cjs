@@ -22,7 +22,7 @@ function runPreview(code,{ready,documents}){
    paymentsRef:{},
    where:(field,operator,values)=>({field,operator,values}),
    query:(ref,clause)=>clause,
-   getDocs:async({field,operator,values})=>{
+   getDocsFromServer:async({field,operator,values})=>{
      assert.equal(field,'contractDigitsV2');assert.equal(operator,'in');
      queries++;const list=documents.filter(row=>values.includes(row.contractDigitsV2));
      return {forEach(fn){for(const item of list)fn({id:item.id,data:()=>item});}};

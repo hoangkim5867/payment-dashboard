@@ -1,8 +1,8 @@
 /* Index Christmas card ornaments – visual-only, zero Firebase or navigation changes. */
 (() => {
   'use strict';
+  if (window.cscecIndexSeason && window.cscecIndexSeason !== 'noel') return;
   const cards=[...document.querySelectorAll('.workspace .grid > .card')];
-  if(cards.length!==7) return;
   const common=(body)=>'<svg xmlns="http://www.w3.org/2000/svg" class="noel-card-art" viewBox="0 0 240 205" fill="none" aria-hidden="true" focusable="false"><defs><radialGradient id="warm" cx=".5" cy=".5" r=".5"><stop stop-color="#FFF9D6"/><stop offset="1" stop-color="#FFCA6E"/></radialGradient><linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#41845F"/><stop offset="1" stop-color="#174A36"/></linearGradient><linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#EA5541"/><stop offset="1" stop-color="#B41D26"/></linearGradient></defs>'+body+'</svg>';
   const pine='<path d="M118 30 84 83h18L68 123h24l-40 46h136l-40-46h25l-34-40h18Z" fill="url(#green)" stroke="#8EB99E" stroke-width="2"/><path d="M118 32 96 69l22-9 20 9-20-37ZM91 87l27 13 27-13M77 129l39 15 45-15" stroke="#EEF8EB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M117 167v23" stroke="#7A4E37" stroke-width="12"/>';
   const stars=(coords)=>coords.map(([x,y,r])=>'<path d="M'+x+' '+(y-r)+'v'+(r*2)+'M'+(x-r)+' '+y+'h'+(r*2)+'" stroke="#F8D38E" stroke-width="2" stroke-linecap="round"/>').join('');
@@ -13,11 +13,31 @@
   const globe=common('<ellipse cx="128" cy="182" rx="104" ry="15" fill="#E7E8DF"/><circle cx="126" cy="88" r="75" fill="#DCEDEA" fill-opacity=".44" stroke="#C5DDD8" stroke-width="6"/><circle cx="126" cy="88" r="64" fill="#E2F0E9" opacity=".37"/><path d="M72 133q55-17 109 1" stroke="#F9FBF5" stroke-width="12" stroke-linecap="round"/><path d="m126 50-34 55h18l-26 32h84l-24-32h18Z" fill="url(#green)" stroke="#C0DCC8" stroke-width="3"/><path d="M127 47v-6m-18 33 18-9 18 9m-30 37h26" stroke="#F8F7EE" stroke-width="5" stroke-linecap="round"/><rect x="82" y="154" width="90" height="36" rx="7" fill="#C83D3D"/><rect x="90" y="164" width="74" height="8" rx="4" fill="#F8D797"/><path d="M94 189h65" stroke="#9A292D" stroke-width="5"/>'+[[66,45],[187,62],[93,103],[158,98],[135,29],[190,131]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3.5" fill="#FFF"/>').join(''));
   const candy=common('<path d="M88 180 144 67q23-37 48-15 19 17 6 38" stroke="#BD3540" stroke-width="28" stroke-linecap="round"/><path d="M88 180 144 67q23-37 48-15 19 17 6 38" stroke="#FCF7E8" stroke-width="26" stroke-dasharray="19 18" stroke-linecap="butt"/><path d="M129 186 85 82q-22-37 2-49 31-16 42 17" stroke="#BC3743" stroke-width="25" stroke-linecap="round"/><path d="M129 186 85 82q-22-37 2-49 31-16 42 17" stroke="#FCF6E7" stroke-width="23" stroke-dasharray="17 17"/><path d="M114 150q-23-25-40-6-8 22 40 21 45 4 42-18-20-20-42 18" fill="#C82D38" stroke="#F7D8AF" stroke-width="3"/>'+stars([[38,66,6],[207,145,7]]));
   const stocking=common('<path d="M104 33h70v88q3 18-17 29l-38 27q-26 18-52 0-23-16-10-38 8-13 25-10l22-12Z" fill="url(#red)" stroke="#EFA38A" stroke-width="4"/><rect x="98" y="25" width="83" height="35" rx="12" fill="#FFF8EE" stroke="#E7D7C3" stroke-width="3"/><path d="M79 140q19 4 21 21M119 72l8 9 12-8 12 8m-19-5v27" stroke="#F7D5B1" stroke-width="6" stroke-linecap="round"/><path d="M106 25q-2-22 21-18" stroke="#E9BE91" stroke-width="5"/><path d="M40 155 25 173M190 60l22-16" stroke="#6B926F" stroke-width="7" stroke-linecap="round"/>'+stars([[38,43,6],[205,110,7]]));
-  [tree,wreath,candy,ginger,globe,gift,stocking].forEach((markup,i)=>{
+  // Resolve by stable function identity, never by total card count or order.
+  // Preserve each original card's artwork and primary CSS variant.
+  const bells=common('<ellipse cx="130" cy="183" rx="97" ry="12" fill="#E9E8DF"/><g transform="rotate(18 155 105)"><path d="M121 145q12-10 12-42V88q0-28 23-28t23 28v15q0 32 12 42Z" fill="#E3B65F" stroke="#B88A44" stroke-width="3"/><path d="M141 85q0-13 12-17" stroke="#FFF0BC" stroke-width="5" stroke-linecap="round"/><path d="M120 145h72" stroke="#A87B38" stroke-width="6" stroke-linecap="round"/><circle cx="156" cy="150" r="8" fill="#BF873B"/></g><g transform="rotate(-23 93 108)"><path d="M56 145q13-10 13-42V86q0-28 24-28t24 28v17q0 32 13 42Z" fill="#F1D28C" stroke="#C49A52" stroke-width="3"/><path d="M77 82q0-12 12-17" stroke="#FFF9DF" stroke-width="5" stroke-linecap="round"/><path d="M56 145h74" stroke="#B68B43" stroke-width="6" stroke-linecap="round"/><circle cx="93" cy="151" r="8" fill="#B68B43"/></g><path d="M122 51q-41-35-53-11-11 26 53 20 63 6 52-20-12-24-52 11" fill="url(#red)" stroke="#F3B8A5" stroke-width="3"/><path d="m119 60-18 29 4-28m22-1 18 28-1-28" fill="#C8373D"/><path d="M122 37q-9-16-28-16M126 37q12-17 31-16" stroke="#34764F" stroke-width="8" stroke-linecap="round"/>'+stars([[35,65,6],[205,48,7],[211,152,5]]));
+  const artwork=[
+    ['paymentManagement',tree,0],
+    ['projectDocuments',wreath,1],
+    ['paymentArchive',candy,2],
+    ['planReview',ginger,3],
+    ['cashControl',globe,4],
+    ['contractMaster',gift,5],
+    ['internalLinks',stocking,6],
+    ['cashDirectory',bells,7]
+  ];
+  const byFunction=new Map(artwork.map(([key,markup,variant])=>[key,{markup,variant}]));
+  cards.forEach(card=>{
+    const key=card.querySelector('h2[data-i18n]')?.getAttribute('data-i18n');
+    const art=byFunction.get(key);
+    if(!art||card.querySelector('.noel-illustration'))return;
     const holder=document.createElement('span');
-    holder.className='noel-illustration noel-illustration-'+i;
+    holder.className='noel-illustration noel-illustration-'+art.variant;
     holder.setAttribute('aria-hidden','true');
-    holder.innerHTML=markup;
-    cards[i].appendChild(holder);
+    // SVG gradient IDs must be unique across cards.
+    const suffix='-noel-'+key;
+    holder.innerHTML=art.markup.replace(/id="(warm|green|red)"/g,(_,id)=>'id="'+id+suffix+'"')
+      .replace(/url\(#(warm|green|red)\)/g,(_,id)=>'url(#'+id+suffix+')');
+    card.appendChild(holder);
   });
 })();
