@@ -45,36 +45,19 @@ async function authorize(jwt,fetcher=fetch,verifyToken=verifyFirebaseAdminToken)
  const base='https://firestore.googleapis.com/v1/';
  const headers={Authorization:'Bearer '+jwt};
  const mask=['role','disabled','active'];
- let p,r;
- // Read only role/active/disabled, not unrelated profile balances or grants.
- // A server-side REST transport failure may be recovered via the equivalent,
- // rules-checked batchGet for this same UID and same Firebase ID token.
+ let r;
+ // One profile read, only fields needed for authorization. Never retry
+ // exhausted quotas or bypass Firestore authorization.
  try{r=await fetcher(base+document+'?'+mask.map(f=>'mask.fieldPaths='+f).join('&'),{headers,signal:AbortSignal.timeout(8000)});}
- catch(error){
-  console.warn('Internal links profile GET transport failure:',/^[A-Z0-9_]+$/.test(error?.cause?.code||'')?error.cause.code:'NETWORK');
+ catch{fail(503,'IL_PROFILE_READ');}
+ if(!r?.ok){
+  const status=r?.status;
+  console.warn('Internal links profile GET HTTP:',status);
+  if(status===429)fail(429,'IL_PROFILE_HTTP_429');
+  if([401,403,404].includes(status))fail(403,'IL_PROFILE_HTTP_'+status);
+  fail(503,Number.isInteger(status)?'IL_PROFILE_HTTP_'+status:'IL_PROFILE_READ');
  }
- if(r?.ok){
-  try{p=(await r.json()).fields||{};}catch{console.warn('Internal links profile GET invalid response');}
- }else if(r){
-  console.warn('Internal links profile GET HTTP:',r.status);
-  if([401,403,404].includes(r.status))fail(403,'IL_PROFILE_HTTP_'+r.status);
-  if(r.status===429)fail(503,'IL_PROFILE_HTTP_429');
-  if(r.status!==400&&r.status<500)fail(503,'IL_PROFILE_HTTP_'+r.status);
- }
- if(!p){
-  try{
-   const response=await fetcher(base+'projects/'+PROJECT+'/databases/(default)/documents:batchGet',
-    {method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({documents:[document],mask:{fieldPaths:mask}}),signal:AbortSignal.timeout(8000)});
-   if(!response.ok){
-    console.warn('Internal links profile batchGet HTTP:',response.status);
-    fail([401,403,404].includes(response.status)?403:503,'IL_PROFILE_HTTP_'+response.status);
-   }
-   const items=await response.json();
-   if(!Array.isArray(items)||items.length!==1||items[0]?.found?.name!==document)fail(403,'IL_PROFILE_READ');
-   p=items[0].found.fields||{};
-   console.info('Internal links role verified via batchGet after GET failure');
-  }catch(error){if(error?.internalLinksCode)throw error;fail(503,'IL_PROFILE_READ');}
- }
+ let p;try{p=(await r.json()).fields||{};}catch{fail(503,'IL_PROFILE_READ');}
  const role=String(p.role?.stringValue||'').toLowerCase();
  if(!['admin','staff'].includes(role)||('disabled' in p&&p.disabled?.booleanValue!==false)||('active' in p&&p.active?.booleanValue!==true))fail(403,'IL_PROFILE_ROLE');
  return role;
@@ -126,10 +109,11 @@ async function handler(req,res){
   let blob;try{blob=await import('@vercel/blob');}catch{fail(503,'IL_STORAGE_SDK');}
   const result=await handleDirectory({body,jwt:String(req.headers['x-firebase-id-token']||''),blob});
   return res.status(200).json(result);
- }catch(error){const status=[400,403,409,503].includes(error?.statusCode)?error.statusCode:503;
+ }catch(error){const status=[400,403,409,429,503].includes(error?.statusCode)?error.statusCode:503;
   const code=error?.internalLinksCode||('IL_'+(status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE'));
-  if(status===503)console.warn('Internal links request failed:',code);
-  return res.status(status).json({error:status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE',code});}
+  if(status===429)res.setHeader('Retry-After','300');
+  if(status===503||status===429)console.warn('Internal links request failed:',code);
+  return res.status(status).json({error:status===429?'QUOTA':status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE',code});}
 }
 module.exports=handler;
 module.exports.cleanLinks=cleanLinks;

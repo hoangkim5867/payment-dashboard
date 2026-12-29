@@ -430,9 +430,9 @@
     };
     Object.keys(ledgerLabels).forEach(lang=>Object.assign(I18N[lang],ledgerLabels[lang],ledgerServerLabels[lang],ledgerGridLabels[lang]));
     const internalLinkLabels={
-      vi:{linksManage:"Quản lý liên kết",linksAdd:"+ Thêm liên kết",linksSave:"Lưu",linksProject:"Tên dự án",linksUrl:"URL Google Sheets",linksRemove:"Xóa",linksLoading:"Đang tải liên kết…",linksEmpty:"Chưa có liên kết.",linksError:"Không tải được danh sách. Đóng và mở lại để thử.",linksSaving:"Đang lưu…",linksSaved:"Đã lưu danh sách dùng chung.",linksInvalid:"Tên dự án không được trùng hoặc bỏ trống; URL phải là Google Sheets hợp lệ.",linksConflict:"Danh sách vừa được sửa ở máy khác. Hủy và mở lại để tải bản mới.",linksSaveError:"Chưa lưu được. Dữ liệu cũ vẫn được giữ; thử lại.",linksRemoveConfirm:"Xóa liên kết này khỏi danh sách? Không xóa file Google Sheets."},
-      zh:{linksManage:"管理链接",linksAdd:"+ 添加链接",linksSave:"保存",linksProject:"项目名称",linksUrl:"Google Sheets 链接",linksRemove:"删除",linksLoading:"正在加载链接…",linksEmpty:"暂无链接。",linksError:"无法加载，请关闭后重试。",linksSaving:"正在保存…",linksSaved:"共享目录已保存。",linksInvalid:"项目名称不能为空或重复，且必须使用有效 Google Sheets 链接。",linksConflict:"其他设备已修改目录，请取消并重新打开。",linksSaveError:"保存失败，原目录不变，请重试。",linksRemoveConfirm:"从目录删除此链接？不会删除 Google Sheets 文件。"},
-      en:{linksManage:"Manage links",linksAdd:"+ Add link",linksSave:"Save",linksProject:"Project name",linksUrl:"Google Sheets URL",linksRemove:"Remove",linksLoading:"Loading links…",linksEmpty:"No links yet.",linksError:"Could not load links. Close and reopen to retry.",linksSaving:"Saving…",linksSaved:"Shared directory saved.",linksInvalid:"Use unique nonempty project names and valid Google Sheets URLs.",linksConflict:"The list changed on another device. Cancel and reopen to reload.",linksSaveError:"Save failed. The previous list is unchanged; please retry.",linksRemoveConfirm:"Remove this link from the directory? The Google Sheets file will not be deleted."}
+      vi:{linksManage:"Quản lý liên kết",linksAdd:"+ Thêm liên kết",linksSave:"Lưu",linksProject:"Tên dự án",linksUrl:"URL Google Sheets",linksRemove:"Xóa",linksLoading:"Đang tải liên kết…",linksEmpty:"Chưa có liên kết.",linksError:"Không tải được danh sách. Đóng và mở lại để thử.",linksQuota:"Firebase đang giới hạn lượt đọc hoặc đã hết hạn mức. Danh sách vẫn được giữ. Vui lòng thử lại sau khi dịch vụ hoạt động lại (không cần bấm liên tục).",linksQuotaSave:"Firebase đang giới hạn lượt đọc. Chưa lưu thay đổi; các liên kết cũ vẫn được giữ.",linksSaving:"Đang lưu…",linksSaved:"Đã lưu danh sách dùng chung.",linksInvalid:"Tên dự án không được trùng hoặc bỏ trống; URL phải là Google Sheets hợp lệ.",linksConflict:"Danh sách vừa được sửa ở máy khác. Hủy và mở lại để tải bản mới.",linksSaveError:"Chưa lưu được. Dữ liệu cũ vẫn được giữ; thử lại.",linksRemoveConfirm:"Xóa liên kết này khỏi danh sách? Không xóa file Google Sheets."},
+      zh:{linksManage:"管理链接",linksAdd:"+ 添加链接",linksSave:"保存",linksProject:"项目名称",linksUrl:"Google Sheets 链接",linksRemove:"删除",linksLoading:"正在加载链接…",linksEmpty:"暂无链接。",linksError:"无法加载，请关闭后重试。",linksQuota:"Firebase 读取次数受限或额度已用尽。原目录保留，请在服务恢复后重试，无需反复点击。",linksQuotaSave:"Firebase 读取次数受限，修改尚未保存，原目录保留。",linksSaving:"正在保存…",linksSaved:"共享目录已保存。",linksInvalid:"项目名称不能为空或重复，且必须使用有效 Google Sheets 链接。",linksConflict:"其他设备已修改目录，请取消并重新打开。",linksSaveError:"保存失败，原目录不变，请重试。",linksRemoveConfirm:"从目录删除此链接？不会删除 Google Sheets 文件。"},
+      en:{linksManage:"Manage links",linksAdd:"+ Add link",linksSave:"Save",linksProject:"Project name",linksUrl:"Google Sheets URL",linksRemove:"Remove",linksLoading:"Loading links…",linksEmpty:"No links yet.",linksError:"Could not load links. Close and reopen to retry.",linksQuota:"Firebase read limit reached. Existing links are preserved. Please try after service resumes; repeated clicks will not help.",linksQuotaSave:"Firebase read limit reached. Changes were not saved; the previous directory is preserved.",linksSaving:"Saving…",linksSaved:"Shared directory saved.",linksInvalid:"Use unique nonempty project names and valid Google Sheets URLs.",linksConflict:"The list changed on another device. Cancel and reopen to reload.",linksSaveError:"Save failed. The previous list is unchanged; please retry.",linksRemoveConfirm:"Remove this link from the directory? The Google Sheets file will not be deleted."}
     };
     Object.keys(internalLinkLabels).forEach(lang=>Object.assign(I18N[lang],internalLinkLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
@@ -503,10 +503,23 @@
       ++ilGeneration;ilLoaded=false;ilAllowed=false;ilRows=[];ilVersion=null;ilDraftRows=[];ilBusy=false;
       ilEditor.hidden=true;ilList.hidden=false;ilList.replaceChildren();ilDraft.replaceChildren();ilSetMessage("");ilButtons();
     }
+    // Store only a retry timestamp per account, not links or role. No additional Firebase reads.
+    const ilQuotaKey=user=>"cscec_internal_links_retry_v1_"+user.uid;
+    let ilQuotaMemory={uid:"",until:0};
+    function ilQuotaUntil(user){
+      let stored=0;try{stored=Number(sessionStorage.getItem(ilQuotaKey(user)))||0;}catch{}
+      return Math.max(stored,ilQuotaMemory.uid===user.uid?ilQuotaMemory.until:0);
+    }
+    function ilPauseQuota(user,retryAfter){
+      const seconds=Math.max(300,Math.min(3600,Number(retryAfter)||300));
+      const until=Date.now()+seconds*1000;
+      ilQuotaMemory={uid:user.uid,until};try{sessionStorage.setItem(ilQuotaKey(user),String(until));}catch{}
+    }
     async function ilRequest(user,body){
+      if(Date.now()<ilQuotaUntil(user))throw Object.assign(Error("Internal links quota cooldown"),{status:429,code:"IL_PROFILE_HTTP_429"});
       const token=await user.getIdToken();
       const res=await fetch("/api/internal-links",{method:"POST",headers:{"Content-Type":"application/json","x-firebase-id-token":token},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(20000)});
-      const data=await res.json().catch(()=>null);if(!res.ok)throw Object.assign(Error("Internal links request failed"),{status:res.status,code:/^IL_[A-Z_0-9]+$/.test(data?.code||"")?data.code:"IL_HTTP_"+res.status});
+      const data=await res.json().catch(()=>null);if(res.status===429||data?.code==="IL_PROFILE_HTTP_429")ilPauseQuota(user,res.headers.get("Retry-After"));if(!res.ok)throw Object.assign(Error("Internal links request failed"),{status:res.status,code:/^IL_[A-Z_0-9]+$/.test(data?.code||"")?data.code:"IL_HTTP_"+res.status});
       if(!data)throw Object.assign(Error("Invalid directory response"),{code:"IL_RESPONSE"});
       if(!Array.isArray(data.links)||data.links.length>100||!(data.version===null||typeof data.version==="string")||typeof data.canManage!=="boolean")throw Error("Invalid directory response");
       const rows=data.links.map(x=>{const u=new URL(x.url);const p=u.pathname.split("/").filter(Boolean);if(typeof x.project!=="string"||u.origin!=="https://docs.google.com"||u.username||u.password||p.length!==4||p[0]!=="spreadsheets"||p[1]!=="d"||!/^[A-Za-z0-9_-]+$/.test(p[2])||p[3]!=="edit")throw Error("Invalid link");return {project:x.project,url:u.href};});
@@ -518,7 +531,7 @@
       ilSetMessage("linksLoading");
       try{const result=await ilRequest(user,{action:"list"});if(generation!==ilGeneration||auth.currentUser!==user||ilModal.hidden)return;
         ilRows=result.links;ilVersion=result.version;ilLoaded=true;ilAllowed=result.canManage;ilRenderList();ilSetMessage(ilRows.length?"":"linksEmpty");ilButtons();
-      }catch(error){if(generation===ilGeneration&&!ilModal.hidden){ilSetMessage("linksError");const code=/^IL_[A-Z_0-9]+$/.test(error?.code||"")?error.code:"IL_CLIENT_RESPONSE";ilStatus.textContent+=" ("+code+")";console.warn("Internal links load failed:",code);}}
+      }catch(error){if(generation===ilGeneration&&!ilModal.hidden){ilSetMessage(error?.code==="IL_PROFILE_HTTP_429"?"linksQuota":"linksError");const code=/^IL_[A-Z_0-9]+$/.test(error?.code||"")?error.code:"IL_CLIENT_RESPONSE";if(code!=="IL_PROFILE_HTTP_429")ilStatus.textContent+=" ("+code+")";console.warn("Internal links load failed:",code);}}
     }
     il("internalLinksTrigger").addEventListener("click",()=>{void ilLoad();});
     ilModal.addEventListener("internal-links-dismiss",ilReset);
@@ -532,7 +545,7 @@
       try{const result=await ilRequest(user,{action:"save",version:ilVersion,links:ilDraftRows.map(x=>({...x}))});
         if(generation!==ilGeneration||auth.currentUser!==user||ilModal.hidden)return;
         ilRows=result.links;ilVersion=result.version;ilAllowed=result.canManage;ilEditor.hidden=true;ilList.hidden=false;ilDraftRows=[];ilDraft.replaceChildren();ilRenderList();ilSetMessage("linksSaved");
-      }catch(error){if(generation===ilGeneration&&!ilModal.hidden)ilSetMessage(error.status===409?"linksConflict":error.status===400?"linksInvalid":"linksSaveError");}
+      }catch(error){if(generation===ilGeneration&&!ilModal.hidden)ilSetMessage(error.code==="IL_PROFILE_HTTP_429"?"linksQuotaSave":error.status===409?"linksConflict":error.status===400?"linksInvalid":"linksSaveError");}
       finally{if(generation===ilGeneration){ilBusy=false;ilButtons();if(ilEditor.hidden)ilManage.focus();}}
     });
 
