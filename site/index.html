@@ -205,7 +205,7 @@
   </style>
 <style id="internal-links-management-style">
 #internalLinksDialog [hidden]{display:none!important}
-#internalLinksDialog .internal-links-admin{display:flex;justify-content:flex-end;margin:0 0 12px}
+#internalLinksDialog .internal-links-admin{display:flex;justify-content:flex-end;gap:8px;margin:0 0 12px}
 #internalLinksDialog .internal-links-status{font-size:12px;line-height:1.5;margin:0 0 10px;color:inherit;opacity:.85}
 #internalLinksDialog .internal-links-draft{display:grid;gap:8px}
 #internalLinksDialog .internal-links-draft-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px;border:1px solid #dce5ed;border-radius:12px}
@@ -252,7 +252,7 @@
         <div class="internal-links-overline" data-i18n="internalLinksOverline">TÀI LIỆU CÁC BỘ PHẬN</div>
         <div class="internal-links-title-row"><h2 id="internalLinksTitle" data-i18n="internalLinks">Liên kết nội bộ</h2><button type="button" class="internal-links-close" id="internalLinksClose" aria-label="Đóng">×</button></div>
       </div>
-      <div class="internal-links-admin" id="internalLinksAdmin" hidden><button class="cash-directory-refresh" id="internalLinksManage" type="button" data-i18n="linksManage">Quản lý liên kết</button></div>
+      <div class="internal-links-admin" id="internalLinksAdmin" hidden><button class="cash-directory-refresh" id="internalLinksRefresh" type="button" data-i18n="linksRefresh">Làm mới</button><button class="cash-directory-refresh" id="internalLinksManage" type="button" data-i18n="linksManage">Quản lý liên kết</button></div>
       <div id="internalLinksStatus" class="internal-links-status" role="status" hidden></div>
       <div class="internal-links-list" id="internalLinksList"></div>
       <form id="internalLinksEditor" hidden>
@@ -430,9 +430,9 @@
     };
     Object.keys(ledgerLabels).forEach(lang=>Object.assign(I18N[lang],ledgerLabels[lang],ledgerServerLabels[lang],ledgerGridLabels[lang]));
     const internalLinkLabels={
-      vi:{linksManage:"Quản lý liên kết",linksAdd:"+ Thêm liên kết",linksSave:"Lưu",linksProject:"Tên dự án",linksUrl:"URL Google Sheets",linksRemove:"Xóa",linksLoading:"Đang tải liên kết…",linksEmpty:"Chưa có liên kết.",linksError:"Không tải được danh sách. Đóng và mở lại để thử.",linksQuota:"Firebase đang giới hạn lượt đọc hoặc đã hết hạn mức. Danh sách vẫn được giữ. Vui lòng thử lại sau khi dịch vụ hoạt động lại (không cần bấm liên tục).",linksQuotaSave:"Firebase đang giới hạn lượt đọc. Chưa lưu thay đổi; các liên kết cũ vẫn được giữ.",linksSaving:"Đang lưu…",linksSaved:"Đã lưu danh sách dùng chung.",linksInvalid:"Tên dự án không được trùng hoặc bỏ trống; URL phải là Google Sheets hợp lệ.",linksConflict:"Danh sách vừa được sửa ở máy khác. Hủy và mở lại để tải bản mới.",linksSaveError:"Chưa lưu được. Dữ liệu cũ vẫn được giữ; thử lại.",linksRemoveConfirm:"Xóa liên kết này khỏi danh sách? Không xóa file Google Sheets."},
-      zh:{linksManage:"管理链接",linksAdd:"+ 添加链接",linksSave:"保存",linksProject:"项目名称",linksUrl:"Google Sheets 链接",linksRemove:"删除",linksLoading:"正在加载链接…",linksEmpty:"暂无链接。",linksError:"无法加载，请关闭后重试。",linksQuota:"Firebase 读取次数受限或额度已用尽。原目录保留，请在服务恢复后重试，无需反复点击。",linksQuotaSave:"Firebase 读取次数受限，修改尚未保存，原目录保留。",linksSaving:"正在保存…",linksSaved:"共享目录已保存。",linksInvalid:"项目名称不能为空或重复，且必须使用有效 Google Sheets 链接。",linksConflict:"其他设备已修改目录，请取消并重新打开。",linksSaveError:"保存失败，原目录不变，请重试。",linksRemoveConfirm:"从目录删除此链接？不会删除 Google Sheets 文件。"},
-      en:{linksManage:"Manage links",linksAdd:"+ Add link",linksSave:"Save",linksProject:"Project name",linksUrl:"Google Sheets URL",linksRemove:"Remove",linksLoading:"Loading links…",linksEmpty:"No links yet.",linksError:"Could not load links. Close and reopen to retry.",linksQuota:"Firebase read limit reached. Existing links are preserved. Please try after service resumes; repeated clicks will not help.",linksQuotaSave:"Firebase read limit reached. Changes were not saved; the previous directory is preserved.",linksSaving:"Saving…",linksSaved:"Shared directory saved.",linksInvalid:"Use unique nonempty project names and valid Google Sheets URLs.",linksConflict:"The list changed on another device. Cancel and reopen to reload.",linksSaveError:"Save failed. The previous list is unchanged; please retry.",linksRemoveConfirm:"Remove this link from the directory? The Google Sheets file will not be deleted."}
+      vi:{linksRefresh:"Làm mới",linksCached:"Đang xem danh sách đã lưu.",linksCachedOffline:"Đang xem danh sách đã lưu; chưa thể cập nhật.",linksDenied:"Không có quyền truy cập liên kết.",linksManage:"Quản lý liên kết",linksAdd:"+ Thêm liên kết",linksSave:"Lưu",linksProject:"Tên dự án",linksUrl:"URL Google Sheets",linksRemove:"Xóa",linksLoading:"Đang tải liên kết…",linksEmpty:"Chưa có liên kết.",linksError:"Không tải được danh sách. Đóng và mở lại để thử.",linksQuota:"Firebase đang giới hạn lượt đọc hoặc đã hết hạn mức. Danh sách vẫn được giữ. Vui lòng thử lại sau khi dịch vụ hoạt động lại (không cần bấm liên tục).",linksQuotaSave:"Firebase đang giới hạn lượt đọc. Chưa lưu thay đổi; các liên kết cũ vẫn được giữ.",linksSaving:"Đang lưu…",linksSaved:"Đã lưu danh sách dùng chung.",linksInvalid:"Tên dự án không được trùng hoặc bỏ trống; URL phải là Google Sheets hợp lệ.",linksConflict:"Danh sách vừa được sửa ở máy khác. Hủy và mở lại để tải bản mới.",linksSaveError:"Chưa lưu được. Dữ liệu cũ vẫn được giữ; thử lại.",linksRemoveConfirm:"Xóa liên kết này khỏi danh sách? Không xóa file Google Sheets."},
+      zh:{linksRefresh:"刷新",linksCached:"正在查看已缓存的目录。",linksCachedOffline:"正在查看已缓存的目录，暂时无法更新。",linksDenied:"无权访问链接。",linksManage:"管理链接",linksAdd:"+ 添加链接",linksSave:"保存",linksProject:"项目名称",linksUrl:"Google Sheets 链接",linksRemove:"删除",linksLoading:"正在加载链接…",linksEmpty:"暂无链接。",linksError:"无法加载，请关闭后重试。",linksQuota:"Firebase 读取次数受限或额度已用尽。原目录保留，请在服务恢复后重试，无需反复点击。",linksQuotaSave:"Firebase 读取次数受限，修改尚未保存，原目录保留。",linksSaving:"正在保存…",linksSaved:"共享目录已保存。",linksInvalid:"项目名称不能为空或重复，且必须使用有效 Google Sheets 链接。",linksConflict:"其他设备已修改目录，请取消并重新打开。",linksSaveError:"保存失败，原目录不变，请重试。",linksRemoveConfirm:"从目录删除此链接？不会删除 Google Sheets 文件。"},
+      en:{linksRefresh:"Refresh",linksCached:"Showing saved links.",linksCachedOffline:"Showing saved links; update is temporarily unavailable.",linksDenied:"Access to links denied.",linksManage:"Manage links",linksAdd:"+ Add link",linksSave:"Save",linksProject:"Project name",linksUrl:"Google Sheets URL",linksRemove:"Remove",linksLoading:"Loading links…",linksEmpty:"No links yet.",linksError:"Could not load links. Close and reopen to retry.",linksQuota:"Firebase read limit reached. Existing links are preserved. Please try after service resumes; repeated clicks will not help.",linksQuotaSave:"Firebase read limit reached. Changes were not saved; the previous directory is preserved.",linksSaving:"Saving…",linksSaved:"Shared directory saved.",linksInvalid:"Use unique nonempty project names and valid Google Sheets URLs.",linksConflict:"The list changed on another device. Cancel and reopen to reload.",linksSaveError:"Save failed. The previous list is unchanged; please retry.",linksRemoveConfirm:"Remove this link from the directory? The Google Sheets file will not be deleted."}
     };
     Object.keys(internalLinkLabels).forEach(lang=>Object.assign(I18N[lang],internalLinkLabels[lang]));
     const LANG_KEY="cscec_home_language_v1";
@@ -455,10 +455,10 @@
     const db=getFirestore(app);
     const auth=getAuth(app);
 
-    // Shared link directory: one request on open, one on explicit Save. No listeners or payment reads.
+    // Shared link directory: per-account cache, bounded staleness, server-authorized writes.
     const il=id=>document.getElementById(id);
-    const ilModal=il("internalLinksDialog"),ilList=il("internalLinksList"),ilEditor=il("internalLinksEditor"),ilAdmin=il("internalLinksAdmin"),ilManage=il("internalLinksManage"),ilDraft=il("internalLinksDraft"),ilStatus=il("internalLinksStatus");
-    let ilRole="",ilLoaded=false,ilAllowed=false,ilRows=[],ilVersion=null,ilDraftRows=[],ilGeneration=0,ilBusy=false,ilMessage="";
+    const ilModal=il("internalLinksDialog"),ilList=il("internalLinksList"),ilEditor=il("internalLinksEditor"),ilAdmin=il("internalLinksAdmin"),ilManage=il("internalLinksManage"),ilRefresh=il("internalLinksRefresh"),ilDraft=il("internalLinksDraft"),ilStatus=il("internalLinksStatus");
+    let ilRole="",ilLoaded=false,ilAllowed=false,ilRows=[],ilVersion=null,ilDraftRows=[],ilGeneration=0,ilBusy=false,ilMessage="",ilUid="",ilFromCache=false;
     function ilSetMessage(key){ilMessage=key;ilStatus.hidden=!key;ilStatus.textContent=key?t(key):"";}
     function translateInternalLinks(){
       ilStatus.textContent=ilMessage?t(ilMessage):"";
@@ -467,8 +467,10 @@
     }
     function ilButtons(){
       const editable=ilRole==="admin"&&ilAllowed&&ilLoaded&&!ilBusy;
-      ilAdmin.hidden=!(ilRole==="admin"&&ilAllowed&&ilLoaded&&ilEditor.hidden);
-      ilManage.disabled=!editable;
+      ilAdmin.hidden=!(["admin","staff"].includes(ilRole)&&ilEditor.hidden);
+      ilManage.hidden=ilRole!=="admin";
+      ilManage.disabled=!ilLoaded||ilBusy||(!ilAllowed&&!ilFromCache);
+      ilRefresh.disabled=ilBusy;
       il("internalLinksSave").disabled=!editable;
       il("internalLinksAdd").disabled=!editable||ilDraftRows.length>=100;
       il("internalLinksCancel").disabled=ilBusy;
@@ -500,10 +502,45 @@
       });translateInternalLinks();ilButtons();
     }
     function ilReset(){
-      ++ilGeneration;ilLoaded=false;ilAllowed=false;ilRows=[];ilVersion=null;ilDraftRows=[];ilBusy=false;
+      ++ilGeneration;ilFromCache=false;ilLoaded=false;ilAllowed=false;ilRows=[];ilVersion=null;ilDraftRows=[];ilBusy=false;
       ilEditor.hidden=true;ilList.hidden=false;ilList.replaceChildren();ilDraft.replaceChildren();ilSetMessage("");ilButtons();
     }
-    // Store only a retry timestamp per account, not links or role. No additional Firebase reads.
+    // Internal link cache start. Never persist an auth token or grant.
+    const IL_CACHE_PREFIX="cscec_internal_links_cache_v1_";
+    const IL_FRESH_MS=30*60*1000,IL_MAX_MS=24*60*60*1000;
+    const ilKey=uid=>IL_CACHE_PREFIX+uid;
+    function ilCleanData(data){
+      if(!Array.isArray(data?.links)||data.links.length>100||!(data.version===null||typeof data.version==="string")||typeof data.canManage!=="boolean")throw Error("Invalid directory response");
+      const seen=new Set();
+      const links=data.links.map(x=>{
+        if(typeof x?.project!=="string"||typeof x?.url!=="string"||x.url.length>1500||!x.project.trim()||x.project.length>100||/[\x00-\x1f\x7f]/.test(x.project))throw Error("Invalid link");
+        const u=new URL(x.url),key=x.project.normalize("NFKC").trim().toUpperCase();
+        if(u.origin!=="https://docs.google.com"||u.username||u.password||!/^\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit\/?$/.test(u.pathname)||seen.has(key))throw Error("Invalid link");
+        seen.add(key);return {project:x.project,url:u.href};
+      });
+      return {links,version:data.version,canManage:data.canManage};
+    }
+    function ilDropCache(uid){try{localStorage.removeItem(ilKey(uid));}catch{}}
+    function ilPurgeOtherCaches(uid){
+      try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith(IL_CACHE_PREFIX)&&key!==ilKey(uid))localStorage.removeItem(key);}}catch{}
+    }
+    function ilReadCache(uid,role,now=Date.now()){
+      try{
+        const raw=localStorage.getItem(ilKey(uid));if(!raw)return null;
+        const value=JSON.parse(raw),age=now-value.savedAt;
+        if(!["admin","staff"].includes(role)||value.uid!==uid||value.role!==role||!Number.isFinite(value.savedAt)||age<0||age>=IL_MAX_MS)throw Error("Expired cache");
+        const data=ilCleanData({...value,canManage:role==="admin"});
+        return {data:{...data,canManage:false},fresh:age<IL_FRESH_MS};
+      }catch{ilDropCache(uid);return null;}
+    }
+    function ilWriteCache(uid,role,data,now=Date.now()){
+      if(!["admin","staff"].includes(role)||data.canManage!==(role==="admin"))return false;
+      try{const clean=ilCleanData(data);localStorage.setItem(ilKey(uid),JSON.stringify({uid,role,savedAt:now,links:clean.links,version:clean.version}));return true;}catch{return false;}
+    }
+    // Internal link cache end.
+    const ilCurrent=(user,role)=>auth.currentUser===user&&ilUid===user.uid&&ilRole===role&&["admin","staff"].includes(role);
+    const ilDenied=error=>[401,403].includes(error?.status);
+    // Store a retry timestamp per account. No additional Firebase reads.
     const ilQuotaKey=user=>"cscec_internal_links_retry_v1_"+user.uid;
     let ilQuotaMemory={uid:"",until:0};
     function ilQuotaUntil(user){
@@ -520,32 +557,66 @@
       const token=await user.getIdToken();
       const res=await fetch("/api/internal-links",{method:"POST",headers:{"Content-Type":"application/json","x-firebase-id-token":token},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(20000)});
       const data=await res.json().catch(()=>null);if(res.status===429||data?.code==="IL_PROFILE_HTTP_429")ilPauseQuota(user,res.headers.get("Retry-After"));if(!res.ok)throw Object.assign(Error("Internal links request failed"),{status:res.status,code:/^IL_[A-Z_0-9]+$/.test(data?.code||"")?data.code:"IL_HTTP_"+res.status});
-      if(!data)throw Object.assign(Error("Invalid directory response"),{code:"IL_RESPONSE"});
-      if(!Array.isArray(data.links)||data.links.length>100||!(data.version===null||typeof data.version==="string")||typeof data.canManage!=="boolean")throw Error("Invalid directory response");
-      const rows=data.links.map(x=>{const u=new URL(x.url);const p=u.pathname.split("/").filter(Boolean);if(typeof x.project!=="string"||u.origin!=="https://docs.google.com"||u.username||u.password||p.length!==4||p[0]!=="spreadsheets"||p[1]!=="d"||!/^[A-Za-z0-9_-]+$/.test(p[2])||p[3]!=="edit")throw Error("Invalid link");return {project:x.project,url:u.href};});
-      return {...data,links:rows};
+      return ilCleanData(data);
     }
-    async function ilLoad(){
-      ilReset();const user=auth.currentUser,generation=ilGeneration;
-      if(!user||!["admin","staff"].includes(ilRole)){ilSetMessage("linksError");return;}
-      ilSetMessage("linksLoading");
-      try{const result=await ilRequest(user,{action:"list"});if(generation!==ilGeneration||auth.currentUser!==user||ilModal.hidden)return;
-        ilRows=result.links;ilVersion=result.version;ilLoaded=true;ilAllowed=result.canManage;ilRenderList();ilSetMessage(ilRows.length?"":"linksEmpty");ilButtons();
-      }catch(error){if(generation===ilGeneration&&!ilModal.hidden){ilSetMessage(error?.code==="IL_PROFILE_HTTP_429"?"linksQuota":"linksError");const code=/^IL_[A-Z_0-9]+$/.test(error?.code||"")?error.code:"IL_CLIENT_RESPONSE";if(code!=="IL_PROFILE_HTTP_429")ilStatus.textContent+=" ("+code+")";console.warn("Internal links load failed:",code);}}
+    const ilListRequests=new Map();
+    function ilFetchList(user,role){
+      const key=user.uid+":"+role;
+      if(ilListRequests.has(key))return ilListRequests.get(key);
+      const request=ilRequest(user,{action:"list"}).then(result=>{
+        if(!ilCurrent(user,role))throw Object.assign(Error("Account changed"),{status:403});
+        if(result.canManage!==(role==="admin"))throw Object.assign(Error("Role changed"),{status:403});
+        ilWriteCache(user.uid,role,result);return result;
+      }).catch(error=>{if(ilDenied(error))ilDropCache(user.uid);throw error;}).finally(()=>ilListRequests.delete(key));
+      ilListRequests.set(key,request);return request;
     }
-    il("internalLinksTrigger").addEventListener("click",()=>{void ilLoad();});
+    function ilShow(result,cached=false){
+      ilRows=result.links;ilVersion=result.version;ilLoaded=true;ilAllowed=!cached&&result.canManage;ilFromCache=cached;
+      ilRenderList();ilSetMessage(ilRows.length?(cached?"linksCached":""):"linksEmpty");ilButtons();
+    }
+    async function ilLoad(force=false){
+      const user=auth.currentUser,role=ilRole;
+      if(!user||!ilCurrent(user,role)){ilReset();ilSetMessage("linksDenied");return false;}
+      const generation=ilGeneration;
+      const cache=ilReadCache(user.uid,role);
+      if(cache)ilShow(cache.data,true);
+      else {ilLoaded=false;ilAllowed=false;ilFromCache=false;ilRows=[];ilVersion=null;ilList.replaceChildren();ilSetMessage("linksLoading");}
+      if(!force&&cache?.fresh)return true;
+      ilBusy=true;ilButtons();
+      try{
+        const result=await ilFetchList(user,role);
+        if(generation!==ilGeneration||!ilCurrent(user,role)||ilModal.hidden)return false;
+        ilShow(result);return true;
+      }catch(error){
+        if(generation===ilGeneration&&!ilModal.hidden&&ilCurrent(user,role)){
+          if(ilDenied(error)){ilReset();ilSetMessage("linksDenied");}
+          else if(ilReadCache(user.uid,role)){ilSetMessage("linksCachedOffline");}
+          else {ilLoaded=false;ilAllowed=false;ilFromCache=false;ilRows=[];ilVersion=null;ilList.replaceChildren();ilSetMessage(error?.code==="IL_PROFILE_HTTP_429"?"linksQuota":"linksError");}
+        }
+        return false;
+      }finally{if(generation===ilGeneration){ilBusy=false;ilButtons();}}
+    }
+    il("internalLinksTrigger").addEventListener("click",()=>{ilReset();void ilLoad();});
+    ilRefresh.addEventListener("click",()=>{if(!ilBusy)void ilLoad(true);});
     ilModal.addEventListener("internal-links-dismiss",ilReset);
-    ilManage.addEventListener("click",()=>{if(ilRole!=="admin"||!ilAllowed||!ilLoaded||ilBusy)return;ilDraftRows=ilRows.map(x=>({...x}));ilEditor.hidden=false;ilList.hidden=true;ilSetMessage("");ilRenderDraft();il("internalLinksAdd").focus();});
+    ilManage.addEventListener("click",async()=>{if(ilRole!=="admin"||!ilLoaded||ilBusy)return;if(ilFromCache&&!await ilLoad(true))return;if(!ilAllowed||ilRole!=="admin"||ilModal.hidden)return;ilDraftRows=ilRows.map(x=>({...x}));ilEditor.hidden=false;ilList.hidden=true;ilSetMessage("");ilRenderDraft();il("internalLinksAdd").focus();});
     il("internalLinksAdd").addEventListener("click",()=>{if(ilRole!=="admin"||!ilAllowed||ilBusy||ilDraftRows.length>=100)return;ilDraftRows.push({project:"",url:""});ilRenderDraft();ilDraft.lastElementChild?.querySelector("input")?.focus();});
-    il("internalLinksCancel").addEventListener("click",()=>{if(ilBusy)return;ilEditor.hidden=true;ilList.hidden=false;ilDraftRows=[];ilDraft.replaceChildren();ilSetMessage(ilRows.length?"":"linksEmpty");ilButtons();ilManage.focus();});
+    il("internalLinksCancel").addEventListener("click",()=>{if(ilBusy)return;ilEditor.hidden=true;ilList.hidden=false;ilDraftRows=[];ilDraft.replaceChildren();ilSetMessage(ilRows.length?"":"linksEmpty");ilButtons();if(!ilAllowed&&!ilFromCache)void ilLoad(true);else ilManage.focus();});
     ilEditor.addEventListener("submit",async event=>{
       event.preventDefault();const user=auth.currentUser,generation=ilGeneration;
       if(!user||ilRole!=="admin"||!ilAllowed||!ilLoaded||ilBusy)return;
       ilBusy=true;ilButtons();ilSetMessage("linksSaving");
       try{const result=await ilRequest(user,{action:"save",version:ilVersion,links:ilDraftRows.map(x=>({...x}))});
-        if(generation!==ilGeneration||auth.currentUser!==user||ilModal.hidden)return;
-        ilRows=result.links;ilVersion=result.version;ilAllowed=result.canManage;ilEditor.hidden=true;ilList.hidden=false;ilDraftRows=[];ilDraft.replaceChildren();ilRenderList();ilSetMessage("linksSaved");
-      }catch(error){if(generation===ilGeneration&&!ilModal.hidden)ilSetMessage(error.code==="IL_PROFILE_HTTP_429"?"linksQuotaSave":error.status===409?"linksConflict":error.status===400?"linksInvalid":"linksSaveError");}
+        if(ilCurrent(user,"admin"))ilWriteCache(user.uid,"admin",result);
+        if(generation!==ilGeneration||!ilCurrent(user,"admin")||ilModal.hidden)return;
+        ilFromCache=false;ilRows=result.links;ilVersion=result.version;ilAllowed=result.canManage;ilEditor.hidden=true;ilList.hidden=false;ilDraftRows=[];ilDraft.replaceChildren();ilRenderList();ilSetMessage("linksSaved");
+      }catch(error){
+        if(ilDenied(error)||error.status===409)ilDropCache(user.uid);
+        if(generation===ilGeneration&&!ilModal.hidden){
+          if(ilDenied(error)){ilReset();ilSetMessage("linksDenied");}
+          else {if(error.status===409)ilAllowed=false;ilSetMessage(error.code==="IL_PROFILE_HTTP_429"?"linksQuotaSave":error.status===409?"linksConflict":error.status===400?"linksInvalid":"linksSaveError");}
+        }
+      }
       finally{if(generation===ilGeneration){ilBusy=false;ilButtons();if(ilEditor.hidden)ilManage.focus();}}
     });
 
@@ -1211,7 +1282,7 @@
     const applySignedOut=()=>{
       window.CscecIndexTet?.setAccount(null,null);
       try { window.CscecDailyOracle?.setAccount(null); } catch (e) { console.warn("Daily Oracle ignored",e); }
-      ilRole="";ilModal.hidden=true;ilReset();
+      ilRole="";ilUid="";ilModal.hidden=true;ilReset();
       clearCashDirectory();
       authGate.hidden=false;accountBar.hidden=true;
       document.querySelectorAll("[data-private-card],[data-admin-card]").forEach(card=>card.hidden=true);
@@ -1230,16 +1301,17 @@
       const attempt=++homeAccessAttempt;
       const stillCurrent=()=>attempt===homeAccessAttempt&&auth.currentUser===user;
       applySignedOut();
-      if(!user){purgeDirectoryCache();return;}
+      if(!user){ilPurgeOtherCaches("");purgeDirectoryCache();return;}
+      ilPurgeOtherCaches(user.uid);
       try{
         const profileSnapshot=await getDoc(doc(db,'authUsers',user.uid));
         if(!stillCurrent())return;
         const profile=profileSnapshot.exists()?profileSnapshot.data():null;
         const role=String(profile?.role||'').toLowerCase();
         if(!profile||!['admin','staff'].includes(role)){
-          purgeDirectoryCache();showLoginError(t('noProfile'));return;
+          ilDropCache(user.uid);purgeDirectoryCache();showLoginError(t('noProfile'));return;
         }
-        ilRole=role;
+        if((!("disabled" in profile)||profile.disabled===false)&&(!("active" in profile)||profile.active===true)){ilUid=user.uid;ilRole=role;ilReadCache(user.uid,role);}else ilDropCache(user.uid);
         accountName.textContent=String(profile.displayName?profile.displayName:user.email||'User');
         accountBar.hidden=false;authGate.hidden=true;loginError.style.display='none';
         const privateAccess=isPrivateOwner(user,profile);
@@ -1252,6 +1324,7 @@
       }catch(error){
         if(!stillCurrent())return;
         applySignedOut();
+        if(error?.code==='permission-denied'||error?.code==='unauthenticated')ilDropCache(user.uid);
         console.error('HOME PROFILE CHECK ERROR:',error);
         showLoginError(t('permissionCheckFailed')+(error?.code?' ('+error.code+')':''));
       }
@@ -1269,7 +1342,7 @@
       }catch(error){console.error('HOME LOGIN ERROR:',error);showLoginError(loginFailureMessage(error));}
       finally{loginSubmit.disabled=false;loginSubmit.textContent=t('login');}
     });
-    logoutButton.addEventListener('click',()=>{purgeDirectoryCache();return signOut(auth);});
+    logoutButton.addEventListener('click',()=>{ilPurgeOtherCaches('');purgeDirectoryCache();return signOut(auth);});
     onAuthStateChanged(auth,user=>{void verifyHomeAccess(user);});
     const launcher=document.getElementById("chatLauncher");
     const panel=document.getElementById("chatPanel");
