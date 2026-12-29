@@ -23,7 +23,7 @@ const INITIAL=Object.freeze([
     "url": "https://docs.google.com/spreadsheets/d/19huuzx9fAt1DzpERL3Z7DMeiNwF-2F4GiLIVketzx8w/edit?usp=sharing"
   }
 ]);
-function fail(status){throw Object.assign(Error('Internal links request rejected'),{statusCode:status});}
+function fail(status,code){throw Object.assign(Error('Internal links request rejected'),{statusCode:status,internalLinksCode:code});}
 function cleanLinks(rows){
  if(!Array.isArray(rows)||rows.length>100)fail(400);
  const seen=new Set();
@@ -40,22 +40,35 @@ function tokenUid(jwt){
  try{if(typeof jwt!=='string'||jwt.length>8192)fail(403);const parts=jwt.split('.');if(parts.length!==3)fail(403);const uid=JSON.parse(Buffer.from(parts[1],'base64url').toString('utf8')).sub;if(!/^[A-Za-z0-9_-]{4,128}$/.test(uid))fail(403);return uid;}catch{fail(403)}
 }
 async function authorize(jwt,fetcher=fetch,verifyToken=verifyFirebaseAdminToken){
- const uid=tokenUid(jwt);
- await verifyToken(jwt,{project:PROJECT,uid},{fetcher});
- const r=await fetcher('https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases/(default)/documents/authUsers/'+encodeURIComponent(uid),{headers:{Authorization:'Bearer '+jwt},cache:'no-store',signal:AbortSignal.timeout(8000)});
- if(!r.ok)fail(403);const p=(await r.json()).fields||{};
+ let uid;try{uid=tokenUid(jwt);await verifyToken(jwt,{project:PROJECT,uid},{fetcher});}catch(error){fail(error?.statusCode===403?403:503,'IL_AUTH_TOKEN');}
+ let r;try{r=await fetcher('https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases/(default)/documents/authUsers/'+encodeURIComponent(uid),{headers:{Authorization:'Bearer '+jwt},cache:'no-store',signal:AbortSignal.timeout(8000)});}catch{fail(503,'IL_PROFILE_READ');}
+ if(!r.ok)fail(r.status===401||r.status===403||r.status===404?403:503,'IL_PROFILE_READ');
+ let p;try{p=(await r.json()).fields||{};}catch{fail(503,'IL_PROFILE_READ');}
  const role=String(p.role?.stringValue||'').toLowerCase();
- if(!['admin','staff'].includes(role)||('disabled' in p&&p.disabled?.booleanValue!==false)||('active' in p&&p.active?.booleanValue!==true))fail(403);
+ if(!['admin','staff'].includes(role)||('disabled' in p&&p.disabled?.booleanValue!==false)||('active' in p&&p.active?.booleanValue!==true))fail(403,'IL_PROFILE_ROLE');
  return role;
 }
 async function readDirectory(blob){
- const item=await blob.get(PATH,{access:'private',useCache:false});
+ // An empty private store can report an error on GET before the first saved
+ // directory exists. Only use the original seed after a successful listing
+ // confirms the exact pathname is absent. Never hide an existing saved file
+ // or a failed storage/auth check behind a stale seed.
+ let item,readFailed=false;
+ try{item=await blob.get(PATH,{access:'private',useCache:false});}
+ catch{readFailed=true;}
+ if(readFailed||item?.statusCode===404){
+  let listing;
+  try{listing=await blob.list({prefix:PATH,limit:100});}catch{fail(503,'IL_STORAGE_READ');}
+  if(!Array.isArray(listing?.blobs)||listing.hasMore!==false||listing.blobs.some(b=>!b||typeof b.pathname!=='string'||b.pathname===PATH))fail(503,'IL_STORAGE_READ');
+  console.info('Internal links: storage GET failed; exact pathname absent in verified listing.');
+  return {links:cleanLinks(INITIAL),version:null};
+ }
  if(!item)return {links:cleanLinks(INITIAL),version:null};
- if(item.statusCode!==200||!item.stream||!item.blob?.etag||item.blob.size>200000)fail(503);
- const raw=await new Response(item.stream).text();if(raw.length>200000)fail(503);
- let data;try{data=JSON.parse(raw)}catch{fail(503)}
- if(data?.schema!==1)fail(503);
- try{return {links:cleanLinks(data.links),version:item.blob.etag};}catch{fail(503)}
+ if(item.statusCode!==200||!item.stream||!item.blob?.etag||item.blob.size>200000)fail(503,'IL_STORAGE_FORMAT');
+ const raw=await new Response(item.stream).text();if(raw.length>200000)fail(503,'IL_STORAGE_FORMAT');
+ let data;try{data=JSON.parse(raw)}catch{fail(503,'IL_STORAGE_FORMAT')}
+ if(data?.schema!==1)fail(503,'IL_STORAGE_FORMAT');
+ try{return {links:cleanLinks(data.links),version:item.blob.etag};}catch{fail(503,'IL_STORAGE_FORMAT')}
 }
 async function handleDirectory({body,jwt,blob,authorizeRole=authorize}){
  const role=await authorizeRole(jwt);
@@ -76,14 +89,18 @@ async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store, max-age=0');
  res.setHeader('Vary','Origin');
  if(req.method!=='POST')return res.status(405).json({error:'METHOD'});
- if(process.env.VERCEL_ENV!=='production'||!req.headers.host||req.headers.origin!=='https://'+req.headers.host)return res.status(403).json({error:'ACCESS'});
+ if(process.env.VERCEL_ENV!=='production'||!req.headers.host||req.headers.origin!=='https://'+req.headers.host)return res.status(403).json({error:'ACCESS',code:'IL_REQUEST_ORIGIN'});
  try{
   const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-  const blob=await import('@vercel/blob');
+  let blob;try{blob=await import('@vercel/blob');}catch{fail(503,'IL_STORAGE_SDK');}
   const result=await handleDirectory({body,jwt:String(req.headers['x-firebase-id-token']||''),blob});
   return res.status(200).json(result);
- }catch(error){const status=[400,403,409,503].includes(error?.statusCode)?error.statusCode:503;return res.status(status).json({error:status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE'});}
+ }catch(error){const status=[400,403,409,503].includes(error?.statusCode)?error.statusCode:503;
+  const code=error?.internalLinksCode||('IL_'+(status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE'));
+  if(status===503)console.warn('Internal links request failed:',code);
+  return res.status(status).json({error:status===409?'CONFLICT':status===400?'INVALID':status===403?'ACCESS':'UNAVAILABLE',code});}
 }
 module.exports=handler;
 module.exports.cleanLinks=cleanLinks;
 module.exports.handleDirectory=handleDirectory;
+module.exports.authorize=authorize;

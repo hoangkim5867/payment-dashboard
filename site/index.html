@@ -506,7 +506,8 @@
     async function ilRequest(user,body){
       const token=await user.getIdToken();
       const res=await fetch("/api/internal-links",{method:"POST",headers:{"Content-Type":"application/json","x-firebase-id-token":token},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(20000)});
-      const data=await res.json();if(!res.ok)throw Object.assign(Error("Internal links request failed"),{status:res.status});
+      const data=await res.json().catch(()=>null);if(!res.ok)throw Object.assign(Error("Internal links request failed"),{status:res.status,code:/^IL_[A-Z_]+$/.test(data?.code||"")?data.code:"IL_HTTP_"+res.status});
+      if(!data)throw Object.assign(Error("Invalid directory response"),{code:"IL_RESPONSE"});
       if(!Array.isArray(data.links)||data.links.length>100||!(data.version===null||typeof data.version==="string")||typeof data.canManage!=="boolean")throw Error("Invalid directory response");
       const rows=data.links.map(x=>{const u=new URL(x.url);const p=u.pathname.split("/").filter(Boolean);if(typeof x.project!=="string"||u.origin!=="https://docs.google.com"||u.username||u.password||p.length!==4||p[0]!=="spreadsheets"||p[1]!=="d"||!/^[A-Za-z0-9_-]+$/.test(p[2])||p[3]!=="edit")throw Error("Invalid link");return {project:x.project,url:u.href};});
       return {...data,links:rows};
@@ -517,7 +518,7 @@
       ilSetMessage("linksLoading");
       try{const result=await ilRequest(user,{action:"list"});if(generation!==ilGeneration||auth.currentUser!==user||ilModal.hidden)return;
         ilRows=result.links;ilVersion=result.version;ilLoaded=true;ilAllowed=result.canManage;ilRenderList();ilSetMessage(ilRows.length?"":"linksEmpty");ilButtons();
-      }catch{if(generation===ilGeneration&&!ilModal.hidden)ilSetMessage("linksError");}
+      }catch(error){if(generation===ilGeneration&&!ilModal.hidden){ilSetMessage("linksError");const code=/^IL_[A-Z_0-9]+$/.test(error?.code||"")?error.code:"IL_CLIENT_RESPONSE";ilStatus.textContent+=" ("+code+")";console.warn("Internal links load failed:",code);}}
     }
     il("internalLinksTrigger").addEventListener("click",()=>{void ilLoad();});
     ilModal.addEventListener("internal-links-dismiss",ilReset);
